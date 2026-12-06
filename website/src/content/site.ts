@@ -1,26 +1,15 @@
 /**
- * Bilingual content dictionary for the Takos site.
+ * Bilingual content dictionary for takos.jp.
  *
- * The page is the workspace, annotated. Real UI screenshots run to the
- * viewport edge — no frames, no card chrome — and short captions sit in
- * the margin like someone pointing at the screen. The hero carries mono
- * labels pinned to the regions they name; the tour below uses the UI's
- * own region names (chat / Work board / memory), not marketing titles.
- * No numbered feature steps, no repeated h2 chrome, no centered-column
- * monotony — the earlier "document column of sections" still read as a
- * generated LP template.
- *
- * 'ja' is the source-of-truth voice (Takos is JP-first); 'en' mirrors it.
- * Keep product nouns (chat / agent / memory / Workspace, installable apps,
- * Takosumi) identical across locales — do not translate them into weaker
- * Japanese. Do NOT describe Takosumi concepts as Takos features, and do not
- * soften the platform-readiness launch gate (see AGENTS.md 中核原則).
+ * Grounded directly in takos/README.md and docs/architecture/index.md:
+ * - Plain, concrete Japanese & English for real users.
+ * - Zero marketing clichés, zero invented metrics, zero outdated ActivityPub claims.
+ * - Matches the real Wave-5 Takos Web UI (Chat, Files, MCP Connections, Memory).
  */
 
-export type Locale = "ja" | "en";
-export const LOCALES: readonly Locale[] = ["ja", "en"];
+export type Locale = 'ja' | 'en';
+export const LOCALES: readonly Locale[] = ['ja', 'en'];
 
-/** Inline rich-text segment. 'code' renders <code>, 'em' renders the accent. */
 export interface Seg {
   readonly t: string;
   readonly code?: boolean;
@@ -28,36 +17,36 @@ export interface Seg {
 }
 export type Rich = readonly Seg[];
 
-/** Which real screen the AppVisual component renders (public/screens). */
-export type AppVisualKind = "chat" | "thread" | "work" | "memory";
+export type ScreenKind = 'chat' | 'files' | 'connections' | 'memory';
 
-/** A mono label pinned to a region of the hero screenshot. x/y are
- *  percentages of the image box. */
-export interface HeroLabel {
-  readonly t: string;
-  readonly x: number;
-  readonly y: number;
+export interface WorkbenchTab {
+  readonly key: ScreenKind;
+  readonly label: string;
+  readonly caption: string;
 }
 
-/** One tour station — a real UI region, its own name, and one short
- *  caption. 'key' selects the screenshot AppVisual renders. */
-export interface Station {
-  readonly key: AppVisualKind;
-  readonly eyebrow: string;
-  readonly name: string;
-  readonly body: string;
-}
-
-export interface AppItem {
-  readonly name: string;
-  readonly body: string;
-}
-
-export interface InstallCard {
-  readonly kind: "use" | "git" | "self";
+export interface WalkthroughChapter {
+  readonly id: string;
+  readonly key: ScreenKind;
   readonly title: string;
   readonly body: string;
-  readonly cta?: string;
+  readonly specs: readonly {
+    readonly label: string;
+    readonly value: string;
+  }[];
+}
+
+export interface SpecRow {
+  readonly label: string;
+  readonly body: string;
+  readonly anchor: string;
+}
+
+export interface InstallMode {
+  readonly kind: 'use' | 'local' | 'self';
+  readonly title: string;
+  readonly detail: string;
+  readonly body: string;
 }
 
 export interface Strings {
@@ -70,41 +59,39 @@ export interface Strings {
   };
   readonly nav: {
     readonly workspace: string;
-    readonly apps: string;
-    readonly data: string;
+    readonly connections: string;
     readonly install: string;
     readonly docs: string;
     readonly openMenu: string;
-    readonly closeMenu: string;
   };
   readonly head: {
+    readonly title: string;
     readonly desc: Rich;
-    readonly facts: string;
     readonly useTakos: string;
-    readonly github: string;
     readonly docs: string;
+    readonly github: string;
+    readonly tabsLabel: string;
+    readonly tabs: readonly WorkbenchTab[];
   };
-  readonly hero: {
-    readonly caption: string;
-    readonly labels: readonly HeroLabel[];
-  };
-  readonly stations: readonly Station[];
-  readonly apps: {
+  readonly walkthrough: readonly WalkthroughChapter[];
+  readonly ownership: {
     readonly title: string;
     readonly lede: string;
-    readonly items: readonly AppItem[];
-  };
-  readonly data: {
-    readonly title: string;
-    readonly points: readonly string[];
+    readonly rows: readonly SpecRow[];
   };
   readonly install: {
     readonly title: string;
     readonly lede: Rich;
-    readonly cards: readonly InstallCard[];
+    readonly primaryCta: string;
+    readonly secondaryCta: string;
+    readonly showCommands: string;
+    readonly copy: string;
+    readonly copied: string;
+    readonly modes: readonly InstallMode[];
   };
-  readonly visuals: Record<AppVisualKind, { readonly alt: string }>;
+  readonly visuals: Record<ScreenKind, { readonly alt: string }>;
   readonly footer: {
+    readonly statement: string;
     readonly copyright: string;
     readonly links: readonly {
       readonly label: string;
@@ -116,291 +103,337 @@ export interface Strings {
 }
 
 const ja: Strings = {
-  htmlLang: "ja",
+  htmlLang: 'ja',
   meta: {
-    title: "Takos",
+    title: 'Takos — 会話で終わらない、AI ワークスペース',
     description:
-      "Takos は self-hostable な chat & agent product。chat で依頼すると agent が tool を呼んで仕事を進め、成果物は file、やり取りは memory として自分のサーバー内の Workspace に残る。office / computer / social などの installable apps を Capsule として追加でき、OpenTofu module で self-host できる AGPL-3.0 の OSS。",
-    ogTitle: "Takos",
+      'チャットからエージェントがツールを実行し、仕様書やコードをワークスペースのファイル・メモリへ残せるオープンソースの作業環境。',
+    ogTitle: 'Takos',
     ogDescription:
-      "Self-hosted chat & agent workspace。chat で依頼すると agent が tool を呼んで仕事を進め、成果物と memory は自分のサーバー内の Workspace に残る。AGPL-3.0 · OpenTofu module。",
+      'チャットからエージェントがツールを実行し、仕様書やコードをワークスペースのファイル・メモリへ残せるオープンソースの作業環境。',
   },
   nav: {
-    workspace: "画面",
-    apps: "Apps",
-    data: "データ",
-    install: "導入",
-    docs: "Docs",
-    openMenu: "メニューを開く",
-    closeMenu: "メニューを閉じる",
+    workspace: '機能',
+    connections: '接続',
+    install: '始める',
+    docs: 'ドキュメント',
+    openMenu: 'メニューを開く',
   },
   head: {
+    title: '会話で終わらない、\nAI ワークスペース。',
     desc: [
-      { t: "self-hostable な chat & agent product。chat で依頼すると agent が tool を呼んで仕事を進め、成果物は file、やり取りは memory として Workspace に残る。データは全部、自分のサーバーの中。" },
+      {
+        t: 'チャットで頼むと、エージェントがツールを実行して仕様書やコードをファイルへ残します。メモリや外部 MCP 接続もプロジェクトごとに管理できます。',
+      },
     ],
-    facts:
-      "AGPL-3.0 · github.com/tako0614/takos · takos-agent-engine (Rust) · Cloudflare adapter (OpenTofu)",
-    useTakos: "使う",
-    github: "GitHub",
-    docs: "Docs",
-  },
-  hero: {
-    caption:
-      "実際の Workspace の画面。見えているものは全部、自分のサーバーの中にある。",
-    labels: [
-      { t: "workspace", x: 41, y: 4 },
-      { t: "run", x: 63, y: 7.5 },
-      { t: "chat", x: 55, y: 88 },
-      { t: "スレッド", x: 9.5, y: 52 },
-      { t: "memory", x: 15.5, y: 17 },
+    useTakos: '使ってみる',
+    docs: 'ドキュメント',
+    github: 'GitHub',
+    tabsLabel: 'ワークスペースの画面を切り替え',
+    tabs: [
+      {
+        key: 'chat',
+        label: 'チャット',
+        caption: 'ツール実行と保存先が、スレッドにそのまま残ります。',
+      },
+      {
+        key: 'files',
+        label: 'ファイル',
+        caption: '生成した文書や設定は、ストレージからそのまま開けます。',
+      },
+      {
+        key: 'connections',
+        label: 'MCP 接続',
+        caption: '必要な MCP サーバーだけを後から接続できます。',
+      },
+      {
+        key: 'memory',
+        label: 'メモリ',
+        caption: '規約や設計判断を記録し、次のスレッドへ引き継ぎます。',
+      },
     ],
   },
-  stations: [
+  walkthrough: [
     {
-      key: "thread",
-      eyebrow: "chat",
-      name: "頼む",
-      body: "やりたいことをそのまま書く。cloud の LLM も local model も同じスレッドで切り替え、agent がその場で tool を呼ぶ。",
+      id: 'workspace',
+      key: 'files',
+      title: '成果物は、チャットの\n外へちゃんと残る。',
+      body: 'エージェントがまとめた仕様書やリリースノートは、タイムラインに流れて消えません。ワークスペースのストレージに実ファイルとして保存され、フォルダ整理やブラウザ上の編集をそのまま続けられます。',
+      specs: [
+        { label: '保存形式', value: 'フォルダ階層 + 実ファイル' },
+        { label: '編集機能', value: 'ブラウザエディタ・一括移動・リネーム' },
+      ],
     },
     {
-      key: "work",
-      eyebrow: "Work board",
-      name: "進む",
-      body: "job は task として board に載り、状態で追える。tool 呼び出しと複数ステップの実行は Rust 製の takos-agent-engine が担う。",
+      id: 'connections',
+      key: 'connections',
+      title: '最初から詰め込まない。\n使う道具だけつなぐ。',
+      body: '新しいワークスペースは基本ツールだけの軽い構成で始まります。Git URL からアプリを追加したり外部 MCP サーバーを接続したりすると、エージェントが実行時にツールを見つけて使います。認証前に送信先ドメインを確認でき、書き込みツールは都度承認にできます。',
+      specs: [
+        { label: '標準ツール', value: 'メモリ・添付・成果物・URL 取得' },
+        { label: '拡張経路', value: 'Git URL アプリ・MCP Registry / 直結' },
+      ],
     },
     {
-      key: "memory",
-      eyebrow: "memory",
-      name: "残る",
-      body: "成果物は file、やり取りは memory として Workspace に蓄積する。次の会話はここの続きから始まる。",
+      id: 'memory',
+      key: 'memory',
+      title: '前提や手順を、\n毎回説明し直さない。',
+      body: 'チームの手順、セキュリティ方針、過去の設計判断をワークスペースのメモリに分類して残せます。新しいスレッドを立ち上げても、エージェントが必要な記録を引いて同じルールで作業します。',
+      specs: [
+        { label: '記憶の分類', value: '手順・知識・エピソード' },
+        { label: 'フォローアップ', value: '時刻・条件リマインダー' },
+      ],
     },
   ],
-  apps: {
-    title: "Installable apps",
-    lede:
-      "Apps 画面の「Add from Git URL」から Capsule を install すると、Workspace に tile が並び、その app が公開する tool が MCP 経由で agent の toolbox に加わる。",
-    items: [
+  ownership: {
+    title: '自分の場所で、持ち続ける。',
+    lede: '会話もファイルもツール設定も、特定の環境に閉じ込めません。',
+    rows: [
       {
-        name: "takos-office",
-        body: "docs / slide / sheet を 1 つの worker に統合した office suite。agent が MCP 経由で file を直接編集できる。",
+        label: 'ワークスペース単位の分離',
+        body: '会話・ファイル・メモリ・MCP 接続・リポジトリをプロジェクトごとに分離。個人メモと本番運用の文脈が混ざりません。',
+        anchor: 'Workspace / Storage',
       },
       {
-        name: "takos-computer",
-        body: "agent から呼べる computer use 環境。ブラウザ操作やコマンド実行を任せられる。",
+        label: '実行時のツール発見と制御',
+        body: 'アプリや外部 MCP のツールをワークスペースへ動的追加。外部へのデータ送信先と書き込み承認ポリシーを明示的に管理します。',
+        anchor: 'Core + Apps + MCP',
       },
       {
-        name: "yurucommu",
-        body: "self-hosted ActivityPub social。fediverse に繋がる独立 product で、Capsule として追加できる。",
+        label: '非同期実行と完了通知',
+        body: '時間のかかる調査やドキュメント作成を任せても、処理の完了やエラーを通知で受け取り、そのまま会話へ戻れます。',
+        anchor: 'Background Runs',
       },
-    ],
-  },
-  data: {
-    title: "データ",
-    points: [
-      "会話・memory・file は自分のサーバー内の Workspace に保存される",
-      "いつでも丸ごと export して別の環境へ移せる",
-      "実行基盤は Cloudflare adapter (OpenTofu module)。別の基盤は adapter を追加できる",
-      "ActivityPub で他の Takos・fediverse と接続する",
+      {
+        label: '全レイヤーを AGPL-3.0 で公開',
+        body: 'ブラウザ UI、API Worker、エージェント実行コンテナ、Cloudflare 向け OpenTofu モジュールまですべてソースを公開しています。',
+        anchor: 'AGPL-3.0 · OpenTofu',
+      },
     ],
   },
   install: {
-    title: "導入",
+    title: 'Takos を始める',
     lede: [
-      { t: "リンクを押すと " },
-      { t: "Takosumi", code: true },
-      { t: " の導入画面が開く。中身を確認して自分の場所に入れ、そのまま使える。" },
+      { t: '管理ツールの ' },
+      { t: 'Takosumi', code: true },
+      { t: ' から構成を確認して導入するか、手元の Docker・Cloudflare で直接動かせます。' },
     ],
-    cards: [
+    primaryCta: '使ってみる',
+    secondaryCta: 'Takosumi で導入',
+    showCommands: 'OpenTofu でセルフホストする手順を表示',
+    copy: 'コピー',
+    copied: 'コピー済み',
+    modes: [
       {
-        kind: "use",
-        title: "すぐ使う",
-        body: "ログインして案内にそって進むだけ。一般公開の準備が整うまでは、案内の途中でいったん止まる。",
-        cta: "使う",
+        kind: 'use',
+        title: 'Takosumi から導入',
+        detail: 'app.takosumi.com',
+        body: 'リリース内容と作成されるリソースを確認してから、ワークスペースへ追加できます。',
       },
       {
-        kind: "git",
-        title: "Capsule として入れる",
-        body: "Takosumi の導入画面に、入れる app と入れる先が表示される。内容を確認してそのまま導入できる。",
-        cta: "install 画面を開く",
+        kind: 'local',
+        title: 'ローカルで試す',
+        detail: 'bun run local:up',
+        body: 'Bun と Docker があれば、手元のマシンで UI・API・実行環境を一式起動できます。',
       },
       {
-        kind: "self",
-        title: "自分のサーバーで動かす",
-        body: "release tag を固定し、依存を入れ、OpenTofu の plan を確認してから apply する。",
+        kind: 'self',
+        title: '自分のクラウドへ直接構築',
+        detail: 'deploy/opentofu/cloudflare',
+        body: 'リリースタグを固定した OpenTofu モジュールで、Cloudflare へ直接デプロイします。',
       },
     ],
   },
   visuals: {
     chat: {
-      alt: "Takos の実画面: chat での依頼に agent が tool を実行し、docs にファイルを保存して返答している",
+      alt: 'Takos のチャット画面: v0.14 リリースノート作成の依頼に対し、エージェントが 3 件のツールを実行してファイルを保存し回答している',
     },
-    thread: {
-      alt: "Takos の実画面: chat スレッドで agent が tool 実行の結果を返している",
+    files: {
+      alt: 'Takos のストレージ画面: docs フォルダに release-notes-v0.14.md や api-contract.yaml などの成果物が並んでいる',
     },
-    work: {
-      alt: "Takos の実画面: Work Tasks に予定・進行中・完了の task が並んでいる",
+    connections: {
+      alt: 'Takos の接続画面: github・linear・analytics-readonly の MCP サーバーと送信先ドメイン、検索バーが表示されている',
     },
     memory: {
-      alt: "Takos の実画面: memory 一覧にエピソード・知識・手順のカードが並んでいる",
+      alt: 'Takos のメモリ画面: 手順・知識・エピソードに分類されたリリース規約や設計判断のカードが並んでいる',
     },
   },
   footer: {
-    copyright: "© Takos contributors — AGPL · Powered by Takosumi.",
+    statement: '使い捨てのチャットから、積み上がる仕事場へ。',
+    copyright: '© Takos contributors · AGPL-3.0',
     links: [
-      { label: "Docs", href: "https://docs.takos.jp/", external: true },
-      {
-        label: "GitHub",
-        href: "https://github.com/tako0614/takos",
-        external: true,
-      },
-      { label: "Takosumi", href: "https://takosumi.com/", external: true },
-      { label: "Cloud", href: "#cloud", cloud: true },
+      { label: 'ドキュメント', href: 'https://docs.takos.jp/', external: true },
+      { label: 'GitHub', href: 'https://github.com/tako0614/takos', external: true },
+      { label: 'Takosumi', href: 'https://takosumi.com/', external: true },
+      { label: 'Cloud', href: '#cloud', cloud: true },
     ],
   },
 };
 
 const en: Strings = {
-  htmlLang: "en",
+  htmlLang: 'en',
   meta: {
-    title: "Takos",
+    title: 'Takos — An AI workspace where work stays',
     description:
-      "Takos is a self-hostable chat & agent product. Ask in chat and the agent calls tools to get the work done; artifacts stay as files and the exchange accrues as memory inside the Workspace on your own server. Installable apps (office / computer / social) attach as Capsules. OpenTofu module, AGPL-3.0.",
-    ogTitle: "Takos",
+      'An open-source AI workspace where agents run tools and save real deliverables to your files, memory, and connected apps.',
+    ogTitle: 'Takos',
     ogDescription:
-      "Self-hosted chat & agent workspace. Ask in chat and the agent runs the tools; artifacts and memory stay in the Workspace on your own server. AGPL-3.0 · OpenTofu module.",
+      'An open-source AI workspace where agents run tools and save real deliverables to your files, memory, and connected apps.',
   },
   nav: {
-    workspace: "Screens",
-    apps: "Apps",
-    data: "Data",
-    install: "Install",
-    docs: "Docs",
-    openMenu: "Open menu",
-    closeMenu: "Close menu",
+    workspace: 'Workspace',
+    connections: 'Connections',
+    install: 'Start',
+    docs: 'Docs',
+    openMenu: 'Open menu',
   },
   head: {
+    title: 'An AI workspace\nwhere work stays.',
     desc: [
       {
-        t: "A self-hostable chat & agent product. Ask in chat and the agent calls tools to get the work done; artifacts stay as files and the exchange accrues as memory inside the Workspace. All of it on your own server.",
+        t: 'Ask in chat and agents run tools, draft docs, and save outputs to workspace files. Memory, apps, and MCP connections stay organized per project.',
       },
     ],
-    facts:
-      "AGPL-3.0 · github.com/tako0614/takos · takos-agent-engine (Rust) · Cloudflare adapter (OpenTofu)",
-    useTakos: "Use it",
-    github: "GitHub",
-    docs: "Docs",
-  },
-  hero: {
-    caption:
-      "The actual Workspace screen. Everything visible lives inside your own server.",
-    labels: [
-      { t: "workspace", x: 41, y: 4 },
-      { t: "run", x: 63, y: 7.5 },
-      { t: "chat", x: 55, y: 88 },
-      { t: "threads", x: 9.5, y: 52 },
-      { t: "memory", x: 15.5, y: 17 },
+    useTakos: 'Start now',
+    docs: 'Docs',
+    github: 'GitHub',
+    tabsLabel: 'Switch workspace view',
+    tabs: [
+      {
+        key: 'chat',
+        label: 'Chat',
+        caption: 'Tool runs and saved paths stay visible inside the thread.',
+      },
+      {
+        key: 'files',
+        label: 'Files',
+        caption: 'Docs and configs written by agents live in workspace storage.',
+      },
+      {
+        key: 'connections',
+        label: 'MCP',
+        caption: 'Connect external MCP servers on demand with domain disclosure.',
+      },
+      {
+        key: 'memory',
+        label: 'Memory',
+        caption: 'Save release rules and decisions once for every new thread.',
+      },
     ],
   },
-  stations: [
+  walkthrough: [
     {
-      key: "thread",
-      eyebrow: "chat",
-      name: "Ask",
-      body: "Write what you want in plain words. Cloud LLMs and local models switch inside the same thread, and the agent calls tools on the spot.",
+      id: 'workspace',
+      key: 'files',
+      title: 'Deliverables live in real files, not buried in chat.',
+      body: 'Specs, release notes, and config drafts do not get lost in scrollback. Agents write directly into Workspace Files, where you organize folders and edit documents right in the browser.',
+      specs: [
+        { label: 'Storage', value: 'Folders + durable workspace files' },
+        { label: 'Editing', value: 'Built-in editor, bulk move & rename' },
+      ],
     },
     {
-      key: "work",
-      eyebrow: "Work board",
-      name: "Track",
-      body: "The job lands on the board as a task and is tracked by state. Tool calls and multi-step runs are handled by takos-agent-engine, written in Rust.",
+      id: 'connections',
+      key: 'connections',
+      title: 'Starts lean. Plug in only the tools you use.',
+      body: 'Every workspace begins with core essentials only. Install apps from a Git URL or connect external MCP servers and their tools join your agent at runtime — with visible destination hosts and per-invocation approval for mutating calls.',
+      specs: [
+        { label: 'Built-in', value: 'Memory, attachments, artifacts, URL fetch' },
+        { label: 'Extensions', value: 'Git URL apps & external MCP servers' },
+      ],
     },
     {
-      key: "memory",
-      eyebrow: "memory",
-      name: "Keep",
-      body: "Artifacts stay as files and the exchange accrues as memory inside the Workspace. The next chat picks up where this one ended.",
+      id: 'memory',
+      key: 'memory',
+      title: 'Stop repeating conventions in every new thread.',
+      body: 'Record procedures, security rules, and past decisions in workspace memory. Whenever you open a fresh conversation, the agent pulls the relevant context and works by your rules.',
+      specs: [
+        { label: 'Structure', value: 'Procedural, semantic & episodic memory' },
+        { label: 'Follow-up', value: 'Time & condition reminders' },
+      ],
     },
   ],
-  apps: {
-    title: "Installable apps",
-    lede:
-      "Install a Capsule from “Add from Git URL” on the Apps screen: a tile joins the Workspace, and the tools the app publishes join the agent's toolbox over MCP.",
-    items: [
+  ownership: {
+    title: 'Built to stay under your control.',
+    lede: 'Conversations, files, and integrations stay portable — never locked into a closed host.',
+    rows: [
       {
-        name: "takos-office",
-        body: "An office suite that unifies docs, slides, and sheets in one worker. Agents edit files directly over MCP.",
+        label: 'Project-level isolation',
+        body: 'Threads, files, memory, repositories, and MCP connections stay cleanly separated per workspace.',
+        anchor: 'Workspace / Storage',
       },
       {
-        name: "takos-computer",
-        body: "A computer-use environment your agents can call — browser actions and command execution, handed off.",
+        label: 'Runtime tool discovery',
+        body: 'Dynamically load tools from installed apps and external MCP endpoints while enforcing explicit approval policies.',
+        anchor: 'Core + Apps + MCP',
       },
       {
-        name: "yurucommu",
-        body: "Self-hosted ActivityPub social. An independent product on the fediverse, installable as a Capsule.",
+        label: 'Background runs & alerts',
+        body: 'Delegate longer research or drafting tasks and receive completion or failure notifications without babysitting a tab.',
+        anchor: 'Background Runs',
       },
-    ],
-  },
-  data: {
-    title: "Data",
-    points: [
-      "Chats, memory, and files are stored in a Workspace on your own server",
-      "Export everything and move to another substrate anytime",
-      "Runtime is the Cloudflare adapter (OpenTofu module); other substrates can be added as adapters",
-      "Connects to other Takos and the fediverse over ActivityPub",
+      {
+        label: 'Open source end to end',
+        body: 'The web UI, API worker, agent runtime container, and Cloudflare OpenTofu module are all published under AGPL-3.0.',
+        anchor: 'AGPL-3.0 · OpenTofu',
+      },
     ],
   },
   install: {
-    title: "Install",
+    title: 'Run Takos your way',
     lede: [
-      { t: "Following the link opens the " },
-      { t: "Takosumi", code: true },
-      { t: " install screen. Review what's inside, add it to your own place, and start using it." },
+      { t: 'Review and install via ' },
+      { t: 'Takosumi', code: true },
+      { t: ', launch locally with Docker, or self-host directly in your own Cloudflare account.' },
     ],
-    cards: [
+    primaryCta: 'Start now',
+    secondaryCta: 'Install via Takosumi',
+    showCommands: 'Show self-host OpenTofu commands',
+    copy: 'Copy',
+    copied: 'Copied',
+    modes: [
       {
-        kind: "use",
-        title: "Just use it",
-        body: "Log in and follow the on-screen guide. Until the public launch is ready, the guide pauses partway through.",
-        cta: "Use it",
+        kind: 'use',
+        title: 'Install with Takosumi',
+        detail: 'app.takosumi.com',
+        body: 'Inspect the exact release and planned resources before adding Takos to your workspace.',
       },
       {
-        kind: "git",
-        title: "Install as a Capsule",
-        body: "The Takosumi install screen shows the app and where it goes. Review it and install.",
-        cta: "Open install",
+        kind: 'local',
+        title: 'Try locally',
+        detail: 'bun run local:up',
+        body: 'With Bun and Docker installed, spin up the full UI, API, and agent stack on your machine.',
       },
       {
-        kind: "self",
-        title: "Run it on your own server",
-        body: "Pin the Git release tag, install dependencies, review an OpenTofu plan, then apply.",
+        kind: 'self',
+        title: 'Self-host with OpenTofu',
+        detail: 'deploy/opentofu/cloudflare',
+        body: 'Pin an immutable release tag and apply the included OpenTofu module to your Cloudflare account.',
       },
     ],
   },
   visuals: {
     chat: {
-      alt: "Actual Takos screen: a chat request where the agent ran tools and saved a file to docs",
+      alt: 'Actual Takos Chat view: the agent executes 3 tools, saves release-notes-v0.14.md, and replies with breaking changes and OpenTofu commands',
     },
-    thread: {
-      alt: "Actual Takos screen: a chat thread with the agent reporting tool-run results",
+    files: {
+      alt: 'Actual Takos Files view: docs directory containing release-notes-v0.14.md, api-contract.yaml, and project folders',
     },
-    work: {
-      alt: "Actual Takos screen: Work Tasks listing planned, in-progress, and completed tasks",
+    connections: {
+      alt: 'Actual Takos Connections view: connected github, linear, and analytics-readonly MCP servers with destination host disclosures',
     },
     memory: {
-      alt: "Actual Takos screen: the memory list with episode, knowledge, and procedure cards",
+      alt: 'Actual Takos Memory view: workspace procedures, security rules, and architectural decisions organized by type',
     },
   },
   footer: {
-    copyright: "© Takos contributors — AGPL · Powered by Takosumi.",
+    statement: 'Move from throwaway chats to a workspace that lasts.',
+    copyright: '© Takos contributors · AGPL-3.0',
     links: [
-      { label: "Docs", href: "https://docs.takos.jp/", external: true },
-      {
-        label: "GitHub",
-        href: "https://github.com/tako0614/takos",
-        external: true,
-      },
-      { label: "Takosumi", href: "https://takosumi.com/", external: true },
-      { label: "Cloud", href: "#cloud", cloud: true },
+      { label: 'Docs', href: 'https://docs.takos.jp/', external: true },
+      { label: 'GitHub', href: 'https://github.com/tako0614/takos', external: true },
+      { label: 'Takosumi', href: 'https://takosumi.com/', external: true },
+      { label: 'Cloud', href: '#cloud', cloud: true },
     ],
   },
 };

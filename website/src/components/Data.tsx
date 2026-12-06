@@ -1,15 +1,32 @@
 import { For, type JSX } from 'solid-js';
-import Section from './Section';
 import { useT } from '~/lib/i18n';
 
-/** Where the data lives — facts as plain hairline rows. */
+/** F3 Tabular spec sheet inside a warm surface band — zero icon cards, pure typographic hierarchy. */
 export default function Data(): JSX.Element {
   const t = useT();
+
   return (
-    <Section id='data' title={t.data.title}>
-      <ul class='fact-list'>
-        <For each={t.data.points}>{(p) => <li>{p}</li>}</For>
-      </ul>
-    </Section>
+    <section id='ownership' class='ownership-band' aria-labelledby='ownership-title'>
+      <div class='container'>
+        <header class='band-head'>
+          <h2 id='ownership-title' class='band-title'>
+            {t().ownership.title}
+          </h2>
+          <p class='band-lede'>{t().ownership.lede}</p>
+        </header>
+
+        <dl class='spec-sheet'>
+          <For each={t().ownership.rows}>
+            {(row) => (
+              <div class='spec-row'>
+                <dt class='spec-label'>{row.label}</dt>
+                <dd class='spec-body'>{row.body}</dd>
+                <dd class='spec-anchor'>{row.anchor}</dd>
+              </div>
+            )}
+          </For>
+        </dl>
+      </div>
+    </section>
   );
 }

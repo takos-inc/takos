@@ -1,63 +1,113 @@
-import { For, type JSX } from 'solid-js';
+import { createSignal, For, type JSX } from 'solid-js';
 import AppVisual from './AppVisual';
 import RichText from './RichText';
+import type { ScreenKind } from '~/content/site';
 import { useCloudUrls } from '~/lib/cloud';
 import { useT } from '~/lib/i18n';
 
-/** Page head — identity in the product's own voice: the icon tile, the
- *  bitmap wordmark, one factual paragraph and a mono fact line. Then the
- *  real app window runs edge to edge, with mono chips pinned to the
- *  regions they name — the product is the pitch, annotated. */
+/**
+ * Asymmetric left-biased Workbench hero + interactive 4-view product stage.
+ * Real 2x Wave-5 captures sit inside a single hairline frame with native Light/Dark switching.
+ */
 export default function Head(): JSX.Element {
   const t = useT();
   const cloud = useCloudUrls();
+  const [activeView, setActiveView] = createSignal<ScreenKind>('chat');
+  const tabRefs: (HTMLButtonElement | undefined)[] = [];
+
+  const activeTab = () =>
+    t().head.tabs.find((tab) => tab.key === activeView()) ?? t().head.tabs[0];
+
+  const handleTabKeyDown = (e: KeyboardEvent, index: number) => {
+    const tabs = t().head.tabs;
+    let next = index;
+    if (e.key === 'ArrowRight') next = (index + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabs.length - 1;
+    else return;
+
+    e.preventDefault();
+    setActiveView(tabs[next].key);
+    tabRefs[next]?.focus({ preventScroll: true });
+  };
+
+  const titleLines = () => t().head.title.split('\n');
 
   return (
-    <section class='page-head'>
+    <section class='hero'>
       <div class='container'>
-        <div class='head-id'>
-          <img
-            class='head-icon'
-            src='/logo.png'
-            alt=''
-            width='56'
-            height='56'
-            decoding='async'
-          />
-          <h1 class='page-title'>Takos</h1>
-        </div>
-        <p class='page-desc'>
-          <RichText value={t.head.desc} />
-        </p>
-        <p class='page-facts'>{t.head.facts}</p>
-        <div class='page-actions'>
-          <a class='btn' href={cloud().useTakos} rel='noopener'>
-            {t.head.useTakos}
-          </a>
-          <a href='https://docs.takos.jp/' rel='noopener'>
-            {t.head.docs}
-          </a>
-          <a href='https://github.com/tako0614/takos' rel='noopener'>
-            {t.head.github}
-          </a>
-        </div>
-        <div class='head-shot'>
-          <div class='hero-frame'>
-            <AppVisual kind='chat' hero />
-            <ul class='hero-labels' aria-hidden='true'>
-              <For each={t.hero.labels}>
-                {(l) => (
-                  <li
-                    class='hero-chip'
-                    style={{ left: l.x + '%', top: l.y + '%' }}
-                  >
-                    {l.t}
-                  </li>
+        <div class='hero-top'>
+          <div class='hero-lead'>
+            <h1 class='hero-title'>
+              <For each={titleLines()}>
+                {(line, i) => (
+                  <>
+                    {i() > 0 && <br />}
+                    {line}
+                  </>
                 )}
               </For>
-            </ul>
+            </h1>
           </div>
-          <p class='hero-cap'>{t.hero.caption}</p>
+
+          <div class='hero-side'>
+            <p class='hero-desc'>
+              <RichText value={t().head.desc} />
+            </p>
+            <div class='hero-actions'>
+              <a class='btn btn-primary' href={cloud().useTakos} rel='noopener'>
+                {t().head.useTakos}
+              </a>
+              <a class='btn btn-secondary' href='https://docs.takos.jp/' rel='noopener'>
+                {t().head.docs}
+              </a>
+              <a class='inline-link' href='https://github.com/tako0614/takos' rel='noopener'>
+                {t().head.github}
+                <span aria-hidden='true'> ↗</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div class='workbench'>
+          <div class='workbench-bar'>
+            <div class='workbench-tabs' role='tablist' aria-label={t().head.tabsLabel}>
+              <For each={t().head.tabs}>
+                {(tab, i) => {
+                  const selected = () => activeView() === tab.key;
+                  return (
+                    <button
+                      ref={(el) => {
+                        tabRefs[i()] = el;
+                      }}
+                      type='button'
+                      role='tab'
+                      id={`wb-tab-${tab.key}`}
+                      aria-selected={selected()}
+                      aria-controls='wb-panel'
+                      tabIndex={selected() ? 0 : -1}
+                      class={`workbench-tab${selected() ? ' is-active' : ''}`}
+                      onClick={() => setActiveView(tab.key)}
+                      onKeyDown={(e) => handleTabKeyDown(e, i())}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                }}
+              </For>
+            </div>
+            <p class='workbench-caption'>{activeTab().caption}</p>
+          </div>
+
+          <div
+            id='wb-panel'
+            role='tabpanel'
+            aria-labelledby={`wb-tab-${activeView()}`}
+            class='screen-frame screen-frame-hero'
+          >
+            <AppVisual kind={activeView()} hero={activeView() === 'chat'} />
+          </div>
         </div>
       </div>
     </section>

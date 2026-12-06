@@ -1,6 +1,6 @@
 import Home from '~/components/Home';
 
-/** English landing — prerendered at `/en/`. */
+/** Explicit English landing — prerendered at `/en/` and always kept in English. */
 export default function IndexEn() {
   return <Home locale='en' />;
 }

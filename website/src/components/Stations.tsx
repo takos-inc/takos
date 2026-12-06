@@ -2,28 +2,54 @@ import { For, type JSX } from 'solid-js';
 import AppVisual from './AppVisual';
 import { useT } from '~/lib/i18n';
 
-/** The workspace, region by region. Each station is a caption margin plus
- *  the real screen bleeding to the viewport edge — alternating sides so the
- *  page reads as a walk-through, not a feature grid. Names are the UI's own
- *  (chat / Work board / memory), not marketing titles. */
+/**
+ * Alternating asymmetric Workbench walkthrough showing full-size real Wave-5 captures
+ * for Files, MCP Connections, and Workspace Memory.
+ */
 export default function Stations(): JSX.Element {
   const t = useT();
+
   return (
-    <section id='workspace' class='stations' aria-label='Workspace'>
-      <For each={t.stations}>
-        {(s, i) => (
-          <div class={i() % 2 === 0 ? 'station' : 'station station-r'}>
-            <div class='st-cap'>
-              <span class='st-eyebrow'>{s.eyebrow}</span>
-              <h3 class='st-name'>{s.name}</h3>
-              <p class='st-body'>{s.body}</p>
-            </div>
-            <div class='st-shot'>
-              <AppVisual kind={s.key} />
-            </div>
-          </div>
-        )}
-      </For>
+    <section class='walkthrough' aria-label={t().nav.workspace}>
+      <div class='container'>
+        <For each={t().walkthrough}>
+          {(chapter, i) => (
+            <article
+              id={chapter.id}
+              class={`chapter${i() % 2 === 1 ? ' chapter-reverse' : ''}`}
+              aria-labelledby={`chapter-title-${chapter.id}`}
+            >
+              <div class='chapter-copy'>
+                <h2 id={`chapter-title-${chapter.id}`} class='chapter-title'>
+                  <For each={chapter.title.split('\n')}>
+                    {(line, idx) => (
+                      <>
+                        {idx() > 0 && <br />}
+                        {line}
+                      </>
+                    )}
+                  </For>
+                </h2>
+                <p class='chapter-body'>{chapter.body}</p>
+                <dl class='chapter-specs'>
+                  <For each={chapter.specs}>
+                    {(spec) => (
+                      <div class='chapter-spec-row'>
+                        <dt>{spec.label}</dt>
+                        <dd>{spec.value}</dd>
+                      </div>
+                    )}
+                  </For>
+                </dl>
+              </div>
+
+              <figure class='screen-frame chapter-visual'>
+                <AppVisual kind={chapter.key} />
+              </figure>
+            </article>
+          )}
+        </For>
+      </div>
     </section>
   );
 }

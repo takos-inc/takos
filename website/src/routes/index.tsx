@@ -1,6 +1,7 @@
 import Home from '~/components/Home';
 
-/** Japanese landing — prerendered at `/`. */
-export default function IndexJa() {
-  return <Home locale='ja' />;
+/** Root landing — prerendered in Japanese for no-JS readability, with client
+ *  auto-detection matching browser JA/EN preference (defaulting to EN). */
+export default function IndexRoot() {
+  return <Home locale='ja' autoDetect />;
 }

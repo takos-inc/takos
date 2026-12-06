@@ -7,23 +7,24 @@ import JsonLd from './JsonLd';
 import Nav from './Nav';
 import Head from './Head';
 import Stations from './Stations';
-import BundledApps from './BundledApps';
 import Data from './Data';
 import InstallCTA from './InstallCTA';
 import Footer from './Footer';
 import AdringWidget from './AdringWidget';
 
 /** The full document page, rendered once per locale by the route shells. */
-export default function Home(props: { locale: Locale }): JSX.Element {
+export default function Home(props: { locale: Locale; autoDetect?: boolean }): JSX.Element {
   return (
-    <LocaleProvider locale={props.locale}>
+    <LocaleProvider locale={props.locale} autoDetect={props.autoDetect}>
       <CloudProvider>
-        <Seo locale={props.locale} />
+        <Seo />
+        <a class='skip-link' href='#main'>
+          {props.locale === 'ja' ? '本文へ移動' : 'Skip to content'}
+        </a>
         <Nav />
-        <main>
+        <main id='main'>
           <Head />
           <Stations />
-          <BundledApps />
           <Data />
           <InstallCTA />
           <div class='ad-slot'>

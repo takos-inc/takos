@@ -4,61 +4,105 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <meta name="color-scheme" content="dark" />
-    <title>ページが見つかりません | Takos</title>
+    <meta name="color-scheme" content="light dark" />
+    <title>404 | Takos</title>
     <link rel="icon" type="image/png" href="/logo.png" />
     <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #09090b;
+        --fg-2: #52525b;
+        --fg-3: #71717a;
+        --border: #e4e4e7;
+        --accent: #0284c7;
+        --mark: #dc2626;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #09090b;
+          --fg: #fafafa;
+          --fg-2: #a1a1aa;
+          --fg-3: #71717a;
+          --border: #27272a;
+          --accent: #38bdf8;
+          --mark: #ed1b24;
+        }
+      }
       * { box-sizing: border-box; margin: 0; }
       body {
         min-height: 100vh;
         display: grid;
         place-items: center;
         padding: 2rem;
-        background: #09090b;
-        color: #fafafa;
+        background: var(--bg);
+        color: var(--fg);
         font-family:
           -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN',
           'Yu Gothic UI', 'Segoe UI', Roboto, sans-serif;
       }
-      main { max-width: 30rem; }
+      main {
+        width: 100%;
+        max-width: 28rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid var(--border);
+      }
       img {
-        width: 48px;
-        height: 48px;
-        border-radius: 10px;
+        width: 44px;
+        height: 44px;
+        border-radius: 6px;
         display: block;
-        margin-bottom: 1.5rem;
+        margin-bottom: 1.25rem;
+        image-rendering: pixelated;
       }
       .code {
-        font-family: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
-        font-size: 0.8rem;
-        color: #71717a;
-        letter-spacing: 0.08em;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 0.78rem;
+        color: var(--fg-3);
+        letter-spacing: 0.1em;
+      }
+      .code::before {
+        content: '';
+        width: 5px;
+        height: 5px;
+        background: var(--mark);
+        display: inline-block;
       }
       h1 {
-        font-size: 1.35rem;
+        font-size: 1.3rem;
         font-weight: 600;
-        margin: 0.5rem 0 0.7rem;
+        margin: 0.65rem 0 0.65rem;
+        letter-spacing: -0.01em;
       }
       p {
-        color: #a1a1aa;
+        color: var(--fg-2);
         font-size: 0.92rem;
-        line-height: 1.75;
+        line-height: 1.7;
       }
       a {
-        display: inline-block;
-        margin-top: 1.4rem;
-        color: #fafafa;
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        margin-top: 1.25rem;
+        color: var(--accent);
         font-size: 0.92rem;
+        font-weight: 500;
         text-decoration: underline;
         text-underline-offset: 4px;
-        text-decoration-color: #3f3f46;
       }
-      a:hover { color: #53c1f0; }
+      a:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+        border-radius: 4px;
+      }
     </style>
   </head>
   <body>
     <main>
-      <img src="/logo.png" alt="" />
+      <img src="/logo.png" alt="" width="44" height="44" />
       <p class="code">404</p>
       <h1>ページが見つかりません</h1>
       <p>URL が変わったか、ページが移動した可能性があります。</p>

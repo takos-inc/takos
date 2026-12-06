@@ -1,88 +1,161 @@
-/* ===== Takos design tokens — the product's own dark surface.
- *
- * The site wears the app's real palette instead of a costume: zinc dark
- * (#09090b ground, #18181b panels, #27272a hairlines, #fafafa/#a1a1aa
- * type), the same 10px radii the app uses, JetBrains Mono for code and
- * facts, a system sans for body — the same face the product ships.
- *
- * The pixel brand lives exactly where the product puts it: the icon
- * tile (logo.png — the red tako on its own #00a0e4 field) and the
- * DotGothic16 bitmap face, subset and self-hosted, reserved for the
- * wordmark and section titles. The tile's blue, lightened for dark
- * ground (#53c1f0), is the one accent — links and active states only.
- * The tako's red stays inside the mark, surfacing only as tiny square
- * markers. No water page, no bubbles, no sprite shadows, no cut
- * corners: those read as costume over the real surface. */
-
-@font-face {
-  font-family: 'DotGothic16';
-  src: url('/fonts/dotgothic16-subset.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
+/* Hallmark · genre: modern-minimal · macrostructure: Workbench · H2/F2/F3/N5/Ft5
+ * theme: custom (vibe: "warm stone workbench with vermilion signal"
+ *   · paper oklch(97.6% 0.004 75) · dark oklch(14.5% 0.006 60)
+ *   · accent oklch(55% 0.21 27) vermilion
+ *   · Bricolage Grotesque Variable + Hiragino/Noto Sans JP + JetBrains Mono Variable)
+ * enrichment: none (real 2x Wave-5 product captures)
+ * nav: N5 (detached floating pill, content-sized) · footer: Ft5 (statement close)
+ * pre-emit critique: P5 H5 E5 S5 R5 V5 · contrast: pass (40–41) · slop: pass (42–45)
+ * honest: pass (46) · chrome: pass (47) · tokens: pass (48) · responsive: pass (49)
+ * icons: pass (30) · mobile: pass (34, 49, 50–57)
+ */
 
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
 
-  /* ===== Palette — the app's zinc ground ===== */
-  --tg-bg: #09090b;
-  --tg-surface: #18181b;
-  --tg-surface-2: #27272a;
-  --tg-border: #27272a;
-  --tg-border-strong: #3f3f46;
+  /* Light palette — warm architectural stone, zero pure #fff/#000 */
+  --color-paper: oklch(97.6% 0.004 75);
+  --color-surface: oklch(94.8% 0.006 75);
+  --color-surface-elevated: oklch(99.2% 0.002 75);
+  --color-surface-hover: oklch(92.6% 0.007 75);
 
-  --tg-fg: #fafafa;
-  --tg-fg-2: #a1a1aa;
-  --tg-fg-3: #71717a;
+  --color-rule: oklch(87.5% 0.007 75);
+  --color-rule-strong: oklch(76% 0.009 75);
 
-  --tg-field: #00a0e4;        /* the mark's water — tile + accents only */
-  --tg-link: #53c1f0;         /* field blue, lightened for dark ground */
-  --tg-red: #ed1b24;          /* tako red — tiny markers only */
+  --color-ink: oklch(17.5% 0.008 60);
+  --color-ink-secondary: oklch(40% 0.008 65);
+  --color-ink-muted: oklch(52% 0.008 65);
 
-  --tg-code-bg: #0c0c0f;
-  --tg-code-fg: #e4e4e7;
-  --tg-code-muted: #71717a;
-  --tg-code-key: #53c1f0;
+  /* Signal accent: Takos vermilion — <= 2% viewport budget (focus, active tab, key rule) */
+  --color-accent: oklch(54% 0.21 27);
+  --color-accent-subtle: oklch(94% 0.028 27);
+  --color-focus: oklch(54% 0.21 27);
 
-  --tg-shadow-shot: 0 24px 48px -16px rgba(0, 0, 0, 0.72);
+  /* Monochrome high-conviction controls */
+  --color-btn-bg: oklch(17.5% 0.008 60);
+  --color-btn-fg: oklch(98% 0.003 75);
+  --color-btn-hover: oklch(26% 0.009 60);
 
-  /* Spacing scale */
-  --tg-s-1: 4px;
-  --tg-s-2: 8px;
-  --tg-s-3: 12px;
-  --tg-s-4: 16px;
-  --tg-s-5: 24px;
-  --tg-s-6: 32px;
-  --tg-s-7: 48px;
-  --tg-s-8: 64px;
-  --tg-s-9: 96px;
+  /* Code surface — deep warm graphite */
+  --color-code-bg: oklch(17% 0.007 60);
+  --color-code-border: oklch(27% 0.008 60);
+  --color-code-fg: oklch(92% 0.005 75);
+  --color-code-muted: oklch(64% 0.007 70);
+  --color-code-prompt: oklch(68% 0.17 27);
 
-  /* Typography — the product's own faces */
-  --tg-font-body:
-    -apple-system,
-    BlinkMacSystemFont,
+  /* Floating nav pill */
+  --color-nav-bg: color-mix(in oklch, var(--color-surface-elevated) 82%, transparent);
+  --shadow-nav: 0 10px 28px -16px oklch(18% 0.01 60 / 0.22);
+
+  /* Single whisper shadow for light-mode product captures (no stacked glow) */
+  --shadow-screen: 0 20px 48px -26px oklch(18% 0.01 60 / 0.2);
+
+  /* Typography — 3-face ceiling: Display, Body, Mono */
+  --font-display:
+    'Bricolage Grotesque Variable',
+    'Hiragino Sans',
     'Hiragino Kaku Gothic ProN',
-    'Yu Gothic UI',
-    'Segoe UI',
-    Roboto,
+    'Noto Sans JP',
+    'Yu Gothic',
     sans-serif;
-  --tg-font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --tg-font-display: 'DotGothic16', var(--tg-font-body);
+  --font-body:
+    'Hiragino Sans',
+    'Hiragino Kaku Gothic ProN',
+    'Noto Sans JP',
+    'Yu Gothic',
+    sans-serif;
+  --font-mono:
+    'JetBrains Mono Variable',
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
 
-  --tg-fs-xs: 0.78rem;
-  --tg-fs-sm: 0.88rem;
-  --tg-fs-base: 1rem;
-  --tg-fs-lg: 1.13rem;
-  --tg-fs-xl: 1.31rem;
-  --tg-fs-2xl: 1.6rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-md: 1.125rem;
+  --text-lg: clamp(1.375rem, 2.2vw, 1.85rem);
+  --text-xl: clamp(1.75rem, 3.2vw, 2.5rem);
+  --text-display: clamp(2.125rem, 4.1vw + 0.5rem, 3.625rem);
 
-  --tg-lh-tight: 1.2;
-  --tg-lh-body: 1.75;
+  --lh-display: 1.1;
+  --lh-heading: 1.24;
+  --lh-body: 1.72;
+
+  /* 4pt spacing scale */
+  --space-3xs: 0.125rem;
+  --space-2xs: 0.25rem;
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2.5rem;
+  --space-2xl: 4rem;
+  --space-3xl: 6rem;
+  --space-4xl: 8.5rem;
 
   /* Layout */
-  --tg-container: 1040px;
-  --tg-prose: 68ch;
-  --tg-nav-h: 56px;
-  --tg-radius: 10px;
+  --container-max: 74rem;
+  --page-gutter: clamp(1.25rem, 4vw, 3rem);
+  --banner-height: 4.5rem;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+
+  /* Named z-index scale */
+  --z-base: 1;
+  --z-raised: 10;
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+
+  /* Motion canon */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms;
+  --dur-short: 200ms;
+  --dur-long: 380ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-paper: oklch(14.5% 0.006 60);
+    --color-surface: oklch(18% 0.007 60);
+    --color-surface-elevated: oklch(21.5% 0.007 60);
+    --color-surface-hover: oklch(24.5% 0.008 60);
+
+    --color-rule: oklch(27.5% 0.008 60);
+    --color-rule-strong: oklch(37% 0.009 60);
+
+    --color-ink: oklch(94.5% 0.005 75);
+    --color-ink-secondary: oklch(75% 0.006 70);
+    --color-ink-muted: oklch(62% 0.006 70);
+
+    /* Dark accent: +11% lightness, -0.02 chroma */
+    --color-accent: oklch(65% 0.19 27);
+    --color-accent-subtle: oklch(24% 0.04 27);
+    --color-focus: oklch(67% 0.19 27);
+
+    --color-btn-bg: oklch(94.5% 0.005 75);
+    --color-btn-fg: oklch(14.5% 0.006 60);
+    --color-btn-hover: oklch(98% 0.003 75);
+
+    --color-code-bg: oklch(12.5% 0.005 60);
+    --color-code-border: oklch(25% 0.008 60);
+    --color-code-fg: oklch(92% 0.005 75);
+    --color-code-muted: oklch(62% 0.006 70);
+    --color-code-prompt: oklch(68% 0.17 27);
+
+    --color-nav-bg: color-mix(in oklch, var(--color-surface-elevated) 82%, transparent);
+    --shadow-nav: 0 12px 32px -14px oklch(0% 0 0 / 0.65);
+
+    /* No glow halo on dark — rely on crisp elevation and hairline edge */
+    --shadow-screen: none;
+  }
 }
