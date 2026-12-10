@@ -502,7 +502,22 @@ export function createWebWorker(
       const url = new URL(request.url);
       if (isLegacyGitPath(url.pathname)) return legacyGitQuarantineResponse();
 
-      const platform = await buildPlatform(env);
+      const runtimeLane = (env as unknown as Record<string, unknown>)
+        .TAKOS_RUNTIME_LANE;
+      const effectiveEnv: Env =
+        runtimeLane === "edge-v1" &&
+        !(typeof env.ADMIN_DOMAIN === "string" && env.ADMIN_DOMAIN.trim()) &&
+        url.hostname
+          ? {
+              ...env,
+              ADMIN_DOMAIN: url.hostname,
+              ...(env.AUTH_PUBLIC_BASE_URL
+                ? {}
+                : { AUTH_PUBLIC_BASE_URL: url.origin }),
+            }
+          : env;
+
+      const platform = await buildPlatform(effectiveEnv);
       const bindings = platform.bindings;
       const requestBindings = {
         ...bindings,

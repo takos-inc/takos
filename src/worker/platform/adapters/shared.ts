@@ -17,6 +17,7 @@ import type {
   PlatformSource,
 } from "../platform-config.ts";
 import { resolveSqlDatabaseBinding } from "./edge-sql.ts";
+import { createEdgeKvSessionStoreNamespace } from "./edge-kv-session.ts";
 
 /**
  * The adapters read wrangler-style bindings by string key (e.g., `env.DB`,
@@ -250,7 +251,19 @@ export function buildPlatformFromEnv<TBindings extends object>(
     },
     notifications: {
       runNotifier: bindings.RUN_NOTIFIER as Env["RUN_NOTIFIER"] | undefined,
-      sessionStore: bindings.SESSION_DO as Env["SESSION_DO"] | undefined,
+      sessionStore:
+        (bindings.SESSION_DO as Env["SESSION_DO"] | undefined) ??
+        (bindings.TAKOS_RUNTIME_LANE === "edge-v1" &&
+        bindings.HOSTNAME_ROUTING &&
+        typeof (bindings.HOSTNAME_ROUTING as { get?: unknown }).get === "function" &&
+        typeof (bindings.HOSTNAME_ROUTING as { put?: unknown }).put === "function" &&
+        typeof (bindings.HOSTNAME_ROUTING as { delete?: unknown }).delete === "function"
+          ? createEdgeKvSessionStoreNamespace(
+              bindings.HOSTNAME_ROUTING as Parameters<
+                typeof createEdgeKvSessionStoreNamespace
+              >[0],
+            )
+          : undefined),
       notificationNotifier: bindings.NOTIFICATION_NOTIFIER as
         | Env["NOTIFICATION_NOTIFIER"]
         | undefined,

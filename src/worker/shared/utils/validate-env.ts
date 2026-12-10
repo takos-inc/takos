@@ -79,7 +79,20 @@ export function requiredEnvKeys(
   return REQUIRED_KEYS[service];
 }
 
+const EDGE_V1_WEB_REQUIRED_KEYS = [
+  "DB",
+  "HOSTNAME_ROUTING",
+  "RUN_QUEUE",
+  "PLATFORM_PRIVATE_KEY",
+  "PLATFORM_PUBLIC_KEY",
+  "TAKOS_AGENT_START_TOKEN",
+  "ENCRYPTION_KEY",
+] as const;
+
 export function validateWebEnv(env: object): string | null {
+  if (Reflect.get(env, "TAKOS_RUNTIME_LANE") === "edge-v1") {
+    return validateEnv("takos", env, EDGE_V1_WEB_REQUIRED_KEYS);
+  }
   return validateEnv("takos", env, REQUIRED_KEYS["takos"]);
 }
 

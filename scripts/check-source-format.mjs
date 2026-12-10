@@ -84,6 +84,11 @@ function sourceFiles() {
   return listed.stdout
     .split("\0")
     .filter(Boolean)
+    .filter(
+      (file) =>
+        !file.startsWith("deploy/takoform-edge-v1/artifacts/") ||
+        path.extname(file).toLowerCase() === ".json",
+    )
     .filter((file) => checkedExtensions.has(path.extname(file).toLowerCase()))
     .map((file) => path.join(root, file))
     .filter((file) => existsSync(file))
