@@ -1,43 +1,61 @@
-# 環境と変数
+# Environment & AI Model Configuration
 
-Takos worker が読む環境変数と secret の一覧です。値の種類は 3 つに分かれます:
-公開してよい設定値、operator が持つ secret、OpenTofu が用意する binding。
+## AI Model Providers
 
-## 公開設定値
+Takos supports three native backends plus any OpenAI-compatible gateway. Configure one or more providers:
 
-| key | 用途 |
+| Variable | Provider / Scope | Description |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | OpenAI / Compatible | API key for OpenAI or an OpenAI-compatible gateway (OpenRouter, Ollama, LiteLLM, vLLM) |
+| `OPENAI_BASE_URL` | OpenAI / Compatible | Optional custom base URL (e.g. `https://openrouter.ai/api/v1` or `http://localhost:11434/v1`) |
+| `ANTHROPIC_API_KEY` | Anthropic | Native Anthropic Messages API key |
+| `ANTHROPIC_BASE_URL` | Anthropic | Optional custom Anthropic-compatible endpoint (defaults to `https://api.anthropic.com`) |
+| `GOOGLE_API_KEY` | Google Gemini | Native Google Generative Language API key |
+| `GOOGLE_BASE_URL` | Google Gemini | Optional custom Gemini-compatible endpoint (defaults to `https://generativelanguage.googleapis.com`) |
+| `TAKOS_DEFAULT_MODEL` | All | Default model ID when no workspace model is chosen (defaults to `gpt-5.4`, or the first configured provider's default) |
+| `TAKOS_ALLOWED_MODELS` | Policy | Optional comma-separated or JSON array allowlist of permitted model IDs. Leave unset to allow custom model IDs on any configured provider |
+| `MODEL_CONTEXT_WINDOWS` | Budgeting | Optional JSON map overriding per-model token limits, e.g. `{"gpt-5.4":256000,"claude-sonnet-4-6":200000}` |
+
+### Built-In Default Model Catalogs
+
+When live model discovery (`/models`, `/v1/models`, `/v1beta/models`) is unavailable, Takos provides real defaults per backend:
+
+- **OpenAI / Compatible**: `gpt-5.4`, `gpt-5.4-mini`, `gpt-4.1`, `gpt-4.1-mini`, `o4-mini`
+- **Anthropic**: `claude-opus-4-6`, `claude-sonnet-4-6`, `claude-haiku-4-5`
+- **Google Gemini**: `gemini-2.5-pro`, `gemini-2.5-flash`
+
+`takoserver-text` is exposed only when no direct provider API key is configured and Takosumi Managed AI Gateway credentials are active. Explicit direct API keys are never overridden back to `takoserver-text`.
+
+### Custom Models & Gateways
+
+When `TAKOS_ALLOWED_MODELS` is unset, users can enter any valid model ID for a configured backend via **Agent Settings -> AI Model** or `PATCH /api/spaces/:spaceId/model` with `{ "model": "...", "model_backend": "openai" | "anthropic" | "google" }`. Examples:
+
+- OpenRouter via `OPENAI_BASE_URL=https://openrouter.ai/api/v1`: `anthropic/claude-sonnet-4.6` on `openai`
+- Ollama via `OPENAI_BASE_URL=http://localhost:11434/v1`: `qwen2.5-coder:32b` on `openai`
+
+## Core Server & Domain Variables
+
+| Variable | Default (Local) | Description |
+| --- | --- | --- |
+| `PORT` | `8787` | HTTP listen port for local / Docker runtime |
+| `ENVIRONMENT` | `development` | `development`, `staging`, or `production` |
+| `ADMIN_DOMAIN` | `localhost:8787` | Public hostname of the Takos web/API app |
+| `TENANT_BASE_DOMAIN` | `localhost:8787` | Base hostname for workspace routes |
+| `AUTH_PUBLIC_BASE_URL` | `http://localhost:8787` | Canonical public origin used for OIDC callbacks |
+| `TAKOS_LOCAL_DATA_DIR` | `.takos-data` | Local SQLite, queue, KV, and object storage directory |
+| `TAKOS_STATIC_ASSETS_DIR` | `dist` | Directory containing the built SolidJS SPA |
+| `DATABASE_URL` | *(unset)* | PostgreSQL connection URL (overrides local SQLite) |
+| `REDIS_URL` | *(unset)* | Redis URL for queues, routing, and Durable Object state |
+
+## OIDC & Agent Tuning
+
+| Variable | Description |
 | --- | --- |
-| `BASE_URL` | Takos worker の public origin |
-| `TAKOSUMI_ACCOUNTS_URL` | 外部 Takosumi Accounts API / issuer の origin |
-| `OIDC_ISSUER_URL` | Takosumi Accounts issuer |
-| `OIDC_CLIENT_ID` | Accounts plane が発行した client id |
-| `OIDC_REDIRECT_URI` | `<BASE_URL>/auth/oidc/callback` |
-| `TAKOS_INSTALLATION_ID` | app-local の Capsule / profile id（legacy 命名） |
-
-`OIDC_CLIENT_SECRET` は confidential client の場合だけ、operator の secret store
-から設定します。
-
-## runtime secret
-
-worker が読む secret は 5 つです。`deploy/opentofu/cloudflare` は名前だけを知り、
-値は持ちません。OpenTofu state は Takosumi の StateVersion として保存されるため、
-module 内で生成した値は公開済み secret になります。secret は必ず
-`wrangler secret put` で入れます。
-
-| key | 用途 |
-| --- | --- |
-| `ENCRYPTION_KEY` | app-local secret と委任 OAuth token の暗号化（64 文字 hex = 32 byte） |
-| `TAKOS_AGENT_START_TOKEN` | agent 実行の起票用 opaque token |
-| `TAKOS_INTERNAL_API_SECRET` | 内部 service 呼び出し用 opaque token |
-| `PLATFORM_PRIVATE_KEY` | runtime-service JWT 署名用 RSA-2048 PKCS#8 PEM |
-| `PLATFORM_PUBLIC_KEY` | 上記に対応する公開鍵 |
-
-`.well-known/takosumi.json` の `secret.generated` 要求は 3 つの対称 secret
-（`ENCRYPTION_KEY`、`TAKOS_AGENT_START_TOKEN`、`TAKOS_INTERNAL_API_SECRET`）
-に対応します。RSA 鍵対は generated-secret の形では表せないため、
-`bun run generate:keys` で生成して `wrangler secret put` で入れます。
-
-## binding
-
-`DB`、`SESSION_DO` などの product binding は OpenTofu module が provision します。
-詳しい env の前提条件は [初回セットアップ](/operator/bootstrap) の表を参照してください。
+| `OIDC_ISSUER_URL` | OIDC issuer origin (e.g. Takosumi Accounts) |
+| `OIDC_CLIENT_ID` | Registered OIDC client ID |
+| `OIDC_CLIENT_SECRET` | Optional confidential OIDC client secret (omit for PKCE public clients) |
+| `OIDC_REDIRECT_URI` | Explicit callback URL (`<AUTH_PUBLIC_BASE_URL>/auth/oidc/callback`) |
+| `TAKOSUMI_ACCOUNTS_URL` | Takosumi Accounts API origin |
+| `TAKOS_AGENT_TOOL_ALLOWLIST` | Optional comma-separated allowlist of tool names (`*` or unset allows all policy-permitted tools) |
+| `TAKOS_AGENT_MAX_TOOL_ROUNDS` | Optional cap on multi-turn tool rounds per run |
+| `AGENT_TEMPERATURE` | Optional default sampling temperature |

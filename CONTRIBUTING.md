@@ -1,18 +1,19 @@
 # Contributing to Takos
 
-- Run Bun package scripts from this repo root
-- Keep Takos implementation ownership inside this repo; do not move product
-  logic to the ecosystem root
-- Keep source ownership under `src/worker`, `src/routes`, `src/contracts`,
-  `web`, and `containers/*`; do not reintroduce root `packages/*` as product
-  implementation roots
-- Treat `docs/` as the source of truth for Takos docs
-- Treat tracked deployment files as templates only
-- Keep public setup instructions working without private docs
+- Run Bun package scripts from this repository root.
+- Keep Takos implementation ownership inside this repository under `src/worker`, `src/contracts`, `web`, `db`, and `deploy/`.
+- Treat `docs/` as the source of truth for Takos documentation, written in concise English.
+- Treat tracked deployment files (`deploy/`, `compose.yml`, `compose.local.yml`, `.env.example`) as templates only; never commit real secrets, keys, or live infrastructure IDs.
+- Keep public setup instructions self-contained without relying on private repositories.
 
-Before opening a PR, update user-facing docs when behavior, API, or deployment
-contracts change. Use `bun run docs:dev`, `bun run docs:build`, and
-`bun run lint:docs` to verify docs changes locally.
+Before opening a pull request, update user-facing docs when behavior, API contracts, or deployment configurations change, and run:
 
-The contributor index — architecture snapshots, API surface, and the smoke and
-live-proof paths — lives in [docs/contributing/](docs/contributing/index.md).
+```bash
+bun run check
+bun run docs:build
+bun run validate:api-docs
+bun run validate:current-docs
+bun run validate:legal-docs
+```
+
+Contributor architecture notes live in [`docs/contributing/`](docs/contributing/index.md).

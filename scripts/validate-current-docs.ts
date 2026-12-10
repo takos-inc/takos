@@ -111,10 +111,10 @@ async function validateCurrentInstallDocs(): Promise<string[]> {
     "docs/platform/upgrade-export.md",
   );
   for (const required of [
-    "Accounts の記録操作",
+    "Accounts record operation",
     "binding-level review",
     "StateVersion / Output revision",
-    "current guarantee としては扱わない",
+    "not treated as a current guarantee",
   ]) {
     if (!includesRequiredText(upgradeExport, required)) {
       errors.push(
@@ -123,7 +123,12 @@ async function validateCurrentInstallDocs(): Promise<string[]> {
     }
   }
   const rollback = await runtime.readTextFile("docs/deploy/rollback.md");
-  if (!includesRequiredText(rollback, "provider data copy / schema migration の巻き戻し")) {
+  if (
+    !includesRequiredText(
+      rollback,
+      "rolling back provider data copies or schema migrations",
+    )
+  ) {
     errors.push(
       "docs/deploy/rollback.md: missing current rollback data boundary",
     );

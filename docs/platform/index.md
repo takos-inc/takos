@@ -1,33 +1,23 @@
-# Takos の概念
+# Spaces, Threads & AI Models
 
-Takos は、OpenTofu ネイティブな AI Workspace distribution です。利用者が触れる
-chat、エージェント、メモリ、Workspace、アプリランチャーを Takos が持ち、その背後の
-実行・記録は外部の Takosumi 管理プレーンが持ちます。
+## Workspaces (Spaces)
 
-## どこに境界があるか
+Every conversation, memory, file, skill, MCP connection, and installed app belongs to a **Space** (workspace). Users receive a personal space on sign-in (`GET /api/spaces/me`) and can create additional team/project spaces (`POST /api/spaces`). New spaces start clean with no auto-installed third-party apps.
 
-| ソフトウェア | 持つもの |
-| --- | --- |
-| Takos | chat、agent、memory、Workspace、app launcher、file handler、UI surface、MCP 接続 |
-| Takosumi | Workspace / Capsule / Source / ProviderConnection / ProviderBinding / Run / StateVersion / Output の authority、Accounts plane（OIDC・課金・ダッシュボード） |
+## Threads & Pure JS/TS Runs
 
-アプリや実行基盤は Capsule の Output と Takos runtime contract を通じて見えます。
-Takos 自身は deployment authority を持たず、アプリの install やインフラの変更は
-Takosumi の deploy control plane または Accounts plane の install flow を呼びます。
+A **Thread** holds an ordered sequence of user, assistant, and tool messages. Sending a prompt creates a durable **Run** (`POST /api/threads/:threadId/runs`) executed by the pure JavaScript/TypeScript agent loop inside the Worker runtime:
 
-## どう動くか
+1. Enqueues the run on `RUN_QUEUE` with the workspace's selected model and backend.
+2. Assembles budgeted conversation history, workspace skills, and permitted tools.
+3. Calls the configured LLM provider (OpenAI / Compatible, Anthropic, or Google Gemini).
+4. Executes tool calls with idempotency fencing, secret redaction, and mid-run lease/access revalidation.
+5. Commits the final assistant reply, usage totals, and artifacts atomically.
 
-1. `deploy/product-resources.json` が Takos の論理トポロジーを宣言し、
-   `deploy/opentofu/cloudflare` が現在の product-graph adapter として具体リソースへ写像する。
-2. Takosumi がその module を普通の OpenTofu Capsule として install し、
-   `plan` type Run → `apply` type Run → StateVersion / Output として記録する。
-3. Workspace が作られ、利用者は Capsule アプリを plan / apply の Run を通じて
-   明示的に追加する。
+## Multi-Provider AI Model Selection
 
-## 次に読む
+Each space stores both its selected `model` and `model_backend` (`openai`, `anthropic`, or `google`):
 
-- [Space](/platform/spaces) — Workspace の中身
-- [Threads and Runs](/platform/threads-and-runs) — 依頼が実行になるまで
-- [Git URL から install](/platform/store) — アプリの追加方法
-- [Bundled Apps](/platform/featured-apps) — first-party の Capsule アプリ
-- [セルフホスト概要](/deploy/) — operator として動かす場合
+- **Settings UI**: Open **Agent Settings -> AI Model** to switch providers, inspect configured provider status, choose preset or live-discovered models, or save any custom model ID.
+- **Chat Header Switcher**: Switch across configured providers' models directly from the chat view.
+- **HTTP API**: Read via `GET /api/spaces/:spaceId/model` and update via `PATCH /api/spaces/:spaceId/model`.

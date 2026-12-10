@@ -1,38 +1,12 @@
-# 法務・コンプライアンス
+# Legal & Compliance
 
-> このページでわかること: Takos の法務関連ドキュメントの一覧と、operator-owned
-> evidence boundary。
+Compliance templates, data protection documentation, security disclosure rules, and license inventories for Takos deployments.
 
-契約・課金・アイデンティティはオペレーターの account plane (Takosumi Accounts)
-が所有します。 Takos 自体はアプリ内プロフィールと OIDC consumer
-機能を提供します。法務上の customer counter-party、billing、Capsule ledger
-は operator account plane (リファレンス実装: Takosumi Accounts) の責務として定義します。
-
-## Published Artifacts
-
-| Artifact                           | Path                                   | Status                                                                             |
-| ---------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------- |
-| Terms of Service template          | `/legal/terms-of-service`              | Public-launch template; operator legal review required before publishing           |
-| Privacy Policy template            | `/legal/privacy-policy`                | Public-launch template; operator / DPO review required before publishing           |
-| Acceptable Use Policy template     | `/legal/acceptable-use-policy`         | Public-launch template; trust & safety owner review required                       |
-| Cookie Policy template             | `/legal/cookie-policy`                 | Public-launch template; matches Takos essential-cookie-only baseline               |
-| Service Level Agreement template   | `/legal/sla`                           | Public-launch template; availability targets and credit policy placeholders        |
-| Status Page reference              | `/legal/status-page`                   | Public-launch reference to `[STATUS_PAGE_URL]` and incident classification         |
-| Data Processing Agreement template | `/legal/data-processing-agreement`     | Published template baseline; customer execution requires operator / legal approval |
-| Sub-processor list                 | `/legal/subprocessors`                 | Canonical published baseline; includes operator-boundary note; vendor review evidence is private |
-| Data residency policy              | `/legal/data-residency`                | Published policy; per-tenant enforcement evidence is private                       |
-| Privacy rights and lawful bases    | `/legal/privacy-rights`                | Published handler / consent / lawful-basis baseline                                |
-| Security disclosure policy         | `/legal/security-disclosure`           | Published policy; mailbox and encrypted-exchange evidence is private               |
-| License compliance                 | `/legal/license-compliance`            | Published first-party license / REUSE / SPDX baseline                              |
-| Third-party dependency inventory   | `/legal/third-party-license-inventory` | Published lockfile and review-required package inventory                           |
-| SOC 2 readiness checklist          | `/legal/soc2-readiness`                | Readiness artifact; not an audit report                                            |
-
-## Evidence Boundary
-
-- Customer-specific order forms, signed DPAs, vendor review records, residency
-  enforcement proof, mailbox delivery tests, and encrypted report handling
-  evidence are stored privately by the operator.
-- Public docs describe the policy and baseline contract shape; they do not
-  publish customer-specific legal evidence or security operations artifacts.
-- Dependency inventory and license review are refreshed in the same change
-  whenever committed dependencies or lockfiles change.
+- [Data Processing Agreement template](/legal/data-processing-agreement) — GDPR Article 28 and CCPA / CPRA processing terms
+- [Sub-processor list](/legal/subprocessors) — Third-party infrastructure and AI providers
+- [Data residency policy](/legal/data-residency) — Regional data residency profiles and provider controls
+- [Privacy rights and lawful bases](/legal/privacy-rights) — Data subject access, export, deletion, and cookie handling
+- [Security disclosure policy](/legal/security-disclosure) — Private vulnerability reporting and safe harbor
+- [License compliance](/legal/license-compliance) — First-party SPDX licensing baseline
+- [Third-party dependency inventory](/legal/third-party-license-inventory) — Copyleft and dual-licensed third-party dependencies
+- [SOC 2 readiness checklist](/legal/soc2-readiness) — Control domains and operational readiness criteria

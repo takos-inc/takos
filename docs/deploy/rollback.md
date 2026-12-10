@@ -1,22 +1,16 @@
-# ロールバック
+# Rollback
 
-rollback は、Capsule が保持している成功済みの StateVersion を基準に、新しい
-reviewed Run / StateVersion / Output を作る control-plane の操作です。
-Run ledger は append-only なので、巻き戻しも「過去に戻す」のではなく
-新しい reviewed Run として記録されます。
+## Rolling Back Code & Configuration
 
-## 巻き戻せるもの・巻き戻せないもの
+- **Cloudflare Workers**: Use Cloudflare's built-in Worker version history (`wrangler rollback` or the Cloudflare dashboard) to restore the previously known-good Worker version.
+- **Cloudflare Pages (Docs)**: Restore the prior Pages deployment ID through Cloudflare's Pages deployment history.
+- **Takoform Edge v1**: Point `worker_manifest_url` and `worker_manifest_sha256` to the previous immutable release manifest and apply; `edge_worker_deployment` shifts traffic cleanly to the restored `WorkerVersion`.
+- **Docker Compose**: Check out the previous tag/commit and run `docker compose -f compose.yml up --build -d`.
 
-- worker artifact や module 参照は、対象の commit / descriptor を固定して
-  再 apply すれば前の状態に戻せます。
-- provider data copy / schema migration の巻き戻しは、現在の rollback の
-  保証範囲ではありません。provider-gap bridge が作った D1 のデータも
-  destroy では巻き戻しません。
-- runtime secret は OpenTofu state の外にあるため、secret だけを戻す操作は
-  `wrangler secret put` で再投入します。
+## Data & Schema Boundary
 
-## 次に読む
+Code rollback restores the Worker/application artifact only. It does **not** perform automatic rolling back provider data copies or schema migrations.
 
-- [デプロイ手順](/deploy/deploy)
-- [トラブルシューティング](/deploy/troubleshooting)
-- [Takosumi deploy model](https://takosumi.com/docs/reference/model)
+- Keep database migrations forward-compatible (additive columns/tables before destructive cleanup) so an older Worker version can safely run against a newer schema during rollback windows.
+- Maintain provider-level backups (D1 Time Travel, PostgreSQL snapshots, or object bucket versioning) before destructive data changes.
+- Never deploy with `runtime_secrets_provisioned = false` on an existing Cloudflare Worker; dropping `ENCRYPTION_KEY` makes previously encrypted tokens unreadable until restored.

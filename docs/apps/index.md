@@ -1,38 +1,18 @@
-# アプリと接続
+# Apps & Connections
 
-Takos の機能は、必要なアプリと外部接続を Workspace ごとに追加して広げられます。
+Takos starts with a compact set of built-in tools (memory, reminders, artifacts, web fetch, skills, task planning) and extends workspace capabilities dynamically through two mechanisms:
 
-## アプリ
+1. **Connected MCP Servers**: Register remote Model Context Protocol servers per workspace (`POST /api/mcp/servers`), authenticate via OAuth 2.1 when required, and control tool permissions with confirmation prompts.
+2. **Installed Takosumi Apps**: Add external apps to a workspace via Git URL (`POST /api/spaces/:spaceId/capsules/git-url/plan` and `apply`) so their declared UI surfaces, file handlers, and MCP tools appear in the workspace sidebar and agent `toolbox`.
 
-アプリは Apps から追加し、起動 URL がある場合は同じ画面から開きます。新しい Workspace にアプリは自動追加されません。
+```text
+Built-in Takos tools
+  + Installed app MCP tools
+  + Connected external MCP server tools
+  = Tools available to the agent in that workspace
+```
 
-Takos のホスト環境では、アプリの Git リポジトリにある OpenTofu モジュールを Takosumi が実行します。Takosumi の API では、インストールされた一つのモジュールを **Capsule** と呼びます。通常の利用者は、この名前を覚える必要はありません。
+## Guides
 
-追加後に Takos が表示するもの:
-
-- アプリ名、説明、アイコン
-- 起動 URL と現在の状態
-- ファイルを開けるアプリなら、その対応形式
-- エージェント向けツールを提供するアプリなら、その接続
-
-## 接続
-
-Connections では、外部 MCP サーバーを追加します。MCP は、外部サービスがエージェント向けツールを公開する共通プロトコルです。
-
-アプリが MCP サーバーを提供する場合は、デプロイ完了後に Connections へ自動表示されます。利用者が追加した外部サーバーも、同じ画面で管理します。
-
-## どちらを使うか
-
-| やりたいこと | 入口 |
-| --- | --- |
-| 画面を持つアプリを追加したい | Apps |
-| Git リポジトリからサービスを配置したい | Apps |
-| 既存の MCP サーバーへ接続したい | Connections |
-| エージェントが使えるツールを確認したい | Connections または Chat のツール表示 |
-
-## 次に読む
-
-- [はじめてのアプリ](/get-started/your-first-app)
-- [インストール方法](/apps/install-paths)
-- [ツールと接続](/apps/mcp)
-- [ファイルを開くアプリ](/apps/file-handlers)
+- [Install Paths](/apps/install-paths) — How workspaces add apps via Git URL and Takosumi Capsules
+- [MCP Tools & Safety](/apps/mcp) — Connecting MCP servers, OAuth flows, and tool confirmations

@@ -1,39 +1,74 @@
-# デプロイ手順
+# Deployment Guides
 
-Takos は provider-neutral な resource contract を `deploy/product-resources.json` に持ち、
-`deploy/opentofu/cloudflare` が現在の product-graph adapter です。Takosumi がこの
-普通の OpenTofu module を実行し、**Capsule** と **`plan` type Run** →
-**`apply` type Run** → **StateVersion / Output** の ledger を記録します。
+## 1. Local Development (Bun + SQLite)
 
-## 手順
+```bash
+bun install --frozen-lockfile
+cp .env.example .env
+# Add OPENAI_API_KEY, ANTHROPIC_API_KEY, or GOOGLE_API_KEY in .env
+bun run web:build
+bun run dev
+```
 
-1. 直接接続した Cloudflare アカウントで `deploy/opentofu/cloudflare` を選ぶ。
-   旧 Provider 1.x の Takoform projection は現在の install 先ではありません。
-2. Git URL / ref から Takos Capsule を登録・更新し、記録された `plan` type Run を
-   apply 前に確認する。
-3. `apply` が StateVersion と Output、policy / audit evidence を記録する。
-4. adapter が product 所有の runtime connection と immutable artifact を materialize する。
+Verify:
 
-## Cloudflare provider-gap bridge
+```bash
+curl -fsS http://localhost:8787/health
+```
 
-direct Cloudflare adapter は product graph を宣言しますが、provider-gap bridge は
-既定で無効です。通常の production apply は未対応の gap を暗黙に埋めません。
+## 2. Docker Compose (PostgreSQL + Redis)
 
-- disposable staging の smoke だけ、`environment = "staging"` と
-  `cloudflare_provider_gap_bridge_mode = "staging"` を選べます。
-- disposable production E2E は `environment = "production"` と
-  `"disposable-production"`、さらに
-  `cloudflare_provider_gap_bridge_acknowledgement = "DISPOSABLE_PRODUCTION_ONE_SHOT"`
-  が必要です。それ以外の acknowledgement は失敗で閉じます。
+Standalone self-hosted stack using `deploy/docker/takos-worker.Dockerfile` (builds the SolidJS SPA into the image):
 
-bridge は app 所有で、Vectorize・D1 migration・container 付き Durable Object
-migration・Container application の reconcile だけをカバーします。destroy は
-bridge が作った Container application と Vectorize index を所有権を確認して掃除しますが、
-D1 のデータは巻き戻しません。
+```bash
+cp .env.example .env
+docker compose -f compose.yml config --quiet
+docker compose -f compose.yml up --build -d
+```
 
-## 次に読む
+For the local developer stack alongside a sibling Takosumi checkout:
 
-- [セルフホスト概要](/deploy/)
-- [環境と変数](/deploy/environment)
-- [ロールバック](/deploy/rollback)
-- [Takosumi deploy control API](https://takosumi.com/docs/reference/deploy-control-api)
+```bash
+cp .env.local.example .env.local
+docker compose --env-file .env.local -f compose.local.yml config --quiet
+bun run local:up
+```
+
+## 3. Cloudflare Direct (OpenTofu + Wrangler)
+
+Durable Cloudflare infrastructure is declared in `deploy/opentofu/cloudflare/`; the Worker script, assets, Durable Object migrations, and queue topology live in `deploy/cloudflare/wrangler.toml`.
+
+1. Validate the OpenTofu module:
+
+```bash
+tofu -chdir=deploy/opentofu/cloudflare init -backend=false
+tofu -chdir=deploy/opentofu/cloudflare validate
+```
+
+2. First-install secret sequencing (because Cloudflare `inherit` bindings require secrets to exist before inheriting them):
+   - Apply once with `runtime_secrets_provisioned = false` and `first_install_acknowledgement = "FIRST_INSTALL_WITHOUT_RUNTIME_SECRETS"`.
+   - Generate keys (`bun run generate:keys`) and upload all five runtime secrets plus your AI provider keys using `wrangler secret put`:
+     - `ENCRYPTION_KEY`, `PLATFORM_PRIVATE_KEY`, `PLATFORM_PUBLIC_KEY`, `TAKOS_AGENT_START_TOKEN`, `TAKOS_INTERNAL_API_SECRET`
+     - At least one of `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY` (unless using Takosumi AI Gateway)
+   - Re-apply with `runtime_secrets_provisioned = true` and `first_install_acknowledgement = ""`.
+
+3. Build and deploy Worker assets:
+
+```bash
+bun run build
+bun run deploy -- --contract
+```
+
+## 4. Takoform Edge v1 (`takos-inc/edge` `1.0.1`)
+
+`deploy/takoform-edge-v1/` deploys Takos onto any Takoform v1 host implementing Edge Forms `1.0.0` (including managed Takoserver) using provider `registry.opentofu.org/takos-inc/edge` `1.0.1`.
+
+Validate and run the module test suite:
+
+```bash
+tofu -chdir=deploy/takoform-edge-v1 init -backend=false
+tofu -chdir=deploy/takoform-edge-v1 validate
+tofu -chdir=deploy/takoform-edge-v1 test
+```
+
+All sensitive inputs (`encryption_key`, `internal_api_secret`, `platform_private_key`, `platform_public_key`, optional `oidc_client_secret`, `openai_api_key`, `anthropic_api_key`, `google_api_key`) are passed exclusively through write-only `private_inputs_wo` + `private_inputs_wo_version` and never stored in OpenTofu state. Increment `private_inputs_version` whenever rotating secrets.

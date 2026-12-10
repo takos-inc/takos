@@ -1,46 +1,19 @@
-# OIDC 設定
+# OIDC Setup
 
-Self-host では、外部の Takosumi Accounts plane が OIDC issuer になります。
-Takos product routes は OIDC consumer として振る舞い、OIDC client の設定そのものは
-account-plane policy として Takosumi Accounts plane が所有します。
+Takos acts as an OIDC relying party and OAuth resource server. It does not embed its own external identity issuer.
 
-## 設定の流れ
+## Required Environment Variables
 
-1. Takos の OpenTofu Capsule（`deploy/opentofu/cloudflare`）を install し、
-   **Capsule** を作る。接続した Cloudflare account に product graph が materialize される。
-2. **`plan` type Run** を実行し、記録された plan・diff・warning を確認する。
-3. 確認した plan を **`apply` type Run** として適用する。成功した apply が
-   **StateVersion** と **Output** を記録する。
-4. Accounts plane が Takos product routes へ OIDC consumer metadata を投影する:
-   `OIDC_ISSUER_URL`、`OIDC_CLIENT_ID`、`OIDC_REDIRECT_URI`（confidential client の
-   `OIDC_CLIENT_SECRET` は operator が secret store から別途設定する）。
+| Variable | Example | Notes |
+| --- | --- | --- |
+| `OIDC_ISSUER_URL` | `https://accounts.example.com` | Base issuer URL |
+| `OIDC_CLIENT_ID` | `takos-worker-client` | Registered OIDC client ID |
+| `OIDC_CLIENT_SECRET` | *(secret)* | Optional; omit for public PKCE clients |
+| `OIDC_REDIRECT_URI` | `https://takos.example.com/auth/oidc/callback` | Must match the callback URL registered at the issuer |
+| `TAKOSUMI_ACCOUNTS_URL` | `https://accounts.example.com` | Optional Takosumi Accounts API origin |
 
-## Takos が受ける route
+## Callback & Session Behavior
 
-- `/auth/oidc/login` — issuer への認証開始
-- `/auth/oidc/callback` — UserInfo を検証し、app-local session を作る
-- `/auth/logout` — session の破棄
-
-Takos の dynamic client は public PKCE client を標準とし、
-`openid profile email offline_access capsules:read capsules:write` を要求します。
-callback は UserInfo の `takosumi.workspace_id` と一意で一致する
-`workspace_memberships` を検証した場合だけ session を発行します。
-
-## install 対象の形
-
-Takosumi に渡す install 対象は普通の OpenTofu Capsule です。
-
-```hcl
-module "takos" {
-  source = "github.com/takos-inc/takos//deploy/opentofu/cloudflare"
-}
-```
-
-adapter を選ぶと typed Runs を経て StateVersion と Output が更新され、
-非 secret の endpoint は Output として記録されます。
-
-## 次に読む
-
-- [初回セットアップ](/operator/bootstrap) — env 一覧を含む前提条件
-- [アカウントモデル](/operator/account-model) — 認証の所有権
-- [OIDC 連携](/apps/oidc-consumer) — install したアプリ側の OIDC
+1. Browser sign-in begins at `GET /auth/oidc/login` with PKCE `S256` state stored in `SessionDO`.
+2. The issuer redirects back to `GET /auth/oidc/callback`, where Takos exchanges the code, validates tokens, provisions or loads the local principal, and sets an `HttpOnly`, `SameSite=Lax` session cookie (`__Host-tp_session` over HTTPS).
+3. Programmatic clients and mobile shells may present a Bearer access token validated against `${OIDC_ISSUER_URL}/oauth/userinfo` with explicit route scopes (`spaces:read`, `spaces:write`, `threads:read`, `threads:write`, `runs:read`, `runs:write`).

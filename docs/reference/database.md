@@ -1,32 +1,19 @@
-# データベース所有権
+# Database Ownership
 
-> このページでわかること: どのプロダクトがどのデータを所有しているか。
+Takos owns a single relational control database (`DB`) whose canonical migrations live in `db/migrations-control/migrations/` and Drizzle schema definitions live in `src/worker/infra/db/`.
 
-## 所有関係
+## Core Table Groups
 
-| データ領域             | 所有者                  | 備考                                                                                 |
-| ---------------------- | ----------------------- | ------------------------------------------------------------------------------------ |
-| account identity       | Takosumi Accounts       | user / organization / OIDC subject / account profile                                 |
-| billing                | Takosumi Accounts       | BillingPort / Stripe customer マッピング                                             |
-| Capsule Run ledger     | Takosumi deploy-control | source identity / plan digest / StateVersion / Output / provider observation / audit |
-| account projection     | Takosumi Accounts       | OIDC client projection / billing projection / account-plane audit                    |
-| Git リポジトリ         | Git service profile     | リポジトリ metadata / refs / object storage 参照。Takos は UX/profile を所有する     |
-| agent run              | Agent runtime profile   | プロダクト agent ワークフロー状態。Takos は UX/profile を所有する                    |
-| app-local プロファイル | Takos app               | Takos UI プロファイルとプロダクトローカル設定                                        |
-| installable app データ | 各 app                  | docs / slide / sheet / computer / yurucommu が自身のデータを所有                     |
+| Group | Tables | Purpose |
+| --- | --- | --- |
+| Identity & Spaces | `accounts`, `account_memberships`, `auth_identities`, `sessions_revoked` | Local principals, workspaces (`ai_model`, `model_backend`, `security_posture`), and session revocation |
+| Conversations & Runs | `threads`, `messages`, `runs`, `run_events`, `run_artifacts`, `thread_shares` | Thread history, durable runs, lease metadata, events, and artifacts |
+| Memory & Agent Config | `memories`, `reminders`, `skills`, `agent_tasks` | Explicit memories, reminders, custom workspace skills, and task plans |
+| Storage & Integrations | `storage_files`, `mcp_servers`, `mcp_tool_confirmations`, `notifications`, `notification_pushers` | Workspace files, encrypted MCP OAuth state, tool approvals, and notifications |
 
-## ルール
+## Compatibility & D1 Runtime Guardrails
 
-- Takos app は account / billing / Capsule Run ledger テーブルを所有しません。
-- Takosumi kernel はプロダクトユーザーのプロファイルや billing
-  テーブルを所有しません。
-- `takosumi-private/` は operator state only の private repo であり、publish 済みパッケージ・image・API・source
-  経由で接続します。
-- サービス間の wire shape は所有サービスの contract パッケージから取得します。
-
-## 参考
-
-- [API Reference](/reference/api)
-- [Takosumi を自分で動かす](https://takosumi.com/docs/concepts/self-host)
-- [Takosumi concepts](https://takosumi.com/docs/concepts/)
-- [Capsule の実行モデル](https://takosumi.com/docs/concepts/run-model)
+- **Additive migrations**: Never edit historical migration files; add new forward-compatible SQL migrations and run `bun run generate:migration-set && bun run validate:migration-safety`.
+- **Bounded parameters**: Keep SQLite/D1 bound parameter lists under 100 per query (`inArray` / multi-row inserts chunked cleanly).
+- **LIKE pattern safety**: Prefer `instr(lower(col), lower(?)) > 0` over `LIKE '%...%'` to avoid Cloudflare D1 `Error 7500` pattern complexity limits.
+- **Tenant isolation**: Scope every workspace query by `account_id` (space ID) and re-check principal authority on sensitive mutations.

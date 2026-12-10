@@ -1,66 +1,65 @@
-# スタートガイド
+# Quickstart
 
-このページでは、Workspace を開き、エージェントへ最初の作業を頼み、結果を確認するところまで進めます。
+Boot Takos locally in under two minutes using Bun and local SQLite storage.
 
-## 事前に必要なもの
+## Prerequisites
 
-- Takos の URL
-- その Takos にサインインできるアカウント
+- [Bun](https://bun.sh/) `1.4+`
+- At least one AI provider key (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GOOGLE_API_KEY`), or a local OpenAI-compatible endpoint such as Ollama
 
-ローカルで起動する場合は、先に [ローカル開発](/get-started/local-development) を実行してください。
+## 1. Install and Configure
 
-## 1. Workspace を開く
-
-サインイン後、既存の Workspace を選ぶか、新しく作成します。
-
-**Workspace** は、会話、ファイル、リポジトリ、メモリ、アプリ、外部ツールをまとめる作業場所です。新しく作った直後は、必要なアプリや接続がまだない場合があります。
-
-## 2. 最初の作業を頼む
-
-Chat を開き、現在の状態だけで完了できる小さな依頼から始めます。
-
-```text
-この Workspace の README を読んで、次にやることを3つに整理して。
+```bash
+git clone https://github.com/takos-inc/takos.git
+cd takos
+bun install --frozen-lockfile
+cp .env.example .env
 ```
 
-文書を作る例:
+Edit `.env` to set your AI provider credentials. For example:
 
-```text
-今日決めたことを短いメモにまとめて、成果物として保存して。
+```dotenv
+# Direct OpenAI
+OPENAI_API_KEY=sk-...
+
+# Or Anthropic Claude
+ANTHROPIC_API_KEY=sk-ant-...
+
+# Or Google Gemini
+GOOGLE_API_KEY=AIza...
+
+# Or OpenRouter / Ollama via OpenAI-compatible base URL
+OPENAI_API_KEY=ollama
+OPENAI_BASE_URL=http://localhost:11434/v1
+TAKOS_DEFAULT_MODEL=qwen2.5-coder:32b
 ```
 
-作業が始まると、Chat に進行状況が表示されます。エージェントは利用可能なツールだけを使い、権限が必要な操作では確認を求めます。
+## 2. Build the UI and Start Takos
 
-## 3. 結果を確認する
+```bash
+bun run web:build
+bun run dev
+```
 
-実行が終わったら、次を確認します。
+`bun run dev` starts the unified local runtime (`src/worker/local-platform/unified-entrypoint.ts`), serving both the built SolidJS SPA (`dist/`) and the API + background queue worker loop on `http://localhost:8787`.
 
-- Chat の最終回答
-- 作成または変更されたファイル
-- Git の差分やコミット
-- 保存されたメモリ
-- ツール実行前に求められた確認と、その結果
+Verify health:
 
-モバイル push を有効にしている場合、エージェントの回答が完了または失敗したときに通知を受け取れます。詳しくは [通知](/get-started/notifications) を参照してください。
+```bash
+curl -s http://localhost:8787/health
+# {"status":"ok"}
+```
 
-## 4. 足りない道具を追加する
+## 3. Choose Your AI Model
 
-シェル、Git ホスティング、オフィス編集、Web 検索などは、すべてが Takos に組み込まれているわけではありません。
+In the Takos UI, open **Agent Settings -> AI Model** (or use the chat header model switcher) to:
 
-- **Apps**: Git リポジトリからアプリを追加する
-- **Connections**: HTTPS の MCP サーバーを接続する
+- Switch between **OpenAI / Compatible**, **Anthropic**, and **Google Gemini** (with live configured status badges).
+- Select from live-discovered or built-in preset models.
+- Enter any **Custom Model ID** (such as `anthropic/claude-sonnet-4.6` on OpenRouter or `qwen2.5-coder:32b` on Ollama) unless restricted by `TAKOS_ALLOWED_MODELS`.
 
-追加後、エージェントは新しいツールを `toolbox` から探せるようになります。詳しくは [ツールと接続](/apps/mcp) を参照してください。
+## Next Steps
 
-## 5. アプリを開く
-
-追加済みアプリは Apps に表示されます。起動 URL があるアプリは、そのまま開けます。準備中や失敗の場合は状態と管理画面へのリンクが表示されます。
-
-アプリを追加する手順は [はじめてのアプリ](/get-started/your-first-app) にあります。
-
-## 次に読む
-
-- [はじめてのアプリ](/get-started/your-first-app)
-- [ツールと接続](/apps/mcp)
-- [通知](/get-started/notifications)
-- [ローカル開発](/get-started/local-development)
+- [Local Development & Docker Compose](/get-started/local-development)
+- [Environment & AI Models](/deploy/environment)
+- [Self-Hosting & Deploy](/deploy/)
