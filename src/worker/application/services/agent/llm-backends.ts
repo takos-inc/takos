@@ -14,6 +14,7 @@ import type {
   ToolCall,
 } from "./agent-models.ts";
 import { logError } from "../../../shared/utils/logger.ts";
+import { redactSecretText } from "./agent-redaction.ts";
 import { getModelBackend, type ModelBackend } from "./model-catalog.ts";
 export { DEFAULT_MODEL_ID } from "./model-catalog.ts";
 export type { ModelBackend } from "./model-catalog.ts";
@@ -61,12 +62,9 @@ export class LLMHttpError extends Error {
 
 /** Truncate and redact LLM API error bodies to prevent secret leakage. */
 function sanitize(body: string, max = 500): string {
-  return body
-    .slice(0, max)
-    .replace(/sk-[A-Za-z0-9_-]{10,}/g, "sk-***")
-    .replace(/key-[A-Za-z0-9_-]{10,}/g, "key-***")
-    .replace(/AIza[A-Za-z0-9_-]{10,}/g, "AIza***")
-    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer ***");
+  // Redact over a wider prefix first so secrets crossing `max` cannot leak a partial prefix.
+  const windowSize = Math.max(max * 4, 2_048);
+  return redactSecretText(body.slice(0, windowSize)).slice(0, max);
 }
 
 function parseRetryAfterMs(header: string | null): number | undefined {

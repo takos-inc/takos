@@ -1,5 +1,6 @@
 import { test } from "bun:test";
 import { assert, assertEquals } from "@takos/test/assert";
+import { AuthorizationError } from "@takos/worker-platform-utils/errors";
 import type { Env } from "../../../../shared/types/index.ts";
 import type { ToolExecutorLike } from "../../../tools/executor.ts";
 import type { ToolCall, ToolDefinition, ToolResult } from "../../../tools/tool-definitions.ts";
@@ -19,7 +20,12 @@ import {
   durableHistoryBeforeCurrent,
   lastUserMessage,
 } from "../agent-transcript.ts";
-import { LLMHttpError, type LLMBackend, type LLMResponse } from "../llm-backends.ts";
+import {
+  createBackend,
+  LLMHttpError,
+  type LLMBackend,
+  type LLMResponse,
+} from "../llm-backends.ts";
 import type { AgentMessage, AgentTool } from "../agent-models.ts";
 import {
   handleQueue,
@@ -923,4 +929,236 @@ test("handleQueue executes runs directly in pure JS/TS when EXECUTOR_HOST and EX
   } finally {
     queueHandlerDeps.executeAgentRun = originalExec;
   }
+});
+
+test("redactSecretText and LLM backend error sanitization scrub JSON, quoted, header, Basic, and query secrets", async () => {
+  const cases = [
+    {
+      input: '{"Authorization":"Bearer secret_token_123+/=="}',
+      leaks: ["secret_token_123", "+/=="],
+    },
+    {
+      input: 'upstream rejected header="Bearer tok_abc+/=" and \'Bearer tok_single_999\'',
+      leaks: ["tok_abc", "tok_single_999"],
+    },
+    {
+      input: "proxy error: Basic dXNlcjpzdXBlcl9zZWNyZXQ=",
+      leaks: ["dXNlcjpzdXBlcl9zZWNyZXQ="],
+    },
+    {
+      input:
+        '{"access_token":"at_111","refresh_token":"rt_222","id_token":"it_333","api_key":"ak_444","apiKey":"ak_555","client_secret":"cs_666","password":"pw_777"}',
+      leaks: ["at_111", "rt_222", "it_333", "ak_444", "ak_555", "cs_666", "pw_777"],
+    },
+    {
+      input:
+        "x-api-key: raw_header_key_888\nCookie: sid=cookie_secret_999; pref=dark\nAuthorization: Token custom_auth_000",
+      leaks: ["raw_header_key_888", "cookie_secret_999", "custom_auth_000"],
+    },
+    {
+      input:
+        "GET https://api.example.com/v1/chat?key=qkey_111&api_key=qapi_222&access_token=qat_333&token=qtok_444 failed",
+      leaks: ["qkey_111", "qapi_222", "qat_333", "qtok_444"],
+    },
+  ];
+
+  for (const { input, leaks } of cases) {
+    const scrubbed = redactSecretText(input);
+    for (const secret of leaks) {
+      assertEquals(
+        scrubbed.includes(secret),
+        false,
+        `expected secret "${secret}" to be scrubbed from "${scrubbed}"`,
+      );
+    }
+    assert(scrubbed.includes("<redacted>"));
+  }
+
+  // Verify LLM backend error body sanitization matches agent-redaction rules.
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(
+      '{"error":"invalid","Authorization":"Bearer b64+/token==","api_key":"leak_api_999","url":"https://x.test?key=qleak_777"}',
+      { status: 401 },
+    )) as unknown as typeof fetch;
+  try {
+    const backend = createBackend({
+      backend: "openai",
+      model: "gpt-5.5",
+      apiKey: "sk-test-key",
+    });
+    let thrown: Error | null = null;
+    try {
+      await backend.chat([{ role: "user", content: "hi" }]);
+    } catch (err) {
+      thrown = err as Error;
+    }
+    assert(thrown instanceof LLMHttpError);
+    assertEquals(thrown.status, 401);
+    assertEquals(thrown.message.includes("b64+/token=="), false);
+    assertEquals(thrown.message.includes("leak_api_999"), false);
+    assertEquals(thrown.message.includes("qleak_777"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("pure JS agent loop transitions run to failed when Workspace access is revoked mid-run", async () => {
+  let accessChecks = 0;
+  let chatStarted = false;
+  let signalAbortedDuringChat = false;
+
+  const harness = makeTestHarness({
+    responses: [
+      async (_messages, _tools, signal) =>
+        await new Promise<LLMResponse>((_resolve, reject) => {
+          chatStarted = true;
+          if (signal?.aborted) {
+            signalAbortedDuringChat = true;
+            reject(new Error("aborted"));
+            return;
+          }
+          signal?.addEventListener(
+            "abort",
+            () => {
+              signalAbortedDuringChat = true;
+              reject(new Error("aborted"));
+            },
+            { once: true },
+          );
+        }),
+    ],
+  });
+
+  // Trigger AuthorizationError on the heartbeat access revalidation while LLM is in-flight.
+  const revokedDeps: Partial<AgentLoopDependencies> = {
+    ...harness.deps,
+    heartbeatIntervalMs: 50,
+    sleep: async (ms: number, signal?: AbortSignal) => {
+      await new Promise<void>((resolve, reject) => {
+        if (signal?.aborted) {
+          reject(new Error("aborted"));
+          return;
+        }
+        const timer = setTimeout(resolve, Math.min(ms, 15));
+        signal?.addEventListener(
+          "abort",
+          () => {
+            clearTimeout(timer);
+            reject(new Error("aborted"));
+          },
+          { once: true },
+        );
+      });
+    },
+    assertRunExecutionAccess: async () => {
+      accessChecks += 1;
+      if (chatStarted) {
+        throw new AuthorizationError("member suspended");
+      }
+      return { userId: "user_js_1" };
+    },
+  };
+
+  const result = await executeAgentRun(
+    {
+      env: { DB: {} } as unknown as Env,
+      runId: "run_js_revoked",
+      serviceId: "svc_1",
+      leaseVersion: 1,
+      model: "gpt-5.5",
+    },
+    revokedDeps,
+  );
+
+  assert(accessChecks >= 1);
+  assertEquals(signalAbortedDuringChat, true);
+  assertEquals(result.outcome, "failed");
+  assertEquals(
+    result.error,
+    "Run requester no longer has access to this Workspace",
+  );
+  assertEquals(harness.completions.length, 1);
+  assertEquals(harness.completions[0].status, "failed");
+  assertEquals(
+    harness.completions[0].error,
+    "Run requester no longer has access to this Workspace",
+  );
+});
+
+test("pure JS agent loop preserves completed sequential tool results when a later call hits outcome_uncertain", async () => {
+  const sideEffectTool: ToolDefinition = {
+    name: "write_record",
+    description: "Write durable record",
+    category: "space",
+    risk_level: "high",
+    side_effects: true,
+    parameters: {
+      type: "object",
+      properties: {
+        step: { type: "string", description: "Step name" },
+      },
+    },
+  };
+
+  const harness = makeTestHarness({
+    tools: [sideEffectTool],
+    responses: [
+      {
+        content: "",
+        stopReason: "tool_calls",
+        usage: { inputTokens: 10, outputTokens: 5 },
+        toolCalls: [
+          { id: "call_seq_1", name: "write_record", arguments: { step: "first" } },
+          { id: "call_seq_2", name: "write_record", arguments: { step: "second" } },
+        ],
+      },
+    ],
+    executeTool: async (call) => {
+      if (call.id === "call_seq_1") {
+        return { tool_call_id: call.id, output: "created draft #42" };
+      }
+      return {
+        tool_call_id: call.id,
+        output: "",
+        error: "network reset mid-write",
+        outcome_uncertain: true,
+      };
+    },
+  });
+
+  const result = await executeAgentRun(
+    {
+      env: { DB: {} } as unknown as Env,
+      runId: "run_js_seq",
+      serviceId: "svc_1",
+      leaseVersion: 1,
+      model: "gpt-5.5",
+    },
+    harness.deps,
+  );
+
+  assertEquals(result.outcome, "failed");
+  assertEquals(result.error, UNCERTAIN_SIDE_EFFECT_FATAL_ERROR);
+  assertEquals(harness.completions.length, 1);
+  const committedMessages = harness.completions[0].messages as Array<{
+    role: string;
+    tool_call_id?: string;
+    content: string;
+  }>;
+  const firstToolResult = committedMessages.find(
+    (m) => m.role === "tool" && m.tool_call_id === "call_seq_1",
+  );
+  const secondToolResult = committedMessages.find(
+    (m) => m.role === "tool" && m.tool_call_id === "call_seq_2",
+  );
+  assert(firstToolResult !== undefined);
+  assert(firstToolResult.content.includes("created draft #42"));
+  assert(secondToolResult !== undefined);
+  assert(
+    secondToolResult.content.includes(
+      "Tool execution failed before a result was recorded.",
+    ),
+  );
+  assert(parseCompleteRunMessages(committedMessages) !== null);
 });

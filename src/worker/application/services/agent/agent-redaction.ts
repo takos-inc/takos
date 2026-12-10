@@ -17,6 +17,29 @@ const SECRET_PREFIX_NEEDLES = [
 
 const AWS_ACCESS_KEY_PATTERN = /AKIA[0-9A-Z]{16}/;
 
+// Strictly linear-time patterns (disjoint character classes, no nested
+// quantifiers) so untrusted upstream error payloads cannot trigger ReDoS.
+const AUTH_SCHEME_TOKEN_PATTERN =
+  /\b(Bearer|Basic|Token)([ \t]+)([A-Za-z0-9._~+/=-]+)/gi;
+const COOKIE_HEADER_PATTERN = /(\bcookie[ \t]*:[ \t]*)([^\r\n]+)/gi;
+const SECRET_FIELD_DOUBLE_QUOTED_PATTERN =
+  /("?(?:access_token|refresh_token|id_token|api_key|apikey|x-api-key|client_secret|authorization|password|cookie)"?[ \t]*[:=][ \t]*)"([^"\r\n]*)"/gi;
+const SECRET_FIELD_SINGLE_QUOTED_PATTERN =
+  /('?(?:access_token|refresh_token|id_token|api_key|apikey|x-api-key|client_secret|authorization|password|cookie)'?[ \t]*[:=][ \t]*)'([^'\r\n]*)'/gi;
+const SECRET_FIELD_UNQUOTED_PATTERN =
+  /(\b(?:access_token|refresh_token|id_token|api_key|apikey|x-api-key|client_secret|authorization|password|cookie)[ \t]*[:=][ \t]*)([^"'\s,;}\]]+)/gi;
+const SECRET_QUERY_PARAM_PATTERN =
+  /([?&](?:key|api_key|apikey|access_token|refresh_token|id_token|token)=)([^&\s"'#<>]+)/gi;
+const INLINE_SECRET_PATTERNS: readonly RegExp[] = [
+  /\bsk(?:_live_|_test_|-)[A-Za-z0-9._-]{4,}/g,
+  /\bkey-[A-Za-z0-9_-]{8,}/g,
+  /\bghp_[A-Za-z0-9]{6,}/g,
+  /\bAIza[A-Za-z0-9_-]{8,}/g,
+  /\bAKIA[0-9A-Z]{16}\b/g,
+  /\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}(?:\.[A-Za-z0-9_-]*)?/g,
+  /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
+];
+
 export function partContainsSecretToken(part: string): boolean {
   for (const needle of SECRET_PREFIX_NEEDLES) {
     if (part.includes(needle)) return true;
@@ -42,22 +65,60 @@ function looksLikeEmail(part: string): boolean {
   return !/\s/.test(domain);
 }
 
+function isAlreadyRedactedSchemeValue(value: string): boolean {
+  const trimmed = value.trim();
+  return (
+    trimmed === "<redacted>" ||
+    /^(?:bearer|basic|token)[ \t]+<redacted>$/i.test(trimmed)
+  );
+}
+
 /**
- * Redact secret-like tokens and emails from a whitespace-delimited message.
- * Preserves the literal `Bearer` scheme word while scrubbing the following token.
+ * Redact secret-like tokens, auth headers, JSON/KV credentials, URL query
+ * secrets, JWTs, AWS access keys, and emails from untrusted text.
+ * Preserves `Bearer` / `Basic` scheme labels while scrubbing the token value.
  */
 export function redactSecretText(message: string): string {
-  const parts = message
+  let scrubbed = message
+    .replace(AUTH_SCHEME_TOKEN_PATTERN, "$1$2<redacted>")
+    .replace(SECRET_QUERY_PARAM_PATTERN, "$1<redacted>")
+    .replace(
+      SECRET_FIELD_DOUBLE_QUOTED_PATTERN,
+      (match, prefix: string, value: string) =>
+        isAlreadyRedactedSchemeValue(value) ? match : `${prefix}"<redacted>"`,
+    )
+    .replace(
+      SECRET_FIELD_SINGLE_QUOTED_PATTERN,
+      (match, prefix: string, value: string) =>
+        isAlreadyRedactedSchemeValue(value) ? match : `${prefix}'<redacted>'`,
+    )
+    .replace(COOKIE_HEADER_PATTERN, "$1<redacted>")
+    .replace(
+      SECRET_FIELD_UNQUOTED_PATTERN,
+      (match, prefix: string, value: string) =>
+        value === "<redacted>" || /^(?:bearer|basic|token)$/i.test(value)
+          ? match
+          : `${prefix}<redacted>`,
+    );
+
+  for (const pattern of INLINE_SECRET_PATTERNS) {
+    scrubbed = scrubbed.replace(pattern, "<redacted>");
+  }
+
+  const parts = scrubbed
     .trim()
     .split(/\s+/)
     .filter((part) => part.length > 0)
     .map((part) =>
-      partContainsSecretToken(part) || looksLikeEmail(part) ? "<redacted>" : part,
+      partContainsSecretToken(part) || looksLikeEmail(part)
+        ? "<redacted>"
+        : part,
     );
 
   for (let i = 0; i < parts.length; i++) {
+    const scheme = parts[i].toLowerCase();
     if (
-      parts[i].toLowerCase() === "bearer" &&
+      (scheme === "bearer" || scheme === "basic" || scheme === "token") &&
       i + 1 < parts.length &&
       parts[i + 1] !== "<redacted>"
     ) {
@@ -78,6 +139,9 @@ export function sanitizeFailureErrorMessage(message: string): string {
  */
 export function userVisibleFailureMessage(error: string): string {
   const normalized = error.toLowerCase();
+  if (normalized.includes("run requester no longer has access")) {
+    return "This run stopped because your access to this Workspace is no longer active.";
+  }
   if (
     normalized.includes("side-effect outcome is uncertain") ||
     normalized.includes("automatic replay is blocked")

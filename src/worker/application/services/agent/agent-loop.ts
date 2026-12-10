@@ -91,6 +91,15 @@ class LeaseLostError extends Error {
   }
 }
 
+class AccessRevokedError extends Error {
+  constructor(
+    message = "Run requester no longer has access to this Workspace",
+  ) {
+    super(message);
+    this.name = "AccessRevokedError";
+  }
+}
+
 class UncertainSideEffectError extends Error {
   constructor(message = UNCERTAIN_SIDE_EFFECT_FATAL_ERROR) {
     super(message);
@@ -449,6 +458,11 @@ export async function executeAgentRun(
   );
   const modelTimeoutMs = deps.modelTimeoutMs ?? DEFAULT_MODEL_TIMEOUT_MS;
 
+  const abortReasonError = (): Error =>
+    runAbortController.signal.reason instanceof Error
+      ? runAbortController.signal.reason
+      : new LeaseLostError();
+
   const checkLeaseOrAbort = async (): Promise<boolean> => {
     if (runAbortController.signal.aborted) return false;
     const leaseErr = await deps.ensureRunLease(env, runId, {
@@ -463,9 +477,7 @@ export async function executeAgentRun(
       await deps.assertRunExecutionAccess(env, runId);
     } catch (accessErr) {
       if (accessErr instanceof AuthorizationError) {
-        runAbortController.abort(
-          new LeaseLostError("Run requester no longer has access to this Workspace"),
-        );
+        runAbortController.abort(new AccessRevokedError());
         return false;
       }
     }
@@ -498,15 +510,15 @@ export async function executeAgentRun(
         await deps.assertRunExecutionAccess(env, runId);
       } catch (err) {
         if (err instanceof AuthorizationError) {
-          runAbortController.abort(
-            new LeaseLostError("Run requester no longer has Workspace access"),
-          );
+          runAbortController.abort(new AccessRevokedError());
           break;
         }
         logWarn("Heartbeat renewal failed (transient)", {
           module: "services/agent/agent-loop",
           runId,
-          error: err instanceof Error ? err.message : String(err),
+          error: sanitizeFailureErrorMessage(
+            err instanceof Error ? err.message : String(err),
+          ),
         });
       }
     }
@@ -553,8 +565,9 @@ export async function executeAgentRun(
             logWarn("Best-effort usage recording failed after run commit", {
               module: "services/agent/agent-loop",
               runId,
-              error:
+              error: sanitizeFailureErrorMessage(
                 usageErr instanceof Error ? usageErr.message : String(usageErr),
+              ),
             });
           }
           return "committed";
@@ -563,19 +576,23 @@ export async function executeAgentRun(
           return "lease_lost";
         }
         lastStatus = response.status;
-        lastError = await response.text().catch(() => `HTTP ${response.status}`);
+        lastError = sanitizeFailureErrorMessage(
+          await response.text().catch(() => `HTTP ${response.status}`),
+        );
         if (response.status >= 400 && response.status < 500) {
           break;
         }
       } catch (err) {
-        lastError = err instanceof Error ? err.message : String(err);
+        lastError = sanitizeFailureErrorMessage(
+          err instanceof Error ? err.message : String(err),
+        );
       }
       if (attempt < MAX_FINALIZATION_ATTEMPTS) {
         await deps.sleep(200 * attempt).catch(() => undefined);
       }
     }
     throw new AgentFinalizationError(
-      `run finalization remained unconfirmed (status ${lastStatus}): ${lastError}`,
+      `run finalization remained unconfirmed (status ${lastStatus}): ${sanitizeFailureErrorMessage(lastError)}`,
     );
   };
 
@@ -708,7 +725,7 @@ export async function executeAgentRun(
     ): Promise<LLMResponse> => {
       for (let attempt = 1; attempt <= MAX_MODEL_ATTEMPTS; attempt++) {
         if (!(await checkLeaseOrAbort())) {
-          throw new LeaseLostError();
+          throw abortReasonError();
         }
         const timeoutController = new AbortController();
         const timeoutId = setTimeout(
@@ -725,7 +742,7 @@ export async function executeAgentRun(
           return response;
         } catch (error) {
           if (runAbortController.signal.aborted) {
-            throw new LeaseLostError();
+            throw abortReasonError();
           }
           if (timeoutController.signal.aborted) {
             if (attempt < MAX_MODEL_ATTEMPTS) {
@@ -746,7 +763,9 @@ export async function executeAgentRun(
               runId,
               attempt,
               delayMs,
-              error: error instanceof Error ? error.message : String(error),
+              error: sanitizeFailureErrorMessage(
+                error instanceof Error ? error.message : String(error),
+              ),
             });
             await deps.sleep(delayMs, runAbortController.signal);
             continue;
@@ -764,7 +783,7 @@ export async function executeAgentRun(
       round: number,
     ): Promise<{ call: ToolCall; result: ToolResult; durationMs: number }> => {
       if (!(await checkLeaseOrAbort())) {
-        throw new LeaseLostError();
+        throw abortReasonError();
       }
       const startedAt = deps.now();
 
@@ -805,7 +824,14 @@ export async function executeAgentRun(
       const durationMs = Math.max(0, deps.now() - startedAt);
 
       if (runAbortController.signal.aborted) {
-        throw new LeaseLostError();
+        if (
+          result.outcome_uncertain &&
+          runAbortController.signal.reason instanceof AccessRevokedError
+        ) {
+          fatalUncertainError = UNCERTAIN_SIDE_EFFECT_FATAL_ERROR;
+          throw new UncertainSideEffectError(UNCERTAIN_SIDE_EFFECT_FATAL_ERROR);
+        }
+        throw abortReasonError();
       }
 
       if (result.outcome_uncertain) {
@@ -914,38 +940,16 @@ export async function executeAgentRun(
           isParallelSafeTool(toolDefinitionsByName.get(call.name)),
         );
 
-      const executions: Array<{
-        call: ToolCall;
-        result: ToolResult;
-        durationMs: number;
-      }> = [];
-
-      if (allParallelSafe) {
-        for (
-          let start = 0;
-          start < normalizedCalls.length;
-          start += MAX_PARALLEL_TOOL_EXECUTIONS
-        ) {
-          const chunk = normalizedCalls.slice(
-            start,
-            start + MAX_PARALLEL_TOOL_EXECUTIONS,
-          );
-          const chunkResults = await Promise.all(
-            chunk.map((call) => executeOneToolCall(call, toolRoundsExecuted)),
-          );
-          executions.push(...chunkResults);
-        }
-      } else {
-        for (const call of normalizedCalls) {
-          const executed = await executeOneToolCall(call, toolRoundsExecuted);
-          executions.push(executed);
-        }
-      }
-
-      let roundAllFailed = executions.length > 0;
+      let roundAllFailed = normalizedCalls.length > 0;
       const roundFailureSignatures: string[] = [];
 
-      for (const { call, result } of executions) {
+      const recordExecutedTool = ({
+        call,
+        result,
+      }: {
+        call: ToolCall;
+        result: ToolResult;
+      }) => {
         const serialized = JSON.stringify(
           result.error
             ? { output: result.output, error: result.error }
@@ -961,6 +965,30 @@ export async function executeAgentRun(
           roundFailureSignatures.push(toolFailureSignature(call, result.error));
         } else {
           roundAllFailed = false;
+        }
+      };
+
+      if (allParallelSafe) {
+        for (
+          let start = 0;
+          start < normalizedCalls.length;
+          start += MAX_PARALLEL_TOOL_EXECUTIONS
+        ) {
+          const chunk = normalizedCalls.slice(
+            start,
+            start + MAX_PARALLEL_TOOL_EXECUTIONS,
+          );
+          const chunkResults = await Promise.all(
+            chunk.map((call) => executeOneToolCall(call, toolRoundsExecuted)),
+          );
+          for (const executed of chunkResults) {
+            recordExecutedTool(executed);
+          }
+        }
+      } else {
+        for (const call of normalizedCalls) {
+          const executed = await executeOneToolCall(call, toolRoundsExecuted);
+          recordExecutedTool(executed);
         }
       }
 
@@ -1024,15 +1052,25 @@ export async function executeAgentRun(
     if (error instanceof AgentFinalizationError) {
       throw error;
     }
+    const abortReason = runAbortController.signal.aborted
+      ? runAbortController.signal.reason
+      : undefined;
+    const revokedError =
+      error instanceof AccessRevokedError
+        ? error
+        : abortReason instanceof AccessRevokedError
+          ? abortReason
+          : null;
     if (
-      error instanceof LeaseLostError ||
-      runAbortController.signal.aborted
+      !revokedError &&
+      (error instanceof LeaseLostError || runAbortController.signal.aborted)
     ) {
       return { outcome: "lease_lost", usage: totalUsage };
     }
 
     const rawError =
       fatalUncertainError ??
+      revokedError?.message ??
       (error instanceof Error ? error.message : String(error));
     const sanitizedError = sanitizeFailureErrorMessage(rawError);
     const userMessage = userVisibleFailureMessage(sanitizedError);
@@ -1065,10 +1103,11 @@ export async function executeAgentRun(
         logWarn("Agent tool executor cleanup failed", {
           module: "services/agent/agent-loop",
           runId,
-          error:
+          error: sanitizeFailureErrorMessage(
             cleanupErr instanceof Error
               ? cleanupErr.message
               : String(cleanupErr),
+          ),
         });
       }
     }
