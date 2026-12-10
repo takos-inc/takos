@@ -1,0 +1,82 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:-takos}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-takos}"
+      POSTGRES_DB: "${POSTGRES_DB:-takos}"
+    volumes:
+      - takos-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-takos} -d ${POSTGRES_DB:-takos}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - takos-redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  takos:
+    build:
+      context: .
+      dockerfile: deploy/docker/takos-worker.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PORT: "${PORT:-8787}"
+      ENVIRONMENT: "${ENVIRONMENT:-development}"
+      ADMIN_DOMAIN: "${ADMIN_DOMAIN:-localhost:8787}"
+      TENANT_BASE_DOMAIN: "${TENANT_BASE_DOMAIN:-localhost:8787}"
+      AUTH_PUBLIC_BASE_URL: "${AUTH_PUBLIC_BASE_URL:-http://localhost:8787}"
+      DATABASE_URL: "postgres://${POSTGRES_USER:-takos}:${POSTGRES_PASSWORD:-takos}@postgres:5432/${POSTGRES_DB:-takos}"
+      REDIS_URL: "redis://redis:6379"
+      TAKOS_LOCAL_DATA_DIR: "/workspace/takos/.takos-data"
+      ENCRYPTION_KEY: "${ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}"
+      TAKOS_INTERNAL_API_SECRET: "${TAKOS_INTERNAL_API_SECRET:-local-dev-secret}"
+      TAKOS_INTERNAL_SERVICE_SECRET: "${TAKOS_INTERNAL_SERVICE_SECRET:-local-dev-secret}"
+      OIDC_ISSUER_URL: "${OIDC_ISSUER_URL:-}"
+      OIDC_CLIENT_ID: "${OIDC_CLIENT_ID:-}"
+      OIDC_CLIENT_SECRET: "${OIDC_CLIENT_SECRET:-}"
+      OIDC_REDIRECT_URI: "${OIDC_REDIRECT_URI:-}"
+      TAKOSUMI_ACCOUNTS_URL: "${TAKOSUMI_ACCOUNTS_URL:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      OPENAI_BASE_URL: "${OPENAI_BASE_URL:-}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      ANTHROPIC_BASE_URL: "${ANTHROPIC_BASE_URL:-}"
+      GOOGLE_API_KEY: "${GOOGLE_API_KEY:-}"
+      GOOGLE_BASE_URL: "${GOOGLE_BASE_URL:-}"
+      TAKOS_DEFAULT_MODEL: "${TAKOS_DEFAULT_MODEL:-gpt-5.4}"
+      TAKOS_ALLOWED_MODELS: "${TAKOS_ALLOWED_MODELS:-}"
+      MODEL_CONTEXT_WINDOWS: "${MODEL_CONTEXT_WINDOWS:-}"
+    ports:
+      - "127.0.0.1:${PORT:-8787}:${PORT:-8787}"
+    volumes:
+      - takos-data:/workspace/takos/.takos-data
+    healthcheck:
+      test:
+        - "CMD"
+        - "bun"
+        - "-e"
+        - 'const r = await fetch(`http://localhost:$${process.env.PORT ?? "8787"}/health`); if (!r.ok) process.exit(1);'
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  takos-postgres:
+  takos-redis:
+  takos-data:

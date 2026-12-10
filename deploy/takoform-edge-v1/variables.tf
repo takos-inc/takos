@@ -1,0 +1,324 @@
+variable "project_name" {
+  description = "Short lowercase DNS-safe prefix for all Edge resources in this Takos deployment."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]{1,36}[a-z0-9]$", var.project_name))
+    error_message = "project_name must be 3-38 lowercase ASCII letters, digits, or hyphens, starting with a letter and ending with a letter or digit."
+  }
+}
+
+variable "environment" {
+  description = "Runtime environment label passed to the Takos Worker (production or staging)."
+  type        = string
+  default     = "production"
+  nullable    = false
+
+  validation {
+    condition     = contains(["production", "staging", "development"], var.environment)
+    error_message = "environment must be one of production, staging, or development."
+  }
+}
+
+variable "public_url" {
+  description = "Optional explicit public HTTPS origin for Takos. Leave empty to derive from edge_worker_endpoint.worker.url."
+  type        = string
+  default     = ""
+  nullable    = false
+
+  validation {
+    condition     = var.public_url == "" || can(regex("^https://[^[:space:]/]+$", var.public_url))
+    error_message = "public_url must be empty or a bare https://origin without trailing slash."
+  }
+}
+
+variable "admin_domain" {
+  description = "Optional Takos admin hostname (e.g. app.example.com)."
+  type        = string
+  default     = ""
+  nullable    = false
+}
+
+variable "tenant_base_domain" {
+  description = "Optional base hostname for tenant routes (e.g. app.example.com)."
+  type        = string
+  default     = ""
+  nullable    = false
+}
+
+# ---------------------------------------------------------------------------
+# Immutable Edge v1 artifact manifests
+# ---------------------------------------------------------------------------
+
+variable "worker_manifest_url" {
+  description = "Direct HTTP 200 (no redirects) HTTPS URL to the Takos WorkerBundle/1.0.0 JSON manifest."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition = (
+      can(regex("^https://[A-Za-z0-9][A-Za-z0-9.-]*\\.[A-Za-z0-9-]+(:443)?/[^[:space:]#?]+$", var.worker_manifest_url)) &&
+      !can(regex("^https://[^/:?#]+\\.(localhost|local|internal|home|lan)(:443)?(/|$)", lower(var.worker_manifest_url)))
+    )
+    error_message = "worker_manifest_url must be a public-DNS https URL with a path."
+  }
+}
+
+variable "worker_manifest_sha256" {
+  description = "64-character lowercase SHA-256 hex digest of the WorkerBundle/1.0.0 manifest."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[a-f0-9]{64}$", var.worker_manifest_sha256))
+    error_message = "worker_manifest_sha256 must be a 64-character lowercase hex SHA-256 digest."
+  }
+}
+
+variable "schema_manifest_url" {
+  description = "Direct HTTP 200 (no redirects) HTTPS URL to the Takos SQLiteMigrationSet/1.0.0 JSON manifest."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition = (
+      can(regex("^https://[A-Za-z0-9][A-Za-z0-9.-]*\\.[A-Za-z0-9-]+(:443)?/[^[:space:]#?]+$", var.schema_manifest_url)) &&
+      !can(regex("^https://[^/:?#]+\\.(localhost|local|internal|home|lan)(:443)?(/|$)", lower(var.schema_manifest_url)))
+    )
+    error_message = "schema_manifest_url must be a public-DNS https URL with a path."
+  }
+}
+
+variable "schema_manifest_sha256" {
+  description = "64-character lowercase SHA-256 hex digest of the SQLiteMigrationSet/1.0.0 manifest."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[a-f0-9]{64}$", var.schema_manifest_sha256))
+    error_message = "schema_manifest_sha256 must be a 64-character lowercase hex SHA-256 digest."
+  }
+}
+
+# ---------------------------------------------------------------------------
+# Write-only runtime secrets (never persisted in OpenTofu state)
+# ---------------------------------------------------------------------------
+
+variable "private_inputs_version" {
+  description = "Opaque rotation token bound to edge_worker_version.private_inputs_wo_version. Bump whenever rotating any secret."
+  type        = string
+  default     = "1"
+  nullable    = false
+
+  validation {
+    condition     = trimspace(var.private_inputs_version) != "" && length(var.private_inputs_version) <= 128
+    error_message = "private_inputs_version must be a non-empty string of at most 128 characters."
+  }
+}
+
+variable "encryption_key" {
+  description = "Required ENCRYPTION_KEY (64 lowercase hex chars for AES-256-GCM). Delivered write-only."
+  type        = string
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[a-f0-9]{64}$", var.encryption_key))
+    error_message = "encryption_key must be a 64-character lowercase hex key."
+  }
+}
+
+variable "internal_api_secret" {
+  description = "Required TAKOS_INTERNAL_API_SECRET for authenticating /internal/* requests. Delivered write-only."
+  type        = string
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition     = length(trimspace(var.internal_api_secret)) >= 16
+    error_message = "internal_api_secret must be at least 16 non-whitespace characters."
+  }
+}
+
+variable "platform_private_key" {
+  description = "Required RSA-2048 PKCS#8 PEM private key (PLATFORM_PRIVATE_KEY). Delivered write-only."
+  type        = string
+  sensitive   = true
+  nullable    = false
+}
+
+variable "platform_public_key" {
+  description = "Required RSA-2048 SPKI PEM public key (PLATFORM_PUBLIC_KEY). Delivered write-only."
+  type        = string
+  sensitive   = true
+  nullable    = false
+}
+
+# ---------------------------------------------------------------------------
+# OIDC / Takosumi Accounts configuration
+# ---------------------------------------------------------------------------
+
+variable "oidc_issuer_url" {
+  description = "Optional OIDC issuer URL (e.g. Takosumi Accounts origin)."
+  type        = string
+  default     = ""
+  nullable    = false
+
+  validation {
+    condition     = var.oidc_issuer_url == "" || can(regex("^https://[^[:space:]]+$", var.oidc_issuer_url))
+    error_message = "oidc_issuer_url must be empty or an https URL."
+  }
+}
+
+variable "oidc_client_id" {
+  description = "Optional OIDC client ID registered at oidc_issuer_url."
+  type        = string
+  default     = ""
+  nullable    = false
+}
+
+variable "oidc_client_secret" {
+  description = "Optional confidential OIDC client secret. Delivered write-only."
+  type        = string
+  default     = ""
+  sensitive   = true
+  nullable    = false
+}
+
+variable "oidc_redirect_uri" {
+  description = "Optional explicit OIDC callback URL (<public_url>/auth/oidc/callback)."
+  type        = string
+  default     = ""
+  nullable    = false
+
+  validation {
+    condition     = var.oidc_redirect_uri == "" || can(regex("^https://[^[:space:]]+$", var.oidc_redirect_uri))
+    error_message = "oidc_redirect_uri must be empty or an https URL."
+  }
+}
+
+variable "takosumi_accounts_url" {
+  description = "Optional Takosumi Accounts API origin."
+  type        = string
+  default     = ""
+  nullable    = false
+
+  validation {
+    condition     = var.takosumi_accounts_url == "" || can(regex("^https://[^[:space:]]+$", var.takosumi_accounts_url))
+    error_message = "takosumi_accounts_url must be empty or an https URL."
+  }
+}
+
+variable "takosumi_accounts_token" {
+  description = "Optional server-to-server Takosumi Accounts bearer token. Delivered write-only."
+  type        = string
+  default     = ""
+  sensitive   = true
+  nullable    = false
+}
+
+# ---------------------------------------------------------------------------
+# AI Model Providers (OpenAI / Compatible, Anthropic, Google Gemini)
+# ---------------------------------------------------------------------------
+
+variable "openai_api_key" {
+  description = "Optional OpenAI or OpenAI-compatible API key (OpenRouter, LiteLLM, Ollama proxy). Delivered write-only."
+  type        = string
+  default     = ""
+  sensitive   = true
+  nullable    = false
+}
+
+variable "openai_base_url" {
+  description = "Optional OpenAI-compatible base URL (e.g. https://openrouter.ai/api/v1)."
+  type        = string
+  default     = ""
+  nullable    = false
+}
+
+variable "anthropic_api_key" {
+  description = "Optional Anthropic Claude API key. Delivered write-only."
+  type        = string
+  default     = ""
+  sensitive   = true
+  nullable    = false
+}
+
+variable "anthropic_base_url" {
+  description = "Optional custom Anthropic Messages API base URL."
+  type        = string
+  default     = ""
+  nullable    = false
+}
+
+variable "google_api_key" {
+  description = "Optional Google Gemini API key. Delivered write-only."
+  type        = string
+  default     = ""
+  sensitive   = true
+  nullable    = false
+}
+
+variable "google_base_url" {
+  description = "Optional custom Google Generative Language API base URL."
+  type        = string
+  default     = ""
+  nullable    = false
+}
+
+variable "default_model" {
+  description = "Default AI model ID when no workspace model is chosen (forwarded as TAKOS_DEFAULT_MODEL)."
+  type        = string
+  default     = "gpt-5.4"
+  nullable    = false
+}
+
+variable "allowed_models" {
+  description = "Optional comma-separated or JSON array allowlist of selectable model IDs (TAKOS_ALLOWED_MODELS). Leave empty to allow custom model IDs."
+  type        = string
+  default     = ""
+  nullable    = false
+}
+
+variable "model_context_windows" {
+  description = "Optional JSON map overriding per-model context windows (MODEL_CONTEXT_WINDOWS)."
+  type        = string
+  default     = ""
+  nullable    = false
+}
+
+variable "agent_tool_allowlist" {
+  description = "Optional comma-separated allowlist of agent tool names (TAKOS_AGENT_TOOL_ALLOWLIST)."
+  type        = string
+  default     = ""
+  nullable    = false
+}
+
+# ---------------------------------------------------------------------------
+# Optional native push gateway
+# ---------------------------------------------------------------------------
+
+variable "notification_push_gateway_url" {
+  description = "Optional public HTTPS push gateway endpoint for native mobile push notifications."
+  type        = string
+  default     = ""
+  nullable    = false
+
+  validation {
+    condition = var.notification_push_gateway_url == "" || (
+      can(regex("^https://[A-Za-z0-9][A-Za-z0-9.-]*\\.[A-Za-z0-9-]+(:443)?(/[^[:space:]#]*)?(\\?[^[:space:]#]*)?$", var.notification_push_gateway_url)) &&
+      !can(regex("^https://[0-9]+(\\.[0-9]+){3}(:443)?(/|$)", var.notification_push_gateway_url)) &&
+      !can(regex("^https://[^/:?#]+\\.(localhost|local|internal|home|lan)(:443)?(/|$)", lower(var.notification_push_gateway_url)))
+    )
+    error_message = "notification_push_gateway_url must be empty or a public-DNS https URL on port 443."
+  }
+}
+
+variable "notification_push_gateway_token" {
+  description = "Optional bearer token for notification_push_gateway_url. Delivered write-only."
+  type        = string
+  default     = ""
+  sensitive   = true
+  nullable    = false
+}

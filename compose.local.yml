@@ -70,6 +70,14 @@ services:
       TAKOS_INTERNAL_API_SECRET: "${TAKOS_INTERNAL_SERVICE_SECRET:-local-dev-secret}"
       TAKOS_WORKER_DATABASE_URL: "postgres://takos:takos@postgres:5432/takos_app"
       DATABASE_URL: "postgres://takos:takos@postgres:5432/takos_app"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      OPENAI_BASE_URL: "${OPENAI_BASE_URL:-}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      ANTHROPIC_BASE_URL: "${ANTHROPIC_BASE_URL:-}"
+      GOOGLE_API_KEY: "${GOOGLE_API_KEY:-}"
+      GOOGLE_BASE_URL: "${GOOGLE_BASE_URL:-}"
+      TAKOS_DEFAULT_MODEL: "${TAKOS_DEFAULT_MODEL:-gpt-5.4}"
+      TAKOS_ALLOWED_MODELS: "${TAKOS_ALLOWED_MODELS:-}"
     ports:
       - "127.0.0.1:${TAKOS_WORKER_HOST_PORT:-${TAKOS_WORKER_PORT:-8787}}:${TAKOS_WORKER_PORT:-8787}"
     volumes:

@@ -12,6 +12,7 @@ import { REQUIRED_RUNTIME_SECRET_NAMES as RUNTIME_SECRET_BINDING_NAMES } from ".
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const moduleRoot = join(root, "deploy", "opentofu", "cloudflare");
+const edgeV1Root = join(root, "deploy", "takoform-edge-v1");
 const fixtureRoot = join(moduleRoot, "fixtures", "generated-root");
 
 
@@ -43,6 +44,13 @@ try {
 } finally {
   await rm(generatedRoot, { recursive: true, force: true });
 }
+
+await runTofu(
+  ["init", "-backend=false", "-input=false", "-lockfile=readonly", "-no-color"],
+  edgeV1Root,
+);
+await runTofu(["validate", "-no-color"], edgeV1Root);
+await runTofu(["test", "-no-color"], edgeV1Root);
 
 async function runTofu(args: readonly string[], cwd: string): Promise<void> {
   const process = Bun.spawn(["tofu", ...args], {
