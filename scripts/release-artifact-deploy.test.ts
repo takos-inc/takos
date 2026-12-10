@@ -271,7 +271,7 @@ test("rejects phase-specific, duplicate, and malformed arguments", () => {
 test("publishes a contract that requires provenance, readback, and no-overwrite", () => {
   expect(TAKOS_RELEASE_ARTIFACT_SURFACE).toMatchObject({
     surface: "takos-release-artifact",
-    target: "github-release-cloudflare-registry-and-public-oci:takos",
+    target: "github-release-worker-artifact:takos",
     triggers: ["published-identity", "authority", "irreversible"],
   });
   expect(TAKOS_RELEASE_ARTIFACT_SURFACE.requiresScripts).toEqual([
@@ -481,16 +481,18 @@ test("a create process that never spawned cannot adopt a racing identity", async
   }
 });
 
-test("release publisher never copies local Rust target caches into its build context", async () => {
+test("release publisher has no retired Rust containers/agent build or Docker push dependency", async () => {
   const source = await readFile(
     join(import.meta.dir, "release-artifact-deploy.ts"),
     "utf8",
   );
-  expect(source).not.toContain('cp(\n    join(root, "containers/agent")');
-  expect(source).toContain(
-    'for (const name of ["Cargo.toml", "Cargo.lock", "Dockerfile"]',
+  expect(source).not.toContain("containers/agent");
+  expect(source).not.toContain("docker buildx");
+  expect(source).not.toContain("prepareAgentBuildContext");
+  expect(TAKOS_RELEASE_ARTIFACT_SURFACE.covers).toContain(
+    "src/worker/application/services/agent",
   );
-  expect(source).toContain('await cp(join(source, "src")');
+  expect(TAKOS_RELEASE_ARTIFACT_SURFACE.requiresTools).not.toContain("docker");
 });
 
 test("registry authentication always receives an isolated Docker config", () => {
@@ -612,6 +614,58 @@ test("publish dry-run verifies prepared bytes and performs no tag/release mutati
     });
     expect(JSON.stringify(result)).not.toContain(root);
     await expect(stat(publishEvidence)).rejects.toMatchObject({ code: "ENOENT" });
+    expectNoMutationCommands(stub.calls);
+  } finally {
+    stub.restore();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("publish dry-run verifies pure-JS Worker-only prepared bytes with empty containerImages", async () => {
+  const root = await mkdtemp(join(tmpdir(), "takos-release-worker-only-test-"));
+  const stub = installReadOnlyCommandStub(commit);
+  try {
+    const version = await packageVersion();
+    const fixture = await publishFixture(root, version);
+    fixture.descriptor.containerImages = {};
+    fixture.prepared.images = {};
+    fixture.prepared.publicAgentImage = null;
+    fixture.prepared.imageContent = null;
+    await fixture.writeDescriptor(
+      `${JSON.stringify(fixture.descriptor, null, 2)}\n`,
+    );
+    const descriptorBytes = await readFile(fixture.descriptorPath);
+    const descriptorDigest = `sha256:${createHash("sha256").update(descriptorBytes).digest("hex")}`;
+    fixture.prepared.descriptor.digest = descriptorDigest;
+    fixture.prepared.descriptor.size = descriptorBytes.byteLength;
+    const descriptorAsset = fixture.prepared.assets.find(
+      (asset: Record<string, any>) => asset.name === "takos-artifact.json",
+    );
+    descriptorAsset.digest = descriptorDigest;
+    descriptorAsset.size = descriptorBytes.byteLength;
+    await privateFile(
+      fixture.prepareEvidence,
+      `${JSON.stringify(fixture.prepared, null, 2)}\n`,
+    );
+
+    const publishEvidence = join(root, "publish.json");
+    const result = await runReleaseArtifact({
+      phase: "publish",
+      tag: `v${version}`,
+      prepareEvidence: fixture.prepareEvidence,
+      evidence: publishEvidence,
+      execute: false,
+    });
+
+    expect(result).toMatchObject({
+      kind: "takos.release-artifact-publish@v2",
+      status: "planned",
+      commit,
+      descriptor: {
+        filename: "takos-artifact.json",
+        digest: descriptorDigest,
+      },
+    });
     expectNoMutationCommands(stub.calls);
   } finally {
     stub.restore();

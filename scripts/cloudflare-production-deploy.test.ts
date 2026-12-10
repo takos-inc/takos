@@ -476,7 +476,7 @@ test("the contract answers every obligation its triggers make it owe", () => {
 test("the release artifact surface is unchanged", () => {
   expect(TAKOS_RELEASE_ARTIFACT_SURFACE.surface).toBe("takos-release-artifact");
   expect(TAKOS_RELEASE_ARTIFACT_SURFACE.target).toBe(
-    "github-release-cloudflare-registry-and-public-oci:takos",
+    "github-release-worker-artifact:takos",
   );
   expect([...TAKOS_RELEASE_ARTIFACT_SURFACE.triggers]).toEqual([
     "published-identity",
@@ -485,7 +485,6 @@ test("the release artifact surface is unchanged", () => {
   ]);
   expect([...TAKOS_RELEASE_ARTIFACT_SURFACE.requiresTools]).toEqual([
     "bun",
-    "docker",
     "git",
     "gh",
     "tar",

@@ -71,10 +71,7 @@ services:
       TAKOS_AGENT_PROOF_CONTROL_BASE_URL: "http://agent-proof-runtime:8790"
       TAKOS_AGENT_PROOF_MODEL_BASE_URL: "http://agent-proof-runtime:8790/v1"
       TAKOS_AGENT_PROOF_SECRET: "${TAKOS_AGENT_PROOF_SECRET:-local-agent-proof-secret}"
-      TAKOS_AGENT_PROOF_DISPATCH_SECRET: "${TAKOS_AGENT_PROOF_DISPATCH_SECRET:?TAKOS_AGENT_PROOF_DISPATCH_SECRET is required}"
       TAKOS_AGENT_PROOF_MODEL_KEY: "${TAKOS_AGENT_PROOF_MODEL_KEY:-local-agent-proof-model-key}"
-      TAKOS_AGENT_INTERNAL_URL: "http://takos-agent:${TAKOS_AGENT_PORT:-8789}"
-      TAKOS_AGENT_START_TOKEN: "${TAKOS_AGENT_START_TOKEN:-local-agent-start-token}"
       TAKOS_INTERNAL_API_SECRET: "${TAKOS_INTERNAL_SERVICE_SECRET:-local-dev-secret}"
       OPENAI_API_KEY: "${TAKOS_AGENT_PROOF_MODEL_KEY:-local-agent-proof-model-key}"
       ENVIRONMENT: "development"
@@ -91,14 +88,15 @@ services:
       disable: true
 
   takos-worker:
+    build:
+      labels:
+        jp.takos.agent.source-sha256: "${TAKOS_AGENT_SOURCE_FINGERPRINT:?TAKOS_AGENT_SOURCE_FINGERPRINT is required}"
     depends_on:
       agent-proof-runtime:
         condition: service_started
       redis:
         condition: service_started
     environment:
-      TAKOS_LOCAL_EXECUTOR_HOST_URL: "http://agent-proof-runtime:8790"
-      TAKOS_LOCAL_EXECUTOR_HOST_AUTH_TOKEN: "${TAKOS_AGENT_PROOF_DISPATCH_SECRET:?TAKOS_AGENT_PROOF_DISPATCH_SECRET is required}"
       OIDC_ISSUER_URL: "http://agent-proof-runtime:8790"
       OPENAI_API_KEY: "${TAKOS_AGENT_PROOF_MODEL_KEY:-local-agent-proof-model-key}"
       OPENAI_BASE_URL: "http://agent-proof-runtime:8790/v1"
@@ -112,19 +110,3 @@ services:
       disable: true
     volumes:
       - "${TAKOSUMI_E2E_WORKSPACE_PATH:?TAKOSUMI_E2E_WORKSPACE_PATH is required by local:e2e}:/takosumi:ro"
-
-  takos-agent:
-    build:
-      labels:
-        jp.takos.agent.source-sha256: "${TAKOS_AGENT_SOURCE_FINGERPRINT:?TAKOS_AGENT_SOURCE_FINGERPRINT is required}"
-    depends_on:
-      agent-proof-runtime:
-        condition: service_started
-      takosumi:
-        condition: service_started
-    security_opt:
-      - apparmor=unconfined
-    ulimits:
-      core: 0
-    healthcheck:
-      disable: true

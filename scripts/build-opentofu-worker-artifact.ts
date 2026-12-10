@@ -226,38 +226,12 @@ async function copyBridge(rootDirectory: string, destination: string): Promise<v
 }
 
 async function writeContainerDesiredConfig(path: string): Promise<void> {
-  // Names and capacities are resolved from the explicit bridge environment at
-  // Apply time. Keeping this small template in the module means the generic
-  // generated-root lane has a stable, hashable input without baking an
-  // account, worker name, or secret into sourceBuild output.
+  // The Takos agent loop runs in-process in pure JS/TS inside the Worker, so
+  // no Cloudflare Container applications are desired. Keeping this small
+  // template preserves the OpenTofu module output layout with an empty list.
   const template = {
     format: "takos-cloudflare-opentofu-container-desired/v1",
-    applications: [
-      {
-        name: "${TAKOS_CLOUDFLARE_WORKER_NAME}-executor-tier1",
-        durable_object_class: "ExecutorContainerTier1",
-        image: "${TAKOS_CONTAINER_IMAGE}",
-        instance_type: "lite",
-        max_instances: "${TAKOS_EXECUTOR_TIER1_MAX_INSTANCES:-1}",
-        rollout_active_grace_period: 900,
-      },
-      {
-        name: "${TAKOS_CLOUDFLARE_WORKER_NAME}-executor-tier2",
-        durable_object_class: "ExecutorContainerTier2",
-        image: "${TAKOS_CONTAINER_IMAGE}",
-        instance_type: "basic",
-        max_instances: "${TAKOS_EXECUTOR_TIER2_MAX_INSTANCES:-1}",
-        rollout_active_grace_period: 900,
-      },
-      {
-        name: "${TAKOS_CLOUDFLARE_WORKER_NAME}-executor-tier3",
-        durable_object_class: "ExecutorContainerTier3",
-        image: "${TAKOS_CONTAINER_IMAGE}",
-        instance_type: { vcpu: 1, memory_mib: 12288, disk_mb: 4000 },
-        max_instances: "${TAKOS_EXECUTOR_TIER3_MAX_INSTANCES:-1}",
-        rollout_active_grace_period: 900,
-      },
-    ],
+    applications: [],
   };
   await writeFile(path, `${stableJson(template)}\n`, "utf8");
 }

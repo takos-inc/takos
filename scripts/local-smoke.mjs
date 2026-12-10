@@ -5,7 +5,6 @@ import fs from 'node:fs';
 const defaults = {
   takosWorkerPort: '8787',
   takosumiPort: '8788',
-  takosAgentPort: '8789',
 };
 
 function loadEnvFile(filePath) {
@@ -61,14 +60,9 @@ async function main() {
     'TAKOSUMI_PUBLIC_URL',
     baseUrl(env('TAKOSUMI_PORT', defaults.takosumiPort)),
   );
-  const takosAgentUrl = env(
-    'TAKOS_AGENT_PUBLIC_URL',
-    baseUrl(env('TAKOS_AGENT_PORT', defaults.takosAgentPort)),
-  );
 
   await expectJsonHealth('takos-worker', `${takosWorkerUrl}/health`);
   await expectJsonHealth('takosumi', `${takosumiUrl}/health`);
-  await expectJsonHealth('takos-agent', `${takosAgentUrl}/health`);
 }
 
 main().catch((error) => {

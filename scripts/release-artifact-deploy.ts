@@ -4,7 +4,6 @@ import { createHash, randomBytes } from "node:crypto";
 import { constants as fileConstants } from "node:fs";
 import {
   chmod,
-  cp,
   lstat,
   mkdir,
   mkdtemp,
@@ -36,7 +35,6 @@ import {
 } from "./worker-artifact-descriptor.ts";
 import {
   ACCOUNT_ID,
-  IMAGE_NAMES,
   MAX_IMAGE_LAYERS,
   REPOSITORY,
   imageContentIdentityDiffers,
@@ -56,32 +54,32 @@ const MAX_CHECKSUM_BYTES = 1024;
 
 export const TAKOS_RELEASE_ARTIFACT_SURFACE = {
   surface: "takos-release-artifact",
-  target: "github-release-cloudflare-registry-and-public-oci:takos",
+  target: "github-release-worker-artifact:takos",
   covers: [
     "deploy/cloudflare/wrangler.toml",
-    "containers/agent",
+    "src/worker/application/services/agent",
     "tsconfig.json",
     "scripts/check-physical-git-tree.ts",
     "scripts/build-worker-release-artifact.ts",
     "scripts/smoke-worker-release-artifact.ts",
   ],
   requiresScripts: ["check", "deploy", "release-worker-artifact:build"],
-  requiresTools: ["bun", "docker", "git", "gh", "tar", "wrangler"],
+  requiresTools: ["bun", "git", "gh", "tar", "wrangler"],
   requiresEnv: [],
   triggers: ["published-identity", "authority", "irreversible"],
   obligations: {
     provenance:
-      "prepare binds clean pushed Takos main, package version, pinned agent-engine commit, target Cloudflare account, digest-pinned Cloudflare images, the same agent bytes in public GHCR, exact Worker archive bytes and size, and a canonical descriptor digest in operator-private evidence; publish independently re-derives that closure from current immutable sources and physical prepared bytes",
+      "prepare binds clean pushed Takos main, package version, target Cloudflare account, exact pure-JS Worker archive bytes and size, and a canonical descriptor digest in operator-private evidence; publish independently re-derives that closure from current immutable sources and physical prepared bytes",
     "post-conditions":
-      "publish anonymously re-reads the prepared public GHCR agent identity, verifies the create-only remote tag resolves to the prepared commit, downloads every GitHub release asset to recheck its exact SHA-256, then boots the exact downloaded Worker archive in Wrangler local workerd and exercises Takos health, auth-boundary API, and product discovery responses",
+      "publish verifies the create-only remote tag resolves to the prepared commit, downloads every GitHub release asset to recheck its exact SHA-256, then boots the exact downloaded Worker archive in Wrangler local workerd and exercises Takos health, auth-boundary API, and product discovery responses",
     reversal:
-      "published Git tags, registry digest references, and release assets are immutable identities; correction uses a new package version and tag rather than overwriting bytes",
+      "published Git tags and release assets are immutable identities; correction uses a new package version and tag rather than overwriting bytes",
     "failure-handling":
       "both phases are dry-run by default, redact provider output, record no credentials, refuse conflicting identities, and after a possible lost acknowledgment accept success only when a create process was spawned after final absence and authoritative exact tag, nonce-bound release, asset, and runtime readback all succeed; otherwise publication is indeterminate and must not be retried",
     "no-overwrite":
-      "prepare uses non-authoritative nonce upload tags in both registries and rejects existing output/evidence paths; publish requires absent tag and Release identities, then immediately before its one create-only GitHub Release operation re-reads the bounded private operator-owned descriptor without following links and requires its exact canonical schema, proves the exact physical Takos HEAD tree, re-reads final tag and Release absence, and mints a per-attempt readback marker; there is no update, upload, edit, delete, force, or retry path",
+      "prepare rejects existing output/evidence paths; publish requires absent tag and Release identities, then immediately before its one create-only GitHub Release operation re-reads the bounded private operator-owned descriptor without following links and requires its exact canonical schema, proves the exact physical Takos HEAD tree, re-reads final tag and Release absence, and mints a per-attempt readback marker; there is no update, upload, edit, delete, force, or retry path",
     "pre-mutation-proof":
-      "prepare reruns the portable complete gate, proves clean pushed Takos main with no hidden index flags plus an independent physical HEAD-tree byte/type/mode/symlink proof and unused version tag/release identities, synchronized local/live origin/main, and canonical ancestry before and after compilation, verifies the registry config account against the operator account file, fetches the pinned agent engine commit from its canonical remote, and completes both local image and Worker builds before the first remote push",
+      "prepare reruns the portable complete gate, proves clean pushed Takos main with no hidden index flags plus an independent physical HEAD-tree byte/type/mode/symlink proof and unused version tag/release identities, synchronized local/live origin/main, and canonical ancestry before and after compilation, verifies the Wrangler config account against the operator account file, and completes the Worker build and local workerd smoke before writing prepared release assets",
     "independent-review":
       "the release publisher implementation and its dry-run/mutation boundary receive an independent review before execute; no task, branch, green check, or source repository authorizes publication by itself",
   },
@@ -166,7 +164,7 @@ type PublishedRecord = Readonly<{
   descriptor: PreparedRecord["descriptor"];
   assetDigests: Readonly<Record<string, string>>;
   images: PreparedRecord["images"];
-  publicAgentImage: string;
+  publicAgentImage: string | null;
   imageContent: PreparedRecord["imageContent"];
   githubImmutable: boolean;
   publicationAttempt: string;
@@ -327,32 +325,8 @@ async function prepareRelease(
   providerEnv.CLOUDFLARE_API_TOKEN = token;
   providerEnv.CLOUDFLARE_ACCOUNT_ID = accountId;
   providerEnv.WRANGLER_SEND_METRICS = "false";
-  const imageTag = `${version}-${commit.slice(0, 12)}-${randomBytes(8).toString("hex")}`;
   const temporary = await mkdtemp(join(tmpdir(), "takos-release-artifact-"));
   try {
-    const cloudflareDockerConfig = join(
-      temporary,
-      "cloudflare-docker-config",
-    );
-    await mkdir(cloudflareDockerConfig, { mode: 0o700 });
-    const cloudflareEnv = isolatedDockerEnv(
-      providerEnv,
-      cloudflareDockerConfig,
-    );
-    const agentContext = await prepareAgentBuildContext(root, temporary);
-    const agentLocal = `takos-agent:${imageTag}`;
-    await checked(root, "docker", [
-      "buildx",
-      "build",
-      "--load",
-      "--platform",
-      "linux/amd64",
-      "--file",
-      join(agentContext, "takos/containers/agent/Dockerfile"),
-      "--tag",
-      agentLocal,
-      agentContext,
-    ]);
     await checked(root, "bun", ["run", "web:build"]);
     const bundleDir = join(temporary, "worker-bundle");
     await mkdir(bundleDir, { mode: 0o700 });
@@ -367,20 +341,20 @@ async function prepareRelease(
       "none",
       "--outdir",
       bundleDir,
-    ], cloudflareEnv);
+    ], providerEnv);
     const epoch = (
       await checked(root, "git", ["show", "-s", "--format=%ct", commit])
     ).stdout.trim();
-    const preflightImageDir = join(temporary, "preflight-image-digests");
+    const emptyImageDir = join(temporary, "empty-image-digests");
     const preflightOutputDir = join(temporary, "preflight-worker-artifact");
-    await mkdir(preflightImageDir, { mode: 0o700 });
+    await mkdir(emptyImageDir, { mode: 0o700 });
     await buildReleaseAssets(
       root,
       options.tag,
       commit,
       epoch,
       bundleDir,
-      preflightImageDir,
+      emptyImageDir,
       preflightOutputDir,
       false,
     );
@@ -403,49 +377,15 @@ async function prepareRelease(
       throw new Error("Worker smoke did not exercise the preflight archive bytes");
     }
     await assertTakosRepositoryIdentityUnchanged(root, commit);
-    const cloudflareAgent = await pushImage(
-      root,
-      config,
-      agentLocal,
-      accountId,
-      cloudflareEnv,
-      temporary,
-    );
-    const publicAgent = await pushPublicAgentImage(
-      root,
-      agentLocal,
-      imageTag,
-      temporary,
-      cloudflareAgent.content,
-    );
-    assertImageContentMatch(cloudflareAgent.content, publicAgent.content);
-    const images = {
-      "takos-agent": cloudflareAgent.reference,
-    } as const;
-    const imageDir = join(temporary, "image-digests");
-    await mkdir(imageDir, { mode: 0o700 });
-    for (const name of IMAGE_NAMES) {
-      await writeFile(
-        join(imageDir, `${name}.json`),
-        `${JSON.stringify({
-          name,
-          cloudflareRegistryRef: images[name],
-          ...(name === "takos-agent"
-            ? { publicOciRef: publicAgent.reference }
-            : {}),
-        })}\n`,
-        { mode: 0o600 },
-      );
-    }
     await buildReleaseAssets(
       root,
       options.tag,
       commit,
       epoch,
       bundleDir,
-      imageDir,
+      emptyImageDir,
       outputDir,
-      true,
+      false,
     );
     await assertSourceWorkerIdentity(
       root,
@@ -482,7 +422,7 @@ async function prepareRelease(
       (asset) => asset.name === "takos-worker-release.tar.gz",
     )!;
     if (workerArchive.digest !== preflightArchiveDigest) {
-      throw new Error("Worker archive changed after registry image readback");
+      throw new Error("Worker archive changed after smoke verification");
     }
     const record: PreparedRecord = {
       kind: "takos.release-artifact-prepare@v2",
@@ -501,12 +441,9 @@ async function prepareRelease(
         url: `https://github.com/${REPOSITORY}/releases/download/${options.tag}/takos-artifact.json`,
       },
       assets,
-      images,
-      publicAgentImage: publicAgent.reference,
-      imageContent: {
-        cloudflare: cloudflareAgent.content,
-        publicOci: publicAgent.content,
-      },
+      images: {},
+      publicAgentImage: null,
+      imageContent: null,
       workerSmoke,
       observedAt: new Date().toISOString(),
     };
@@ -608,10 +545,11 @@ async function publishRelease(
   if (!options.execute) return planned;
   await ensurePathAbsent(options.evidence);
 
-  // The prepared digest is the only public identity available to this phase.
-  // Re-read it anonymously immediately before creating the release
-  // so a deleted/private GHCR package cannot be published as usable output.
-  await assertPreparedPublicAgentReadback(root, prepared);
+  if (prepared.publicAgentImage !== null) {
+    // Re-read any legacy public GHCR digest anonymously immediately before creating
+    // the release so a deleted/private package cannot be published as usable output.
+    await assertPreparedPublicAgentReadback(root, prepared);
+  }
   const localArchive = prepared.assets.find(
     (asset) => asset.name === "takos-worker-release.tar.gz",
   )!;
@@ -834,9 +772,11 @@ async function assertPreparedReleaseDescriptor(
       "Worker artifact descriptor does not match the current release input URLs",
     );
   }
+  const expectedExecutor = prepared.images["takos-agent"];
+  const expectedPublicAgent = prepared.publicAgentImage ?? undefined;
   if (
-    descriptor.containerImages.executor !== prepared.images["takos-agent"] ||
-    descriptor.containerImages.publicAgent !== prepared.publicAgentImage
+    descriptor.containerImages.executor !== expectedExecutor ||
+    descriptor.containerImages.publicAgent !== expectedPublicAgent
   ) {
     throw new Error(
       "Worker artifact descriptor image identity does not match prepare evidence",
@@ -860,8 +800,8 @@ async function assertPreparedReleaseDescriptor(
     },
     assetManifest: "asset-manifest.json",
     containerImages: {
-      executor: prepared.images["takos-agent"],
-      publicAgent: prepared.publicAgentImage,
+      ...(expectedExecutor ? { executor: expectedExecutor } : {}),
+      ...(expectedPublicAgent ? { publicAgent: expectedPublicAgent } : {}),
     },
     manifestUrl: descriptorUrl,
   };
@@ -910,130 +850,6 @@ async function assertSourceWorkerIdentity(
   ) {
     throw new Error("Worker artifact descriptor source identity is invalid");
   }
-}
-
-async function prepareAgentBuildContext(
-  root: string,
-  temporary: string,
-): Promise<string> {
-  const contract = JSON.parse(
-    await readFile(join(root, "containers/agent/engine-source.json"), "utf8"),
-  ) as { repository?: unknown; commit?: unknown };
-  if (
-    contract.repository !== "takos-inc/takos-agent-engine" ||
-    typeof contract.commit !== "string" ||
-    !COMMIT.test(contract.commit)
-  ) {
-    throw new Error("agent engine source pin is invalid");
-  }
-  const context = join(temporary, "agent-context");
-  const source = join(root, "containers/agent");
-  const destination = join(context, "takos/containers/agent");
-  await mkdir(destination, { recursive: true, mode: 0o700 });
-  for (const name of ["Cargo.toml", "Cargo.lock", "Dockerfile"] as const) {
-    await cp(join(source, name), join(destination, name));
-  }
-  await cp(join(source, "src"), join(destination, "src"), {
-    recursive: true,
-  });
-  const engine = join(context, "takos-agent-engine");
-  await mkdir(engine, { mode: 0o700 });
-  await checked(engine, "git", ["init", "--quiet"]);
-  await checked(engine, "git", [
-    "remote",
-    "add",
-    "origin",
-    "https://github.com/takos-inc/takos-agent-engine.git",
-  ]);
-  await checked(engine, "git", [
-    "fetch",
-    "--quiet",
-    "--depth=1",
-    "origin",
-    contract.commit,
-  ]);
-  await checked(engine, "git", ["checkout", "--quiet", "--detach", "FETCH_HEAD"]);
-  const fetchedCommit = (await checked(engine, "git", ["rev-parse", "HEAD"]))
-    .stdout.trim();
-  if (fetchedCommit !== contract.commit) {
-    throw new Error("agent engine remote commit readback is inconsistent");
-  }
-  return context;
-}
-
-async function pushImage(
-  root: string,
-  config: string,
-  localTag: string,
-  accountId: string,
-  env: NodeJS.ProcessEnv,
-  temporary: string,
-): Promise<{ reference: string; content: ImageContentIdentity }> {
-  const local = /^(takos-agent):([0-9A-Za-z._-]+)$/u.exec(
-    localTag,
-  );
-  if (!local) throw new Error("local release image tag is invalid");
-  const name = local[1]!;
-  const dockerConfig = join(temporary, "cloudflare-docker-config");
-  await mkdir(dockerConfig, { recursive: true, mode: 0o700 });
-  const dockerEnv = isolatedDockerEnv(env, dockerConfig);
-  await checked(
-    root,
-    "bunx",
-    ["wrangler", "containers", "push", localTag, "--config", config],
-    dockerEnv,
-  );
-  const remoteTag = `registry.cloudflare.com/${accountId}/${localTag}`;
-  const manifest = await imageManifestReadback(root, remoteTag, dockerEnv);
-  return {
-    reference: `registry.cloudflare.com/${accountId}/${name}@${manifest.manifestDigest}`,
-    content: manifest.content,
-  };
-}
-
-async function pushPublicAgentImage(
-  root: string,
-  localTag: string,
-  imageTag: string,
-  temporary: string,
-  expectedCloudflareContent: ImageContentIdentity,
-): Promise<{ reference: string; content: ImageContentIdentity }> {
-  const dockerConfig = join(temporary, "ghcr-docker-config");
-  await mkdir(dockerConfig, { mode: 0o700 });
-  const token = (await checked(root, "gh", ["auth", "token"])).stdout.trim();
-  if (token.length < 20 || token.length > 16_384) {
-    throw new Error("GitHub authentication token is invalid");
-  }
-  const env = isolatedDockerEnv(process.env, dockerConfig);
-  await checkedWithInput(
-    root,
-    "docker",
-    ["login", "ghcr.io", "--username", "takos-inc", "--password-stdin"],
-    `${token}\n`,
-    env,
-  );
-  const remoteTag = `ghcr.io/takos-inc/takos-agent:${imageTag}`;
-  await checked(root, "docker", ["tag", localTag, remoteTag], env);
-  await checked(root, "docker", ["push", remoteTag], env);
-  const authenticated = await imageManifestReadback(root, remoteTag, env);
-  assertImageContentMatch(expectedCloudflareContent, authenticated.content);
-
-  const anonymousConfig = join(temporary, "ghcr-anonymous-config");
-  await mkdir(anonymousConfig, { mode: 0o700 });
-  const anonymous = await imageManifestReadback(
-    root,
-    remoteTag,
-    isolatedDockerEnv(process.env, anonymousConfig),
-  );
-  assertPublicAgentReadback(
-    `ghcr.io/takos-inc/takos-agent@${authenticated.manifestDigest}`,
-    authenticated.content,
-    anonymous,
-  );
-  return {
-    reference: `ghcr.io/takos-inc/takos-agent@${authenticated.manifestDigest}`,
-    content: authenticated.content,
-  };
 }
 
 async function imageManifestReadback(
@@ -1106,6 +922,7 @@ async function assertPreparedPublicAgentReadback(
   root: string,
   prepared: PreparedRecord,
 ): Promise<void> {
+  if (!prepared.publicAgentImage || !prepared.imageContent) return;
   const temporary = await mkdtemp(join(tmpdir(), "takos-release-ghcr-readback-"));
   try {
     const dockerConfig = join(temporary, "anonymous-docker-config");
@@ -1735,33 +1552,6 @@ async function checked(
     throw new Error(`${executable} ${args[0] ?? ""} failed with exit ${result.exitCode}`);
   }
   return result;
-}
-
-async function checkedWithInput(
-  cwd: string,
-  executable: string,
-  args: readonly string[],
-  input: string,
-  env: NodeJS.ProcessEnv = process.env,
-): Promise<CommandResult> {
-  const child = Bun.spawn([executable, ...args], {
-    cwd,
-    env,
-    stdin: "pipe",
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  child.stdin.write(input);
-  child.stdin.end();
-  const [stdout, stderr, exitCode] = await Promise.all([
-    readBoundedText(child.stdout),
-    readBoundedText(child.stderr),
-    child.exited,
-  ]);
-  if (exitCode !== 0) {
-    throw new Error(`${executable} ${args[0] ?? ""} failed with exit ${exitCode}`);
-  }
-  return { exitCode, stdout, stderr };
 }
 
 async function command(

@@ -247,7 +247,7 @@ const liveEvidence =
     : liveResult.success
       ? {
           ok: false as const,
-          reason: "takos-agent Rust build inputs changed during live proof",
+          reason: "JS/TS agent source inputs changed during live proof",
         }
       : null;
 const livePassed = liveResult.success && liveEvidence?.ok === true;
@@ -300,7 +300,7 @@ console.log(
         auth: "proof-only local OIDC issuer and seeded identity",
         model: "deterministic OpenAI-compatible local endpoint",
         execution:
-          "RUN_QUEUE -> local executor bridge -> takos-agent container",
+          "RUN_QUEUE -> in-process JS/TS agent loop",
       },
       results,
     },

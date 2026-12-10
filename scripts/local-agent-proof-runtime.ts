@@ -7,41 +7,17 @@ import {
   getDb,
 } from "../src/worker/infra/db/index.ts";
 import { createNodeWebEnv } from "../src/worker/node-platform/env-builder.ts";
-import { dispatchControlRpc } from "../src/worker/runtime/executor-proxy-api.ts";
-import { isControlRpcPath } from "../src/worker/runtime/container-hosts/executor-utils.ts";
 import type { Env } from "../src/worker/shared/types/index.ts";
 import { LOCAL_AGENT_PROOF_ASSISTANT_MARKER } from "./local-agent-proof.ts";
-
-type JsonRecord = Record<string, unknown>;
-
-type ProofLease = {
-  readonly runId: string;
-  readonly serviceId: string;
-  readonly leaseVersion?: number;
-};
 
 const port = positiveIntegerEnv("PORT", 8790);
 const issuer = normalizedUrl(
   requiredEnv("OIDC_ISSUER_URL", `http://agent-proof-runtime:${port}`),
 );
-const publicControlBaseUrl = normalizedUrl(
-  requiredEnv(
-    "TAKOS_AGENT_PROOF_CONTROL_BASE_URL",
-    `http://agent-proof-runtime:${port}`,
-  ),
-);
-const agentBaseUrl = normalizedUrl(
-  requiredEnv("TAKOS_AGENT_INTERNAL_URL", "http://takos-agent:8789"),
-);
-const startToken = requiredEnv(
-  "TAKOS_AGENT_START_TOKEN",
-  "local-agent-start-token",
-);
 const proofSecret = requiredEnv(
   "TAKOS_AGENT_PROOF_SECRET",
   "local-agent-proof-secret",
 );
-const dispatchSecret = requiredSecretEnv("TAKOS_AGENT_PROOF_DISPATCH_SECRET");
 const modelKey = requiredEnv(
   "TAKOS_AGENT_PROOF_MODEL_KEY",
   "local-agent-proof-model-key",
@@ -65,7 +41,6 @@ const publicJwk = {
 };
 
 let proofEnvPromise: Promise<Env> | null = null;
-const leases = new Map<string, ProofLease>();
 
 const server = Bun.serve({
   hostname: "0.0.0.0",
@@ -146,89 +121,6 @@ const server = Bun.serve({
           total_tokens: 20,
         },
       });
-    }
-
-    if (url.pathname === "/dispatch" && request.method === "POST") {
-      if (!hasBearer(request, dispatchSecret)) return unauthorized();
-      await getProofEnv();
-      const body = await readJsonRecord(request);
-      const runId = nonEmptyString(body.runId);
-      const serviceId =
-        nonEmptyString(body.serviceId) ?? nonEmptyString(body.workerId);
-      if (!runId || !serviceId) {
-        return json({ error: "Missing runId or serviceId" }, 400);
-      }
-      const controlRpcToken = crypto.randomUUID();
-      const leaseVersion =
-        typeof body.leaseVersion === "number" ? body.leaseVersion : undefined;
-      leases.set(controlRpcToken, { runId, serviceId, leaseVersion });
-
-      const startPayload = {
-        ...body,
-        runId,
-        serviceId,
-        workerId: serviceId,
-        controlRpcBaseUrl: publicControlBaseUrl,
-        controlRpcToken,
-        startToken,
-      };
-      let agentResponse: Response;
-      try {
-        agentResponse = await fetch(`${agentBaseUrl}/start`, {
-          method: "POST",
-          headers: {
-            authorization: `Bearer ${startToken}`,
-            "content-type": "application/json",
-          },
-          body: JSON.stringify(startPayload),
-          signal: AbortSignal.timeout(10_000),
-        });
-      } catch (error) {
-        leases.delete(controlRpcToken);
-        return json(
-          {
-            error: `Failed to call takos-agent /start: ${
-              error instanceof Error ? error.message : String(error)
-            }`,
-          },
-          502,
-        );
-      }
-      const responseBody = await agentResponse.text();
-      if (!agentResponse.ok) leases.delete(controlRpcToken);
-      return new Response(responseBody, {
-        status: agentResponse.status,
-        headers: {
-          "content-type":
-            agentResponse.headers.get("content-type") ?? "application/json",
-        },
-      });
-    }
-
-    if (isControlRpcPath(url.pathname)) {
-      if (request.method !== "POST" && request.method !== "GET") {
-        return json({ error: "Method not allowed" }, 405);
-      }
-      const token = bearerToken(request);
-      const lease = token ? leases.get(token) : undefined;
-      const headerRunId = request.headers.get("x-takos-run-id")?.trim();
-      if (!lease || !headerRunId || headerRunId !== lease.runId) {
-        return unauthorized();
-      }
-      const proofEnv = await getProofEnv();
-      const body =
-        request.method === "POST"
-          ? await readJsonRecord(request)
-          : Object.fromEntries(url.searchParams.entries());
-      body.runId = lease.runId;
-      body.serviceId = lease.serviceId;
-      body.workerId = lease.serviceId;
-      if (lease.leaseVersion !== undefined) {
-        body.leaseVersion = lease.leaseVersion;
-      }
-      const dispatched = dispatchControlRpc(url.pathname, body, proofEnv);
-      if (!dispatched) return json({ error: "Unknown control RPC" }, 404);
-      return await dispatched;
     }
 
     return json({ error: "Not found" }, 404);
@@ -319,13 +211,6 @@ async function ensureProofIdentity(
   return { userId, subject };
 }
 
-async function readJsonRecord(request: Request): Promise<JsonRecord> {
-  const value = await request.json().catch(() => null);
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as JsonRecord)
-    : {};
-}
-
 function json(value: unknown, status = 200): Response {
   return Response.json(value, { status });
 }
@@ -345,18 +230,8 @@ function hasBearer(request: Request, expected: string): boolean {
   return presented !== null && presented === expected;
 }
 
-function nonEmptyString(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
 function requiredEnv(name: string, fallback: string): string {
   return process.env[name]?.trim() || fallback;
-}
-
-function requiredSecretEnv(name: string): string {
-  const value = process.env[name]?.trim();
-  if (!value) throw new Error(`${name} is required`);
-  return value;
 }
 
 function positiveIntegerEnv(name: string, fallback: number): number {

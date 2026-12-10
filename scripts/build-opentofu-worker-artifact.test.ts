@@ -99,6 +99,13 @@ test("source materialization copies the exact current Worker and assets", async 
     expect(await readFile(join(result.assetsPath, "index.html"), "utf8")).toBe(
       "current source\n",
     );
+    const containerDesired = JSON.parse(
+      await readFile(result.containerDesiredConfigPath, "utf8"),
+    ) as { format: string; applications: unknown[] };
+    expect(containerDesired).toEqual({
+      format: "takos-cloudflare-opentofu-container-desired/v1",
+      applications: [],
+    });
     const manifest = JSON.parse(await readFile(result.manifestPath, "utf8"));
     expect(manifest.format).toBe("takos-opentofu-worker-artifact/v2");
     expect(manifest.source).toBe("repository-source");

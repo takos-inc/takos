@@ -31,11 +31,6 @@ const servicePorts = [
     publishedEnv: "TAKOSUMI_HOST_PORT",
   },
   {
-    label: "takos-agent",
-    resultKey: "TAKOS_AGENT_PORT",
-    publishedEnv: "TAKOS_AGENT_HOST_PORT",
-  },
-  {
     label: "agent-proof-runtime",
     resultKey: "TAKOS_AGENT_PROOF_PORT",
     publishedEnv: "TAKOS_AGENT_PROOF_PORT",
@@ -224,10 +219,6 @@ async function waitForHealth(ports) {
       url: `http://127.0.0.1:${ports.TAKOSUMI_PORT}/livez`,
     },
     {
-      label: "takos-agent",
-      url: `http://127.0.0.1:${ports.TAKOS_AGENT_PORT}/health`,
-    },
-    {
       label: "agent-proof-runtime",
       url: `http://127.0.0.1:${ports.TAKOS_AGENT_PROOF_PORT}/health`,
     },
@@ -281,34 +272,13 @@ async function discoverPublishedPorts(composeArgs, commandEnv, targets) {
   return ports;
 }
 
-async function verifyProofBridge(ports) {
-  const unauthorizedDispatch = await fetchWithTimeout(
-    `http://127.0.0.1:${ports.TAKOS_AGENT_PROOF_PORT}/dispatch`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        runId: "unauthorized-proof-probe",
-        serviceId: "unauthorized-proof-probe",
-      }),
-    },
-    5_000,
-  );
-  if (unauthorizedDispatch.status !== 401) {
-    throw new Error(
-      `agent proof dispatch accepted an unauthenticated request (${unauthorizedDispatch.status})`,
-    );
-  }
-  console.log("[local-e2e] proof bridge authentication boundary ok");
-}
-
 async function verifyAgentImageProvenance(
   composeArgs,
   commandEnv,
   sourceFingerprint,
 ) {
   const imageResult = await runDocker(
-    [...composeArgs, "images", "-q", "takos-agent"],
+    [...composeArgs, "images", "-q", "takos-worker"],
     { env: commandEnv, timeoutMs: 60_000 },
   );
   const imageIds = [
@@ -321,7 +291,7 @@ async function verifyAgentImageProvenance(
   ];
   if (imageIds.length !== 1) {
     throw new Error(
-      `expected one takos-agent image after build, got ${imageIds.length}`,
+      `expected one takos-worker image after build, got ${imageIds.length}`,
     );
   }
   const imageId = imageIds[0];
@@ -337,7 +307,7 @@ async function verifyAgentImageProvenance(
   );
   if (label.stdout.trim() !== sourceFingerprint) {
     throw new Error(
-      "takos-agent image source fingerprint does not match the current Rust build inputs",
+      "takos-worker image source fingerprint does not match the current JS/TS agent source inputs",
     );
   }
   return {
@@ -494,7 +464,6 @@ async function main() {
       "postgres-init",
       "redis",
       "agent-proof-runtime",
-      "takos-agent",
       "takos-worker",
       "takosumi",
     ];
@@ -541,14 +510,14 @@ async function main() {
       targets,
     );
     console.log(
-      `[local-e2e] Docker-assigned ports worker=${ports.TAKOS_WORKER_PORT} takosumi=${ports.TAKOSUMI_PORT} agent=${ports.TAKOS_AGENT_PORT} proof=${ports.TAKOS_AGENT_PROOF_PORT}`,
+      `[local-e2e] Docker-assigned ports worker=${ports.TAKOS_WORKER_PORT} takosumi=${ports.TAKOSUMI_PORT} proof=${ports.TAKOS_AGENT_PROOF_PORT}`,
     );
 
     const sourceFingerprintAfterBuild =
       await computeAgentSourceFingerprint(takosRoot);
     if (sourceFingerprintAfterBuild !== sourceFingerprint) {
       throw new Error(
-        "takos-agent Rust build inputs changed while the proof image was building",
+        "JS/TS agent source inputs changed while the proof image was building",
       );
     }
     const imageProof = await verifyAgentImageProvenance(
@@ -559,7 +528,6 @@ async function main() {
     console.log(`[local-e2e] agent image proof ${JSON.stringify(imageProof)}`);
 
     await waitForHealth(ports);
-    await verifyProofBridge(ports);
     const proof = await runLocalAgentPublicApiProof({
       workerBaseUrl: `http://127.0.0.1:${ports.TAKOS_WORKER_PORT}`,
       proofRuntimeBaseUrl: `http://127.0.0.1:${ports.TAKOS_AGENT_PROOF_PORT}`,

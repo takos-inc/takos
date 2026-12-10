@@ -10,7 +10,8 @@ import {
 } from "./worker-artifact-descriptor.ts";
 
 export const REPOSITORY = "takos-inc/takos";
-export const IMAGE_NAMES = ["takos-agent"] as const;
+export const IMAGE_NAMES = [] as const;
+const LEGACY_IMAGE_NAMES = ["takos-agent"] as const;
 export const ACCOUNT_ID = /^[0-9a-f]{32}$/u;
 export const MAX_IMAGE_LAYERS = 256;
 
@@ -44,12 +45,12 @@ export type PreparedRecord = Readonly<{
     digest: string;
     size: number;
   }[];
-  images: Readonly<Record<(typeof IMAGE_NAMES)[number], string>>;
-  publicAgentImage: string;
+  images: Readonly<Record<string, string>>;
+  publicAgentImage: string | null;
   imageContent: Readonly<{
     cloudflare: ImageContentIdentity;
     publicOci: ImageContentIdentity;
-  }>;
+  }> | null;
   workerSmoke: WorkerReleaseSmokeResult;
   observedAt: string;
 }>;
@@ -88,9 +89,12 @@ export function parsePreparedRecord(value: unknown): PreparedRecord {
     !Array.isArray(input.assets) ||
     !input.images ||
     typeof input.images !== "object" ||
-    typeof input.publicAgentImage !== "string" ||
-    !input.imageContent ||
-    typeof input.imageContent !== "object" ||
+    Array.isArray(input.images) ||
+    (input.publicAgentImage !== null &&
+      typeof input.publicAgentImage !== "string") ||
+    (input.imageContent !== null &&
+      (typeof input.imageContent !== "object" ||
+        Array.isArray(input.imageContent))) ||
     !input.workerSmoke ||
     typeof input.workerSmoke !== "object" ||
     typeof input.observedAt !== "string"
@@ -123,41 +127,59 @@ export function parsePreparedRecord(value: unknown): PreparedRecord {
     };
   });
   const imagesInput = input.images as Record<string, unknown>;
-  const images = Object.fromEntries(
-    IMAGE_NAMES.map((name) => {
-      const reference = imagesInput[name];
-      if (typeof reference !== "string" || !DIGEST_REF.test(reference)) {
-        throw new Error(`prepare evidence image is invalid: ${name}`);
-      }
-      return [name, reference];
-    }),
-  ) as Record<(typeof IMAGE_NAMES)[number], string>;
-  const imageContentInput = input.imageContent as Record<string, unknown>;
-  const parseContentIdentity = (value: unknown): ImageContentIdentity => {
-    if (!value || typeof value !== "object" || Array.isArray(value)) {
-      throw new Error("prepare evidence image content identity is invalid");
-    }
-    const record = value as Record<string, unknown>;
+  const imageKeys = Object.keys(imagesInput);
+  const hasLegacyImages = imageKeys.length > 0;
+  let images: Record<string, string> = {};
+  let imageContent: PreparedRecord["imageContent"] = null;
+  let publicAgentImage: string | null = null;
+  if (hasLegacyImages) {
     if (
-      typeof record.configDigest !== "string" ||
-      !SHA256.test(record.configDigest) ||
-      !Array.isArray(record.layerDigests) ||
-      record.layerDigests.length > MAX_IMAGE_LAYERS ||
-      record.layerDigests.some(
-        (digest) => typeof digest !== "string" || !SHA256.test(digest),
-      )
+      imageKeys.sort().join("\0") !== [...LEGACY_IMAGE_NAMES].sort().join("\0") ||
+      typeof input.publicAgentImage !== "string" ||
+      !input.imageContent ||
+      typeof input.imageContent !== "object"
     ) {
-      throw new Error("prepare evidence image content identity is invalid");
+      throw new Error("prepare evidence image closure is invalid");
     }
-    return {
-      configDigest: record.configDigest,
-      layerDigests: [...record.layerDigests],
+    images = Object.fromEntries(
+      LEGACY_IMAGE_NAMES.map((name) => {
+        const reference = imagesInput[name];
+        if (typeof reference !== "string" || !DIGEST_REF.test(reference)) {
+          throw new Error(`prepare evidence image is invalid: ${name}`);
+        }
+        return [name, reference];
+      }),
+    );
+    const imageContentInput = input.imageContent as Record<string, unknown>;
+    const parseContentIdentity = (value: unknown): ImageContentIdentity => {
+      if (!value || typeof value !== "object" || Array.isArray(value)) {
+        throw new Error("prepare evidence image content identity is invalid");
+      }
+      const record = value as Record<string, unknown>;
+      if (
+        typeof record.configDigest !== "string" ||
+        !SHA256.test(record.configDigest) ||
+        !Array.isArray(record.layerDigests) ||
+        record.layerDigests.length > MAX_IMAGE_LAYERS ||
+        record.layerDigests.some(
+          (digest) => typeof digest !== "string" || !SHA256.test(digest),
+        )
+      ) {
+        throw new Error("prepare evidence image content identity is invalid");
+      }
+      return {
+        configDigest: record.configDigest,
+        layerDigests: [...record.layerDigests],
+      };
     };
-  };
-  const imageContent = {
-    cloudflare: parseContentIdentity(imageContentInput.cloudflare),
-    publicOci: parseContentIdentity(imageContentInput.publicOci),
-  };
+    imageContent = {
+      cloudflare: parseContentIdentity(imageContentInput.cloudflare),
+      publicOci: parseContentIdentity(imageContentInput.publicOci),
+    };
+    publicAgentImage = input.publicAgentImage;
+  } else if (input.publicAgentImage !== null || input.imageContent !== null) {
+    throw new Error("prepare evidence image closure is invalid");
+  }
   const workerSmoke = parseWorkerSmoke(input.workerSmoke);
   if (
     !SEMVER_TAG.test(input.tag) ||
@@ -204,11 +226,17 @@ export function parsePreparedRecord(value: unknown): PreparedRecord {
     descriptor.size !== descriptorAsset.size ||
     descriptor.url !==
       `https://github.com/${REPOSITORY}/releases/download/${input.tag}/takos-artifact.json` ||
-    IMAGE_NAMES.some(
-      (name) => (images[name].match(DIGEST_REF)?.[1] ?? "") !== input.accountId,
-    ) ||
-    !PUBLIC_AGENT_DIGEST_REF.test(input.publicAgentImage) ||
-    imageContentIdentityDiffers(imageContent.cloudflare, imageContent.publicOci) ||
+    (hasLegacyImages &&
+      (LEGACY_IMAGE_NAMES.some(
+        (name) => (images[name].match(DIGEST_REF)?.[1] ?? "") !== input.accountId,
+      ) ||
+        !publicAgentImage ||
+        !PUBLIC_AGENT_DIGEST_REF.test(publicAgentImage) ||
+        !imageContent ||
+        imageContentIdentityDiffers(
+          imageContent.cloudflare,
+          imageContent.publicOci,
+        ))) ||
     workerSmoke.archiveDigest !==
       assets.find((asset) => asset.name === "takos-worker-release.tar.gz")?.digest
   ) {
@@ -232,7 +260,7 @@ export function parsePreparedRecord(value: unknown): PreparedRecord {
     },
     assets,
     images,
-    publicAgentImage: input.publicAgentImage,
+    publicAgentImage,
     imageContent,
     workerSmoke,
     observedAt: input.observedAt,
