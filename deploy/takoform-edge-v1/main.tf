@@ -6,6 +6,14 @@ terraform {
       source  = "registry.opentofu.org/takos-inc/edge"
       version = "~> 1.0"
     }
+    random = {
+      source  = "registry.opentofu.org/hashicorp/random"
+      version = "= 3.9.0"
+    }
+    tls = {
+      source  = "registry.opentofu.org/hashicorp/tls"
+      version = "= 4.3.0"
+    }
   }
 }
 
@@ -17,6 +25,10 @@ locals {
   schema_artifact = {
     url    = var.schema_manifest_url
     sha256 = var.schema_manifest_sha256
+  }
+  assets_artifact = {
+    url    = var.assets_manifest_url
+    sha256 = var.assets_manifest_sha256
   }
 
   runs_queue_name              = "${var.project_name}-runs"
@@ -41,7 +53,17 @@ locals {
   has_google_api_key        = nonsensitive(var.google_api_key != "")
   has_push_gateway_token    = nonsensitive(var.notification_push_gateway_token != "")
   has_oidc                  = var.oidc_issuer_url != "" && var.oidc_client_id != ""
+  app_capsule_id            = trimspace(var.app_capsule_id)
+  oidc_owner_sub            = trimspace(var.oidc_owner_sub)
   push_gateway_host         = try(regex("^https://([^/:?#]+)", var.notification_push_gateway_url)[0], "")
+
+  allocate_platform_keys = !local.has_platform_private_key && !local.has_platform_public_key
+
+  effective_encryption_key       = local.has_encryption_key ? var.encryption_key : random_bytes.encryption_key[0].hex
+  effective_internal_api_secret  = local.has_internal_api_secret ? var.internal_api_secret : random_bytes.internal_api_secret[0].hex
+  effective_agent_start_token    = local.has_agent_start_token ? var.agent_start_token : random_bytes.agent_start_token[0].hex
+  effective_platform_private_key = local.allocate_platform_keys ? tls_private_key.platform[0].private_key_pem_pkcs8 : var.platform_private_key
+  effective_platform_public_key  = local.allocate_platform_keys ? tls_private_key.platform[0].public_key_pem : var.platform_public_key
 
   worker_handlers = ["fetch", "queue", "scheduled"]
 
@@ -49,6 +71,7 @@ locals {
     {
       ENVIRONMENT         = var.environment
       TAKOS_DEFAULT_MODEL = var.default_model
+      TAKOS_RUNTIME_LANE  = "edge-v1"
     },
     var.admin_domain != "" ? { ADMIN_DOMAIN = var.admin_domain } : {},
     var.tenant_base_domain != "" ? { TENANT_BASE_DOMAIN = var.tenant_base_domain } : {},
@@ -57,10 +80,12 @@ locals {
       PROXY_BASE_URL                   = var.public_url
       TAKOS_AGENT_CONTROL_RPC_BASE_URL = var.public_url
     } : {},
+    local.app_capsule_id != "" ? { APP_CAPSULE_ID = local.app_capsule_id } : {},
     local.has_oidc ? {
       OIDC_ISSUER_URL = var.oidc_issuer_url
       OIDC_CLIENT_ID  = var.oidc_client_id
     } : {},
+    local.has_oidc && local.oidc_owner_sub != "" ? { OIDC_OWNER_SUB = local.oidc_owner_sub } : {},
     var.oidc_redirect_uri != "" ? { OIDC_REDIRECT_URI = var.oidc_redirect_uri } : {},
     var.takosumi_accounts_url != "" ? { TAKOSUMI_ACCOUNTS_URL = var.takosumi_accounts_url } : {},
     var.openai_base_url != "" ? { OPENAI_BASE_URL = var.openai_base_url } : {},
@@ -93,11 +118,11 @@ locals {
 
   worker_private_inputs = merge(
     {
-      ENCRYPTION_KEY            = var.encryption_key
-      TAKOS_INTERNAL_API_SECRET = var.internal_api_secret
-      TAKOS_AGENT_START_TOKEN   = var.agent_start_token
-      PLATFORM_PRIVATE_KEY      = var.platform_private_key
-      PLATFORM_PUBLIC_KEY       = var.platform_public_key
+      ENCRYPTION_KEY            = local.effective_encryption_key
+      TAKOS_INTERNAL_API_SECRET = local.effective_internal_api_secret
+      TAKOS_AGENT_START_TOKEN   = local.effective_agent_start_token
+      PLATFORM_PRIVATE_KEY      = local.effective_platform_private_key
+      PLATFORM_PUBLIC_KEY       = local.effective_platform_public_key
     },
     local.has_oidc_client_secret ? { OIDC_CLIENT_SECRET = var.oidc_client_secret } : {},
     local.has_takosumi_accounts_tok ? { TAKOSUMI_ACCOUNTS_TOKEN = var.takosumi_accounts_token } : {},
@@ -131,16 +156,41 @@ locals {
 
   worker_bundle_revision = substr(sha256(jsonencode(local.worker_artifact)), 0, 16)
   schema_revision        = substr(sha256(jsonencode(local.schema_artifact)), 0, 16)
+  assets_revision        = substr(sha256(jsonencode(local.assets_artifact)), 0, 16)
 
   worker_version_name = "${var.project_name}-ver-${substr(sha256(jsonencode({
     bundle                 = local.worker_bundle_revision
     schema                 = local.schema_revision
+    assets                 = local.assets_revision
     handlers               = local.worker_handlers
     vars                   = local.worker_vars
     private_names          = local.worker_private_names
     private_inputs_version = var.private_inputs_version
     bindings               = local.bindings
   })), 0, 16)}"
+}
+
+# Only created when the corresponding runtime secret is not supplied externally.
+# Pass explicit values via variables for zero-secret OpenTofu state.
+resource "random_bytes" "encryption_key" {
+  count  = local.has_encryption_key ? 0 : 1
+  length = 32
+}
+
+resource "random_bytes" "internal_api_secret" {
+  count  = local.has_internal_api_secret ? 0 : 1
+  length = 32
+}
+
+resource "random_bytes" "agent_start_token" {
+  count  = local.has_agent_start_token ? 0 : 1
+  length = 32
+}
+
+resource "tls_private_key" "platform" {
+  count     = local.allocate_platform_keys ? 1 : 0
+  algorithm = "RSA"
+  rsa_bits  = 2048
 }
 
 resource "edge_module_worker" "worker" {
@@ -255,6 +305,17 @@ resource "edge_worker_bundle" "worker" {
   }
 }
 
+resource "edge_static_asset_bundle" "assets" {
+  name = "${var.project_name}-assets-${local.assets_revision}"
+  spec = {
+    artifact = local.assets_artifact
+  }
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
 resource "edge_worker_version" "worker" {
   name                      = local.worker_version_name
   private_inputs_wo         = local.worker_private_inputs
@@ -270,6 +331,13 @@ resource "edge_worker_version" "worker" {
     handlers                = local.worker_handlers
     vars_json               = jsonencode(local.worker_vars)
     required_sensitive_vars = local.worker_private_names
+    assets = {
+      bundle = {
+        resource_uid = edge_static_asset_bundle.assets.id
+      }
+      run_worker_first   = true
+      not_found_handling = "single_page_application"
+    }
     sqlite_bindings = [{
       name     = "DB"
       resource = { resource_uid = edge_sqlite_database.database.id }
@@ -322,8 +390,8 @@ resource "edge_worker_version" "worker" {
     create_before_destroy = true
 
     precondition {
-      condition     = local.has_encryption_key && local.has_internal_api_secret && local.has_agent_start_token && local.has_platform_private_key && local.has_platform_public_key
-      error_message = "Takos requires encryption_key, internal_api_secret, agent_start_token, platform_private_key, and platform_public_key via write-only private inputs."
+      condition     = local.has_platform_private_key == local.has_platform_public_key
+      error_message = "Provide both platform_private_key and platform_public_key together, or leave both empty to generate an RSA-2048 key pair automatically."
     }
 
     precondition {

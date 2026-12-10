@@ -28,6 +28,7 @@ output "edge_resource_ids" {
   value = {
     worker                     = edge_module_worker.worker.id
     worker_bundle              = edge_worker_bundle.worker.id
+    static_assets              = edge_static_asset_bundle.assets.id
     worker_version             = edge_worker_version.worker.id
     worker_deployment          = edge_worker_deployment.worker.id
     worker_endpoint            = edge_worker_endpoint.worker.id

@@ -1,5 +1,5 @@
 {
-  "apiVersion": "takosumi.com/v2.5",
+  "apiVersion": "takosumi.com/v2.6",
   "kind": "Repository",
   "install": {
     "modules": {
@@ -230,6 +230,187 @@
             "deploy/opentofu/cloudflare/.takos-build/manifest.json"
           ]
         }
+      },
+      "deploy/takoform-edge-v1": {
+        "inputs": [
+          {
+            "name": "project_name",
+            "source": { "kind": "capsule_name" },
+            "role": "service_name",
+            "type": "string",
+            "format": "subdomain",
+            "label": { "ja": "ワークスペース名", "en": "Workspace name" },
+            "helper": {
+              "ja": "Takos の Edge リソースに使う短い名前です。",
+              "en": "Short DNS-safe name used for Takos Edge resources."
+            },
+            "advanced": true
+          },
+          {
+            "name": "app_capsule_id",
+            "source": { "kind": "capsule_id" },
+            "type": "string",
+            "label": { "ja": "アプリID", "en": "App ID" }
+          },
+          {
+            "name": "worker_manifest_url",
+            "source": { "kind": "module_default" },
+            "type": "string",
+            "label": { "ja": "Worker マニフェスト URL", "en": "Worker manifest URL" },
+            "advanced": true
+          },
+          {
+            "name": "worker_manifest_sha256",
+            "source": { "kind": "module_default" },
+            "type": "string",
+            "label": { "ja": "Worker マニフェスト SHA-256", "en": "Worker manifest SHA-256" },
+            "advanced": true
+          },
+          {
+            "name": "schema_manifest_url",
+            "source": { "kind": "module_default" },
+            "type": "string",
+            "label": { "ja": "スキーママニフェスト URL", "en": "Schema manifest URL" },
+            "advanced": true
+          },
+          {
+            "name": "schema_manifest_sha256",
+            "source": { "kind": "module_default" },
+            "type": "string",
+            "label": { "ja": "スキーママニフェスト SHA-256", "en": "Schema manifest SHA-256" },
+            "advanced": true
+          },
+          {
+            "name": "assets_manifest_url",
+            "source": { "kind": "module_default" },
+            "type": "string",
+            "label": { "ja": "アセットマニフェスト URL", "en": "Static assets manifest URL" },
+            "advanced": true
+          },
+          {
+            "name": "assets_manifest_sha256",
+            "source": { "kind": "module_default" },
+            "type": "string",
+            "label": { "ja": "アセットマニフェスト SHA-256", "en": "Static assets manifest SHA-256" },
+            "advanced": true
+          },
+          {
+            "name": "default_model",
+            "source": { "kind": "user" },
+            "type": "string",
+            "required": false,
+            "label": { "ja": "既定 AI モデル", "en": "Default AI model" },
+            "helper": {
+              "ja": "ワークスペースでモデル未選択時に使う既定モデル ID です。未入力なら既定値を使います。",
+              "en": "Default AI model ID when no workspace model is chosen. Leave blank to keep the module default."
+            },
+            "placeholder": "gpt-5.4",
+            "advanced": true
+          },
+          {
+            "name": "openai_base_url",
+            "source": { "kind": "user" },
+            "type": "string",
+            "format": "url",
+            "required": false,
+            "label": { "ja": "OpenAI 互換 API URL", "en": "OpenAI-compatible base URL" },
+            "helper": {
+              "ja": "OpenRouter や LiteLLM など任意の OpenAI 互換エンドポイント URL を指定できます。",
+              "en": "Optional OpenAI-compatible API endpoint URL such as OpenRouter or LiteLLM."
+            },
+            "placeholder": "https://openrouter.ai/api/v1",
+            "advanced": true
+          },
+          {
+            "name": "anthropic_base_url",
+            "source": { "kind": "user" },
+            "type": "string",
+            "format": "url",
+            "required": false,
+            "label": { "ja": "Anthropic API URL", "en": "Anthropic base URL" },
+            "helper": {
+              "ja": "任意の Anthropic Messages API エンドポイント URL です。",
+              "en": "Optional custom Anthropic Messages API endpoint URL."
+            },
+            "placeholder": "https://api.anthropic.com",
+            "advanced": true
+          },
+          {
+            "name": "google_base_url",
+            "source": { "kind": "user" },
+            "type": "string",
+            "format": "url",
+            "required": false,
+            "label": { "ja": "Google Gemini API URL", "en": "Google Gemini base URL" },
+            "helper": {
+              "ja": "任意の Google Generative Language API エンドポイント URL です。",
+              "en": "Optional custom Google Generative Language API endpoint URL."
+            },
+            "placeholder": "https://generativelanguage.googleapis.com",
+            "advanced": true
+          },
+          {
+            "name": "allowed_models",
+            "source": { "kind": "user" },
+            "type": "string",
+            "required": false,
+            "label": { "ja": "許可モデル一覧", "en": "Allowed models" },
+            "helper": {
+              "ja": "選択可能なモデル ID をカンマ区切りまたは JSON 配列で指定します。空欄なら任意のモデル ID を許可します。",
+              "en": "Optional comma-separated list or JSON array of selectable model IDs. Leave blank to allow custom model IDs."
+            },
+            "advanced": true
+          }
+        ],
+        "requires": [
+          {
+            "kind": "identity.oidc",
+            "callbackPath": "/auth/oidc/callback",
+            "originOutput": "launch_url",
+            "scopes": [
+              "openid",
+              "profile",
+              "email",
+              "offline_access",
+              "capsules:read",
+              "capsules:write"
+            ],
+            "deliver": {
+              "variables": {
+                "accountsUrl": "takosumi_accounts_url",
+                "issuerUrl": "oidc_issuer_url",
+                "clientId": "oidc_client_id",
+                "ownerSubject": "oidc_owner_sub"
+              }
+            }
+          }
+        ],
+        "interfaces": [
+          {
+            "key": "launcher",
+            "name": "takos.launcher",
+            "spec": {
+              "type": "interface.ui.surface",
+              "version": "1",
+              "document": {
+                "launcher": true,
+                "display": { "title": "Takos", "icon": "/logo.png" }
+              },
+              "inputs": {
+                "url": { "source": "output", "outputName": "launch_url", "outputType": "url" }
+              },
+              "access": { "visibility": "workspace" }
+            },
+            "bindingRequests": [
+              {
+                "key": "installer",
+                "subject": { "source": "installing_principal" },
+                "permissions": ["ui.open"],
+                "delivery": { "type": "none" }
+              }
+            ]
+          }
+        ]
       }
     }
   }

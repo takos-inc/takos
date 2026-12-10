@@ -1,12 +1,20 @@
 variable "project_name" {
   description = "Short lowercase DNS-safe prefix for all Edge resources in this Takos deployment."
   type        = string
+  default     = "takos"
   nullable    = false
 
   validation {
     condition     = can(regex("^[a-z][a-z0-9-]{1,36}[a-z0-9]$", var.project_name))
     error_message = "project_name must be 3-38 lowercase ASCII letters, digits, or hyphens, starting with a letter and ending with a letter or digit."
   }
+}
+
+variable "app_capsule_id" {
+  description = "Optional Takosumi Capsule ID bound to APP_CAPSULE_ID so installed app OIDC claims match this installation."
+  type        = string
+  default     = ""
+  nullable    = false
 }
 
 variable "environment" {
@@ -54,6 +62,7 @@ variable "tenant_base_domain" {
 variable "worker_manifest_url" {
   description = "Direct HTTP 200 (no redirects) HTTPS URL to the Takos WorkerBundle/1.0.0 JSON manifest."
   type        = string
+  default     = "https://raw.githubusercontent.com/takos-inc/takos/c53e656fdd2d91a338173269668cee92bb9cda67/deploy/takoform-edge-v1/artifacts/worker-manifest.json"
   nullable    = false
 
   validation {
@@ -68,6 +77,7 @@ variable "worker_manifest_url" {
 variable "worker_manifest_sha256" {
   description = "64-character lowercase SHA-256 hex digest of the WorkerBundle/1.0.0 manifest."
   type        = string
+  default     = "3de13b301dced5f66d06d9aee29a4dc95d3b3926775d6ec5e7bbea47712ac806"
   nullable    = false
 
   validation {
@@ -79,6 +89,7 @@ variable "worker_manifest_sha256" {
 variable "schema_manifest_url" {
   description = "Direct HTTP 200 (no redirects) HTTPS URL to the Takos SQLiteMigrationSet/1.0.0 JSON manifest."
   type        = string
+  default     = "https://raw.githubusercontent.com/takos-inc/takos/c53e656fdd2d91a338173269668cee92bb9cda67/deploy/takoform-edge-v1/artifacts/schema-manifest.json"
   nullable    = false
 
   validation {
@@ -93,6 +104,7 @@ variable "schema_manifest_url" {
 variable "schema_manifest_sha256" {
   description = "64-character lowercase SHA-256 hex digest of the SQLiteMigrationSet/1.0.0 manifest."
   type        = string
+  default     = "0064ebf4a941fe966348f1d76fc8e26b88ae542ef821b0fccf46a22cfffa6761"
   nullable    = false
 
   validation {
@@ -101,8 +113,35 @@ variable "schema_manifest_sha256" {
   }
 }
 
+variable "assets_manifest_url" {
+  description = "Direct HTTP 200 (no redirects) HTTPS URL to the Takos StaticAssetBundle/1.0.0 JSON manifest."
+  type        = string
+  default     = "https://raw.githubusercontent.com/takos-inc/takos/c53e656fdd2d91a338173269668cee92bb9cda67/deploy/takoform-edge-v1/artifacts/assets-manifest.json"
+  nullable    = false
+
+  validation {
+    condition = (
+      can(regex("^https://[A-Za-z0-9][A-Za-z0-9.-]*\\.[A-Za-z0-9-]+(:443)?/[^[:space:]#?]+$", var.assets_manifest_url)) &&
+      !can(regex("^https://[^/:?#]+\\.(localhost|local|internal|home|lan)(:443)?(/|$)", lower(var.assets_manifest_url)))
+    )
+    error_message = "assets_manifest_url must be a public-DNS https URL with a path."
+  }
+}
+
+variable "assets_manifest_sha256" {
+  description = "64-character lowercase SHA-256 hex digest of the StaticAssetBundle/1.0.0 manifest."
+  type        = string
+  default     = "120d992012bc460901752423b174299b314cde083bebef26fa275030ec98973d"
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[a-f0-9]{64}$", var.assets_manifest_sha256))
+    error_message = "assets_manifest_sha256 must be a 64-character lowercase hex SHA-256 digest."
+  }
+}
+
 # ---------------------------------------------------------------------------
-# Write-only runtime secrets (never persisted in OpenTofu state)
+# Write-only runtime secrets (never persisted in OpenTofu state when supplied)
 # ---------------------------------------------------------------------------
 
 variable "private_inputs_version" {
@@ -118,51 +157,56 @@ variable "private_inputs_version" {
 }
 
 variable "encryption_key" {
-  description = "Required ENCRYPTION_KEY (64 lowercase hex chars for AES-256-GCM). Delivered write-only."
+  description = "Optional ENCRYPTION_KEY (64 lowercase hex chars for AES-256-GCM). Leave empty to generate automatically; pass explicitly for zero-secret state."
   type        = string
+  default     = ""
   sensitive   = true
   nullable    = false
 
   validation {
-    condition     = can(regex("^[a-f0-9]{64}$", var.encryption_key))
-    error_message = "encryption_key must be a 64-character lowercase hex key."
+    condition     = var.encryption_key == "" || can(regex("^[a-f0-9]{64}$", var.encryption_key))
+    error_message = "encryption_key must be empty or a 64-character lowercase hex key."
   }
 }
 
 variable "internal_api_secret" {
-  description = "Required TAKOS_INTERNAL_API_SECRET for authenticating /internal/* requests. Delivered write-only."
+  description = "Optional TAKOS_INTERNAL_API_SECRET for authenticating /internal/* requests. Leave empty to generate automatically; pass explicitly for zero-secret state."
   type        = string
+  default     = ""
   sensitive   = true
   nullable    = false
 
   validation {
-    condition     = length(trimspace(var.internal_api_secret)) >= 16
-    error_message = "internal_api_secret must be at least 16 non-whitespace characters."
+    condition     = var.internal_api_secret == "" || length(trimspace(var.internal_api_secret)) >= 16
+    error_message = "internal_api_secret must be empty or at least 16 non-whitespace characters."
   }
 }
 
 variable "agent_start_token" {
-  description = "Required TAKOS_AGENT_START_TOKEN opaque random secret (at least 16 non-whitespace characters). Delivered write-only."
+  description = "Optional TAKOS_AGENT_START_TOKEN opaque random secret (at least 16 non-whitespace characters). Leave empty to generate automatically; pass explicitly for zero-secret state."
   type        = string
+  default     = ""
   sensitive   = true
   nullable    = false
 
   validation {
-    condition     = length(trimspace(var.agent_start_token)) >= 16
-    error_message = "agent_start_token must be at least 16 non-whitespace characters."
+    condition     = var.agent_start_token == "" || length(trimspace(var.agent_start_token)) >= 16
+    error_message = "agent_start_token must be empty or at least 16 non-whitespace characters."
   }
 }
 
 variable "platform_private_key" {
-  description = "Required RSA-2048 PKCS#8 PEM private key (PLATFORM_PRIVATE_KEY). Delivered write-only."
+  description = "Optional RSA-2048 PKCS#8 PEM private key (PLATFORM_PRIVATE_KEY). Leave both platform key variables empty to generate an RSA-2048 pair automatically."
   type        = string
+  default     = ""
   sensitive   = true
   nullable    = false
 }
 
 variable "platform_public_key" {
-  description = "Required RSA-2048 SPKI PEM public key (PLATFORM_PUBLIC_KEY). Delivered write-only."
+  description = "Optional RSA-2048 SPKI PEM public key (PLATFORM_PUBLIC_KEY). Leave both platform key variables empty to generate an RSA-2048 pair automatically."
   type        = string
+  default     = ""
   sensitive   = true
   nullable    = false
 }
@@ -185,6 +229,13 @@ variable "oidc_issuer_url" {
 
 variable "oidc_client_id" {
   description = "Optional OIDC client ID registered at oidc_issuer_url."
+  type        = string
+  default     = ""
+  nullable    = false
+}
+
+variable "oidc_owner_sub" {
+  description = "Optional OIDC subject identifier of the installing owner."
   type        = string
   default     = ""
   nullable    = false

@@ -7,12 +7,31 @@ mock_provider "edge" {
   }
 }
 
+mock_provider "random" {
+  mock_resource "random_bytes" {
+    defaults = {
+      hex = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  }
+}
+
+mock_provider "tls" {
+  mock_resource "tls_private_key" {
+    defaults = {
+      private_key_pem_pkcs8 = "-----BEGIN PRIVATE KEY-----\nGENERATED\n-----END PRIVATE KEY-----"
+      public_key_pem        = "-----BEGIN PUBLIC KEY-----\nGENERATED\n-----END PUBLIC KEY-----"
+    }
+  }
+}
+
 variables {
   project_name           = "demo-takos"
-  worker_manifest_url    = "https://artifacts.takos.example/edge-v1/v0.12.7/worker-manifest.json"
+  worker_manifest_url    = "https://artifacts.takos.example/edge-v1/v0.12.8/worker-manifest.json"
   worker_manifest_sha256 = "1111111111111111111111111111111111111111111111111111111111111111"
-  schema_manifest_url    = "https://artifacts.takos.example/edge-v1/v0.12.7/schema-manifest.json"
+  schema_manifest_url    = "https://artifacts.takos.example/edge-v1/v0.12.8/schema-manifest.json"
   schema_manifest_sha256 = "2222222222222222222222222222222222222222222222222222222222222222"
+  assets_manifest_url    = "https://artifacts.takos.example/edge-v1/v0.12.8/assets-manifest.json"
+  assets_manifest_sha256 = "3333333333333333333333333333333333333333333333333333333333333333"
   encryption_key         = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   internal_api_secret    = "example-internal-api-secret-value"
   agent_start_token      = "example-agent-start-token-value"
@@ -71,17 +90,65 @@ run "deploys_all_edge_resources_with_multi_provider_ai_config" {
 
   assert {
     condition = (
-      length(output.edge_resource_ids) == 28 &&
+      length(output.edge_resource_ids) == 29 &&
       output.edge_resource_ids.worker == edge_module_worker.worker.id &&
+      output.edge_resource_ids.static_assets == edge_static_asset_bundle.assets.id &&
       output.edge_resource_ids.worker_endpoint == edge_worker_endpoint.worker.id &&
+      edge_worker_version.worker.spec.assets.bundle.resource_uid == edge_static_asset_bundle.assets.id &&
+      edge_worker_version.worker.spec.assets.run_worker_first == true &&
       one(edge_worker_deployment.worker.spec.versions).worker_version.resource_uid == edge_worker_version.worker.id &&
       one(edge_worker_deployment.worker.spec.versions).weight == 10000 &&
       edge_queue_consumer.runs.spec.dead_letter_queue.resource_uid == edge_at_least_once_queue.runs_dlq.id &&
       edge_worker_cron_trigger.maintenance.spec.cron == "3,18,33,48 * * * *" &&
-      edge_worker_cron_trigger.hourly.spec.cron == "5 * * * *"
+      edge_worker_cron_trigger.hourly.spec.cron == "5 * * * *" &&
+      length(random_bytes.encryption_key) == 0 &&
+      length(tls_private_key.platform) == 0
     )
-    error_message = "All 28 Edge 1.0.0 resources must wire Host-assigned IDs, DLQs, and cron schedules."
+    error_message = "All 29 Edge 1.0.0 resources must wire Host-assigned IDs, static assets, DLQs, and cron schedules while keeping explicit-secret state free of generated resources."
   }
+}
+
+run "one_tap_install_generates_runtime_secrets_when_omitted" {
+  command = apply
+
+  variables {
+    encryption_key        = ""
+    internal_api_secret   = ""
+    agent_start_token     = ""
+    platform_private_key  = ""
+    platform_public_key   = ""
+    app_capsule_id        = "cap-takos-1"
+    oidc_issuer_url       = "https://accounts.example.com"
+    oidc_client_id        = "takos-edge-client"
+    oidc_owner_sub        = "user-owner-1"
+    takosumi_accounts_url = "https://accounts.example.com"
+  }
+
+  assert {
+    condition = (
+      length(random_bytes.encryption_key) == 1 &&
+      length(random_bytes.internal_api_secret) == 1 &&
+      length(random_bytes.agent_start_token) == 1 &&
+      length(tls_private_key.platform) == 1 &&
+      jsondecode(edge_worker_version.worker.spec.vars_json).TAKOS_RUNTIME_LANE == "edge-v1" &&
+      jsondecode(edge_worker_version.worker.spec.vars_json).APP_CAPSULE_ID == "cap-takos-1" &&
+      jsondecode(edge_worker_version.worker.spec.vars_json).OIDC_OWNER_SUB == "user-owner-1"
+    )
+    error_message = "1-tap installs with empty secret inputs must generate runtime secrets and forward edge-v1 OIDC/capsule vars."
+  }
+}
+
+run "rejects_partial_platform_key_pair" {
+  command = plan
+
+  variables {
+    platform_private_key = "-----BEGIN PRIVATE KEY-----\nONLY-ONE\n-----END PRIVATE KEY-----"
+    platform_public_key  = ""
+  }
+
+  expect_failures = [
+    edge_worker_version.worker,
+  ]
 }
 
 run "rotating_private_inputs_version_creates_distinct_worker_version" {

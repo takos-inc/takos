@@ -260,9 +260,13 @@ async function checkRuntimeSecretBindingContract(): Promise<void> {
       >;
     };
   };
-  if (!['takosumi.com/v2.4', 'takosumi.com/v2.5'].includes(manifest.apiVersion ?? '')) {
+  if (
+    !['takosumi.com/v2.4', 'takosumi.com/v2.5', 'takosumi.com/v2.6'].includes(
+      manifest.apiVersion ?? '',
+    )
+  ) {
     failures.push(
-      `${REPOSITORY_MANIFEST_PATH} must declare takosumi.com/v2.4 or v2.5 to request generated runtime secrets`,
+      `${REPOSITORY_MANIFEST_PATH} must declare takosumi.com/v2.4, v2.5, or v2.6 to request generated runtime secrets`,
     );
   }
   const requirements = Object.values(manifest.install?.modules ?? {}).flatMap(

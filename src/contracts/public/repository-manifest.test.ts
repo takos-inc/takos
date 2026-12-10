@@ -26,6 +26,10 @@ const modules = {
     new URL("deploy/opentofu/cloudflare/variables.tf", root),
     "utf8",
   ),
+  "deploy/takoform-edge-v1": await readFile(
+    new URL("deploy/takoform-edge-v1/variables.tf", root),
+    "utf8",
+  ),
 };
 // The name set is projected from src/worker/shared/config/runtime-secrets.ts
 // into a generated local, so the module reads it rather than restating it.
@@ -47,11 +51,12 @@ test("Takos publishes repository install hints and service declarations", () => 
     "install",
     "kind",
   ]);
-  expect(manifest.apiVersion).toBe("takosumi.com/v2.5");
+  expect(manifest.apiVersion).toBe("takosumi.com/v2.6");
   expect(manifest.kind).toBe("Repository");
   expect(Object.keys(manifest.install)).toEqual(["modules"]);
   expect(Object.keys(manifest.install.modules)).toEqual([
     "deploy/opentofu/cloudflare",
+    "deploy/takoform-edge-v1",
   ]);
   const module = manifest.install.modules["deploy/opentofu/cloudflare"];
   expect(Object.keys(module).sort()).toEqual([
@@ -219,7 +224,7 @@ test("the repository source and website CTA use one exact Takos release", () => 
 });
 
 test("the Repository manifest requires explicit operator-owned OIDC client metadata", () => {
-  const expected = {
+  const cloudflareExpected = {
     kind: "identity.oidc",
     callbackPath: "/auth/oidc/callback",
     scopes: [
@@ -239,15 +244,43 @@ test("the Repository manifest requires explicit operator-owned OIDC client metad
       },
     },
   };
-  for (const module of Object.values(manifest.install.modules)) {
-    expect(
-      module.inputs.some((input) => input.name.startsWith("takosumi_accounts_")),
-    ).toBe(false);
-    expect(
-      module.requires.find((requirement) => requirement.kind === "identity.oidc"),
-    ).toEqual(expected);
-    expect(module.inputs.find((input) => input.name === "public_url")?.required).toBe(true);
-  }
+  const edgeExpected = {
+    kind: "identity.oidc",
+    callbackPath: "/auth/oidc/callback",
+    originOutput: "launch_url",
+    scopes: [
+      "openid",
+      "profile",
+      "email",
+      "offline_access",
+      "capsules:read",
+      "capsules:write",
+    ],
+    deliver: {
+      variables: {
+        accountsUrl: "takosumi_accounts_url",
+        issuerUrl: "oidc_issuer_url",
+        clientId: "oidc_client_id",
+        ownerSubject: "oidc_owner_sub",
+      },
+    },
+  };
+  const cloudflareModule = manifest.install.modules["deploy/opentofu/cloudflare"];
+  expect(
+    cloudflareModule.inputs.some((input) => input.name.startsWith("takosumi_accounts_")),
+  ).toBe(false);
+  expect(
+    cloudflareModule.requires.find((requirement) => requirement.kind === "identity.oidc"),
+  ).toEqual(cloudflareExpected);
+  expect(cloudflareModule.inputs.find((input) => input.name === "public_url")?.required).toBe(true);
+
+  const edgeModule = manifest.install.modules["deploy/takoform-edge-v1"];
+  expect(
+    edgeModule.inputs.some((input) => input.name.startsWith("takosumi_accounts_")),
+  ).toBe(false);
+  expect(
+    edgeModule.requires.find((requirement) => requirement.kind === "identity.oidc"),
+  ).toEqual(edgeExpected);
 });
 
 test("the Repository manifest does not require a Takosumi AI gateway to install", () => {

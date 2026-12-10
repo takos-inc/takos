@@ -61,7 +61,7 @@ the Git tree:
 set -eu
 # The tag takos.jp links to. `bun run check` keeps this equal to the package
 # version, and the takos-site deploy refuses to publish while it is unreleased.
-release=v0.12.7
+release=v0.12.8
 git clone https://github.com/takos-inc/takos.git takos
 cd takos
 git fetch --tags origin
