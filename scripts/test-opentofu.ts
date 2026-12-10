@@ -45,6 +45,7 @@ try {
   await rm(generatedRoot, { recursive: true, force: true });
 }
 
+await runTofu(["fmt", "-check", "-recursive", "-no-color"], edgeV1Root);
 await runTofu(
   ["init", "-backend=false", "-input=false", "-lockfile=readonly", "-no-color"],
   edgeV1Root,

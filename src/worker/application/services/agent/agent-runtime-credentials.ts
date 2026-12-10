@@ -101,48 +101,66 @@ export async function resolveInProcessModelCredential(
   const explicitBackend = input.preferredBackend;
   const targetBackend = explicitBackend ?? getModelBackend(model);
 
-  // Native Anthropic / Google / OpenAI-compatible backends when explicitly configured with direct keys.
-  if (!sharedKeyExplicitlyDisabled) {
-    if (targetBackend === "anthropic") {
-      const anthropicKey = nonEmpty(env.ANTHROPIC_API_KEY);
-      if (anthropicKey) {
-        await assertSharedProviderFundingAccess(env, runId, deps);
-        return {
-          backend: "anthropic",
-          apiKey: anthropicKey,
-          baseUrl: nonEmpty(env.ANTHROPIC_BASE_URL),
-        };
-      }
-      if (explicitBackend === "anthropic") {
-        throw new Error("Anthropic API key is not configured");
-      }
+  // Native Anthropic / Google backends when configured with direct keys.
+  // An explicit preferredBackend of "anthropic" or "google" always fails closed
+  // rather than falling through to an OpenAI-compatible gateway.
+  if (targetBackend === "anthropic") {
+    const anthropicKey = sharedKeyExplicitlyDisabled
+      ? undefined
+      : nonEmpty(env.ANTHROPIC_API_KEY);
+    if (anthropicKey) {
+      await assertSharedProviderFundingAccess(env, runId, deps);
+      return {
+        backend: "anthropic",
+        apiKey: anthropicKey,
+        baseUrl: nonEmpty(env.ANTHROPIC_BASE_URL),
+      };
     }
-    if (targetBackend === "google") {
-      const googleKey = nonEmpty(env.GOOGLE_API_KEY);
-      if (googleKey) {
-        await assertSharedProviderFundingAccess(env, runId, deps);
-        return {
-          backend: "google",
-          apiKey: googleKey,
-          baseUrl: nonEmpty(env.GOOGLE_BASE_URL),
-        };
-      }
-      if (explicitBackend === "google") {
-        throw new Error("Google API key is not configured");
-      }
+    if (explicitBackend === "anthropic") {
+      throw new Error(
+        sharedKeyExplicitlyDisabled
+          ? "Anthropic backend is unavailable when shared provider keys are disabled"
+          : "Anthropic API key is not configured",
+      );
+    }
+  }
+  if (targetBackend === "google") {
+    const googleKey = sharedKeyExplicitlyDisabled
+      ? undefined
+      : nonEmpty(env.GOOGLE_API_KEY);
+    if (googleKey) {
+      await assertSharedProviderFundingAccess(env, runId, deps);
+      return {
+        backend: "google",
+        apiKey: googleKey,
+        baseUrl: nonEmpty(env.GOOGLE_BASE_URL),
+      };
+    }
+    if (explicitBackend === "google") {
+      throw new Error(
+        sharedKeyExplicitlyDisabled
+          ? "Google backend is unavailable when shared provider keys are disabled"
+          : "Google API key is not configured",
+      );
     }
   }
 
   // OpenAI-compatible direct key (supports OpenAI, OpenRouter, Ollama, LiteLLM, self-host gateways, and local mock LLM).
+  // Only allow cross-backend fallback (e.g. claude-* or gemini-* via OpenAI-compatible)
+  // when an explicit custom OPENAI_BASE_URL gateway is configured, never against direct api.openai.com.
   const directOpenAiKey = sharedKeyExplicitlyDisabled
     ? undefined
     : nonEmpty(env.OPENAI_API_KEY);
-  if (directOpenAiKey) {
+  const openAiBaseUrl = nonEmpty(env.OPENAI_BASE_URL);
+  if (
+    directOpenAiKey &&
+    (targetBackend === "openai" || Boolean(openAiBaseUrl))
+  ) {
     await assertSharedProviderFundingAccess(env, runId, deps);
     return {
       backend: "openai",
       apiKey: directOpenAiKey,
-      baseUrl: nonEmpty(env.OPENAI_BASE_URL),
+      baseUrl: openAiBaseUrl,
     };
   }
 

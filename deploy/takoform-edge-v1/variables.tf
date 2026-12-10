@@ -141,6 +141,18 @@ variable "internal_api_secret" {
   }
 }
 
+variable "agent_start_token" {
+  description = "Required TAKOS_AGENT_START_TOKEN opaque random secret (at least 16 non-whitespace characters). Delivered write-only."
+  type        = string
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition     = length(trimspace(var.agent_start_token)) >= 16
+    error_message = "agent_start_token must be at least 16 non-whitespace characters."
+  }
+}
+
 variable "platform_private_key" {
   description = "Required RSA-2048 PKCS#8 PEM private key (PLATFORM_PRIVATE_KEY). Delivered write-only."
   type        = string

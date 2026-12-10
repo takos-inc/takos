@@ -45,7 +45,9 @@ When `TAKOS_ALLOWED_MODELS` is unset, users can enter any valid model ID for a c
 | `TAKOS_LOCAL_DATA_DIR` | `.takos-data` | Local SQLite, queue, KV, and object storage directory |
 | `TAKOS_STATIC_ASSETS_DIR` | `dist` | Directory containing the built SolidJS SPA |
 | `DATABASE_URL` | *(unset)* | PostgreSQL connection URL (overrides local SQLite) |
-| `REDIS_URL` | *(unset)* | Redis URL for queues, routing, and Durable Object state |
+| `TAKOS_BIND_HOST` | `127.0.0.1` | Host interface bound by `compose.yml` (loopback by default) |
+| `TAKOS_PORT` | `8787` | Published host port used by `compose.yml` |
+| `REDIS_URL` | *(unset)* | Not supported for Node `SessionDO` (leave unset for `takos`; used only by sibling `takosumi` in `compose.local.yml`) |
 
 ## OIDC & Agent Tuning
 

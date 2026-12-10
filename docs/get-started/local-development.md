@@ -22,12 +22,15 @@ bun run dev
 bun run dev:web
 ```
 
-## Option B: Standalone Docker Compose (`compose.yml`)
+## Option B: Single-Node Local Docker Compose (`compose.yml`)
 
-Runs Takos with PostgreSQL 16 and Redis 7 using `deploy/docker/takos-worker.Dockerfile` (which builds the web SPA into the image automatically).
+Runs a single-node local/development instance of Takos with PostgreSQL 16 using `deploy/docker/takos-worker.Dockerfile` (which builds the web SPA into the image automatically). Node `SessionDO` remains process-local memory only, so use Cloudflare Workers for multi-node durable sessions.
+
+Set required secrets (`POSTGRES_PASSWORD`, `ENCRYPTION_KEY`, `TAKOS_INTERNAL_API_SECRET`, `TAKOS_INTERNAL_SERVICE_SECRET`) and at least one AI provider key in `.env` before starting:
 
 ```bash
 cp .env.example .env
+# Populate required secrets and at least one AI provider key in .env
 docker compose -f compose.yml config --quiet
 docker compose -f compose.yml up --build
 ```

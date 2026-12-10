@@ -467,15 +467,40 @@ function fallbackModelCatalog(
   };
 }
 
-function openAiModelsUrl(baseUrl?: string): string {
+/**
+ * Validate and normalize a custom provider base URL (stripping trailing slashes).
+ * Enforces http/https scheme, rejects embedded credentials, and rejects query
+ * parameters or fragments that would corrupt appended API paths.
+ */
+export function normalizeProviderBaseUrl(
+  baseUrl: string,
+  envVarName: string,
+): string {
+  const parsed = new URL(baseUrl);
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new Error(`${envVarName} must use http or https`);
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error(`${envVarName} must not embed credentials`);
+  }
+  if (
+    parsed.search ||
+    parsed.hash ||
+    parsed.href.includes("?") ||
+    parsed.href.includes("#")
+  ) {
+    throw new Error(
+      `${envVarName} must not include query parameters or fragments`,
+    );
+  }
+  return parsed.toString().replace(/\/+$/, "");
+}
+
+export function openAiModelsUrl(baseUrl?: string): string {
   const trimmed = baseUrl?.trim();
   if (!trimmed) return "https://api.openai.com/v1/models";
 
-  const parsed = new URL(trimmed);
-  if (parsed.username || parsed.password) {
-    throw new Error("OPENAI_BASE_URL must not embed credentials");
-  }
-  const normalized = parsed.toString().replace(/\/+$/, "");
+  const normalized = normalizeProviderBaseUrl(trimmed, "OPENAI_BASE_URL");
   if (normalized.endsWith("/chat/completions")) {
     return `${normalized.slice(0, -"/chat/completions".length)}/models`;
   }
@@ -485,15 +510,11 @@ function openAiModelsUrl(baseUrl?: string): string {
   return `${normalized}/models`;
 }
 
-function anthropicModelsUrl(baseUrl?: string): string {
+export function anthropicModelsUrl(baseUrl?: string): string {
   const trimmed = baseUrl?.trim();
   if (!trimmed) return "https://api.anthropic.com/v1/models";
 
-  const parsed = new URL(trimmed);
-  if (parsed.username || parsed.password) {
-    throw new Error("ANTHROPIC_BASE_URL must not embed credentials");
-  }
-  const normalized = parsed.toString().replace(/\/+$/, "");
+  const normalized = normalizeProviderBaseUrl(trimmed, "ANTHROPIC_BASE_URL");
   if (normalized.endsWith("/messages")) {
     return `${normalized.slice(0, -"/messages".length)}/models`;
   }
@@ -506,15 +527,11 @@ function anthropicModelsUrl(baseUrl?: string): string {
   return `${normalized}/v1/models`;
 }
 
-function googleModelsUrl(baseUrl?: string): string {
+export function googleModelsUrl(baseUrl?: string): string {
   const trimmed = baseUrl?.trim();
   if (!trimmed) return "https://generativelanguage.googleapis.com/v1beta/models";
 
-  const parsed = new URL(trimmed);
-  if (parsed.username || parsed.password) {
-    throw new Error("GOOGLE_BASE_URL must not embed credentials");
-  }
-  const normalized = parsed.toString().replace(/\/+$/, "");
+  const normalized = normalizeProviderBaseUrl(trimmed, "GOOGLE_BASE_URL");
   if (normalized.endsWith("/models")) {
     return normalized;
   }

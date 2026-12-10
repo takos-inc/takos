@@ -10,7 +10,7 @@ Documentation: <https://docs.takos.jp/>
 - **Multi-Provider & Custom AI Models**: Native support for **OpenAI / OpenAI-compatible gateways** (OpenRouter, Ollama, LiteLLM, Takosumi AI Gateway), **Anthropic Claude**, and **Google Gemini**, with per-workspace provider switching and custom model IDs.
 - **Workspaces, Memory & Files**: Organize conversations, durable notes/reminders, artifacts, and uploaded files per workspace.
 - **Apps & MCP Connections**: Connect external MCP servers (with OAuth and tool confirmation policies) or install Takosumi apps via Git URL.
-- **Multiple Launch Targets**: Run locally with Bun + SQLite, self-host with Docker Compose (`compose.yml`), deploy directly to Cloudflare Workers (`deploy/cloudflare/wrangler.toml` + `deploy/opentofu/cloudflare/`), or deploy to any Takoform Edge v1 host (`deploy/takoform-edge-v1/`).
+- **Multiple Launch Targets**: Run locally with Bun + SQLite, run single-node local PostgreSQL Docker Compose (`compose.yml`), deploy directly to Cloudflare Workers (`deploy/cloudflare/wrangler.toml` + `deploy/opentofu/cloudflare/`), or deploy to any Takoform Edge v1 host (`deploy/takoform-edge-v1/`).
 
 ## Quickstart
 
@@ -26,10 +26,13 @@ bun run dev
 
 Open <http://localhost:8787> (health check: <http://localhost:8787/health>).
 
-### 2. Docker Compose (Standalone with PostgreSQL & Redis)
+### 2. Docker Compose (Single-Node Local Development with PostgreSQL)
+
+`compose.yml` runs a single-node development instance of Takos backed by PostgreSQL 16 (Node `SessionDO` uses process-local memory and is development-only; use Cloudflare Workers for production-durable Durable Objects). Set `POSTGRES_PASSWORD`, `ENCRYPTION_KEY`, `TAKOS_INTERNAL_API_SECRET`, and `TAKOS_INTERNAL_SERVICE_SECRET` in `.env` before starting:
 
 ```bash
 cp .env.example .env
+# Populate required secrets and at least one AI API key in .env
 docker compose -f compose.yml up --build
 ```
 

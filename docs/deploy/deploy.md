@@ -16,12 +16,16 @@ Verify:
 curl -fsS http://localhost:8787/health
 ```
 
-## 2. Docker Compose (PostgreSQL + Redis)
+## 2. Docker Compose (Single-Node Local Development with PostgreSQL)
 
-Standalone self-hosted stack using `deploy/docker/takos-worker.Dockerfile` (builds the SolidJS SPA into the image):
+`compose.yml` runs a single-node development instance of Takos backed by PostgreSQL 16 using `deploy/docker/takos-worker.Dockerfile` (which builds the SolidJS SPA into the image). Because the Node `SessionDO` adapter uses process-local memory (not multi-node durable storage and not Redis), `compose.yml` is intended for single-node local/development use rather than multi-node production.
+
+`compose.yml` binds on loopback (`127.0.0.1:8787`) by default and fails closed unless required secrets (`POSTGRES_PASSWORD`, `ENCRYPTION_KEY`, `TAKOS_INTERNAL_API_SECRET`, `TAKOS_INTERNAL_SERVICE_SECRET`) are supplied via `.env` or environment variables:
 
 ```bash
 cp .env.example .env
+# Populate POSTGRES_PASSWORD, ENCRYPTION_KEY, TAKOS_INTERNAL_API_SECRET,
+# TAKOS_INTERNAL_SERVICE_SECRET, and at least one AI provider key in .env
 docker compose -f compose.yml config --quiet
 docker compose -f compose.yml up --build -d
 ```
@@ -61,14 +65,17 @@ bun run deploy -- --contract
 
 ## 4. Takoform Edge v1 (`takos-inc/edge` `1.0.1`)
 
-`deploy/takoform-edge-v1/` deploys Takos onto any Takoform v1 host implementing Edge Forms `1.0.0` (including managed Takoserver) using provider `registry.opentofu.org/takos-inc/edge` `1.0.1`.
+`deploy/takoform-edge-v1/` deploys Takos onto any Takoform v1 host implementing Edge Forms `1.0.0` (including managed Takoserver) using provider `registry.opentofu.org/takos-inc/edge` `1.0.1`. When applying against managed Takoserver via the Takoform CLI, supply the host endpoint, credentials, and `TAKOFORM_ALLOWANCE_ID` required by your host.
 
-Validate and run the module test suite:
+Edge Forms `1.0.0` provisions portable SQLite, KV, Object Buckets, Queues, and Cron Triggers; Cloudflare Durable Objects (`SessionDO`, `RunNotifierDO`, `NotificationNotifierDO`, `RateLimiterDO`, `RoutingDO`) and Vectorize remain specific to the Cloudflare Direct target (`deploy/opentofu/cloudflare/`).
+
+Validate formatting, schema, and the module test suite:
 
 ```bash
+tofu fmt -check -recursive deploy/takoform-edge-v1
 tofu -chdir=deploy/takoform-edge-v1 init -backend=false
 tofu -chdir=deploy/takoform-edge-v1 validate
 tofu -chdir=deploy/takoform-edge-v1 test
 ```
 
-All sensitive inputs (`encryption_key`, `internal_api_secret`, `platform_private_key`, `platform_public_key`, optional `oidc_client_secret`, `openai_api_key`, `anthropic_api_key`, `google_api_key`) are passed exclusively through write-only `private_inputs_wo` + `private_inputs_wo_version` and never stored in OpenTofu state. Increment `private_inputs_version` whenever rotating secrets.
+All five required runtime secrets (`encryption_key`, `internal_api_secret`, `agent_start_token`, `platform_private_key`, `platform_public_key`) plus optional provider/integration secrets (`oidc_client_secret`, `takosumi_accounts_token`, `openai_api_key`, `anthropic_api_key`, `google_api_key`, `notification_push_gateway_token`) are passed exclusively through write-only `private_inputs_wo` + `private_inputs_wo_version` and never stored in OpenTofu state. Increment `private_inputs_version` whenever rotating secrets.

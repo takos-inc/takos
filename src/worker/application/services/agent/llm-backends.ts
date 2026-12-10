@@ -15,7 +15,11 @@ import type {
 } from "./agent-models.ts";
 import { logError } from "../../../shared/utils/logger.ts";
 import { redactSecretText } from "./agent-redaction.ts";
-import { getModelBackend, type ModelBackend } from "./model-catalog.ts";
+import {
+  getModelBackend,
+  normalizeProviderBaseUrl,
+  type ModelBackend,
+} from "./model-catalog.ts";
 export { DEFAULT_MODEL_ID } from "./model-catalog.ts";
 export type { ModelBackend } from "./model-catalog.ts";
 
@@ -82,15 +86,11 @@ function parseRetryAfterMs(header: string | null): number | undefined {
   return undefined;
 }
 
-function openAiChatCompletionsUrl(baseUrl?: string): string {
+export function openAiChatCompletionsUrl(baseUrl?: string): string {
   const trimmed = baseUrl?.trim();
   if (!trimmed) return "https://api.openai.com/v1/chat/completions";
 
-  const parsed = new URL(trimmed);
-  if (parsed.username || parsed.password) {
-    throw new Error("OPENAI_BASE_URL must not embed credentials");
-  }
-  const normalized = parsed.toString().replace(/\/+$/, "");
+  const normalized = normalizeProviderBaseUrl(trimmed, "OPENAI_BASE_URL");
   return normalized.endsWith("/chat/completions")
     ? normalized
     : `${normalized}/chat/completions`;
@@ -100,11 +100,7 @@ export function anthropicMessagesUrl(baseUrl?: string): string {
   const trimmed = baseUrl?.trim();
   if (!trimmed) return "https://api.anthropic.com/v1/messages";
 
-  const parsed = new URL(trimmed);
-  if (parsed.username || parsed.password) {
-    throw new Error("ANTHROPIC_BASE_URL must not embed credentials");
-  }
-  const normalized = parsed.toString().replace(/\/+$/, "");
+  const normalized = normalizeProviderBaseUrl(trimmed, "ANTHROPIC_BASE_URL");
   if (normalized.endsWith("/messages")) {
     return normalized;
   }
@@ -125,11 +121,7 @@ export function googleGenerateContentUrl(
     return `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent`;
   }
 
-  const parsed = new URL(trimmed);
-  if (parsed.username || parsed.password) {
-    throw new Error("GOOGLE_BASE_URL must not embed credentials");
-  }
-  const normalized = parsed.toString().replace(/\/+$/, "");
+  const normalized = normalizeProviderBaseUrl(trimmed, "GOOGLE_BASE_URL");
   if (normalized.endsWith("/models")) {
     return `${normalized}/${encodedModel}:generateContent`;
   }

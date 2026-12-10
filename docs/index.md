@@ -20,5 +20,5 @@ features:
   - title: Multi-Provider & Custom Models
     details: Switch workspaces across OpenAI / compatible gateways (OpenRouter, Ollama, LiteLLM), Anthropic Claude, Google Gemini, or any custom model ID.
   - title: Portable Deployment
-    details: Boot locally with Bun + SQLite, self-host via Docker Compose, deploy to Cloudflare Workers via OpenTofu + Wrangler, or run on Takoform Edge v1.
+    details: Boot locally with Bun + SQLite, run single-node PostgreSQL via Docker Compose, deploy to Cloudflare Workers via OpenTofu + Wrangler, or run on Takoform Edge v1.
 ---

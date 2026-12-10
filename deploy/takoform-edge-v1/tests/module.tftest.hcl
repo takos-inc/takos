@@ -15,6 +15,7 @@ variables {
   schema_manifest_sha256 = "2222222222222222222222222222222222222222222222222222222222222222"
   encryption_key         = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   internal_api_secret    = "example-internal-api-secret-value"
+  agent_start_token      = "example-agent-start-token-value"
   platform_private_key   = "-----BEGIN PRIVATE KEY-----\nMOCK\n-----END PRIVATE KEY-----"
   platform_public_key    = "-----BEGIN PUBLIC KEY-----\nMOCK\n-----END PUBLIC KEY-----"
 }
@@ -23,15 +24,15 @@ run "deploys_all_edge_resources_with_multi_provider_ai_config" {
   command = apply
 
   variables {
-    oidc_issuer_url     = "https://accounts.example.com"
-    oidc_client_id      = "takos-edge-client"
-    openai_api_key      = "sk-openai-mock"
-    openai_base_url     = "https://openrouter.ai/api/v1"
-    anthropic_api_key   = "sk-ant-mock"
-    anthropic_base_url  = "https://api.anthropic.com"
-    google_api_key      = "AIza-google-mock"
-    google_base_url     = "https://generativelanguage.googleapis.com"
-    default_model       = "claude-sonnet-4-6"
+    oidc_issuer_url    = "https://accounts.example.com"
+    oidc_client_id     = "takos-edge-client"
+    openai_api_key     = "sk-openai-mock"
+    openai_base_url    = "https://openrouter.ai/api/v1"
+    anthropic_api_key  = "sk-ant-mock"
+    anthropic_base_url = "https://api.anthropic.com"
+    google_api_key     = "AIza-google-mock"
+    google_base_url    = "https://generativelanguage.googleapis.com"
+    default_model      = "claude-sonnet-4-6"
   }
 
   assert {
@@ -52,6 +53,7 @@ run "deploys_all_edge_resources_with_multi_provider_ai_config" {
       "OPENAI_API_KEY",
       "PLATFORM_PRIVATE_KEY",
       "PLATFORM_PUBLIC_KEY",
+      "TAKOS_AGENT_START_TOKEN",
       "TAKOS_INTERNAL_API_SECRET",
     ])
     error_message = "required_sensitive_vars must declare all required runtime secrets and configured AI provider keys."
@@ -122,5 +124,17 @@ run "rejects_push_gateway_token_without_url" {
 
   expect_failures = [
     edge_worker_version.worker,
+  ]
+}
+
+run "rejects_short_agent_start_token" {
+  command = plan
+
+  variables {
+    agent_start_token = "too-short"
+  }
+
+  expect_failures = [
+    var.agent_start_token,
   ]
 }

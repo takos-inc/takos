@@ -45,23 +45,139 @@ function resolveAssetsDir(): string | null {
     : null;
 }
 
-function safeFilePath(rootDir: string, pathname: string): string | null {
+type SafePathResult =
+  | { readonly ok: true; readonly filePath: string }
+  | { readonly ok: false; readonly status: 400 | 404 };
+
+function safeFilePath(rootDir: string, pathname: string): SafePathResult {
   let decoded: string;
   try {
     decoded = decodeURIComponent(pathname);
   } catch {
-    return null;
+    return { ok: false, status: 400 };
   }
-  if (decoded.includes("\0")) return null;
+  if (decoded.includes("\0")) return { ok: false, status: 400 };
   const relative = decoded === "/" ? "index.html" : decoded.replace(/^\/+/, "");
   const resolved = path.resolve(rootDir, relative);
   const normalizedRoot = rootDir.endsWith(path.sep)
     ? rootDir
     : `${rootDir}${path.sep}`;
   if (resolved !== rootDir && !resolved.startsWith(normalizedRoot)) {
-    return null;
+    return { ok: false, status: 404 };
   }
-  return resolved;
+  return { ok: true, filePath: resolved };
+}
+
+function resolveRequestMethod(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): string {
+  const raw =
+    init?.method ??
+    (typeof input === "object" &&
+    input !== null &&
+    !(input instanceof URL) &&
+    "method" in input &&
+    typeof input.method === "string"
+      ? input.method
+      : "GET");
+  return raw.toUpperCase();
+}
+
+function errorResponse(
+  status: 400 | 404 | 405,
+  message: string,
+  method: string,
+  extraHeaders?: Record<string, string>,
+): Response {
+  return new Response(method === "HEAD" ? null : message, {
+    status,
+    headers: {
+      "X-Content-Type-Options": "nosniff",
+      ...extraHeaders,
+    },
+  });
+}
+
+/**
+ * Create a local filesystem-backed ASSETS FetchBinding rooted at `rootDir`.
+ */
+export function createStaticAssetsBinding(rootDir: string): FetchBinding {
+  const resolvedRootDir = path.resolve(rootDir);
+
+  return {
+    async fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+      const method = resolveRequestMethod(input, init);
+      if (method !== "GET" && method !== "HEAD") {
+        return errorResponse(405, "Method Not Allowed", method, {
+          Allow: "GET, HEAD",
+        });
+      }
+
+      let url: URL;
+      try {
+        const rawUrl =
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url;
+        url = new URL(rawUrl);
+      } catch {
+        return errorResponse(400, "Bad Request", method);
+      }
+
+      const target = safeFilePath(resolvedRootDir, url.pathname);
+      if (!target.ok) {
+        return errorResponse(
+          target.status,
+          target.status === 400 ? "Bad Request" : "Not Found",
+          method,
+        );
+      }
+
+      try {
+        const [canonicalRoot, canonicalTarget] = await Promise.all([
+          realpath(resolvedRootDir),
+          realpath(target.filePath),
+        ]);
+        const normalizedRoot = canonicalRoot.endsWith(path.sep)
+          ? canonicalRoot
+          : `${canonicalRoot}${path.sep}`;
+        if (
+          canonicalTarget !== canonicalRoot &&
+          !canonicalTarget.startsWith(normalizedRoot)
+        ) {
+          return errorResponse(404, "Not Found", method);
+        }
+        const info = await stat(canonicalTarget);
+        if (!info.isFile()) {
+          return errorResponse(404, "Not Found", method);
+        }
+        if (method === "HEAD") {
+          return new Response(null, {
+            status: 200,
+            headers: {
+              "Content-Type": resolveMimeType(canonicalTarget),
+              "Content-Length": String(info.size),
+              "X-Content-Type-Options": "nosniff",
+            },
+          });
+        }
+        const bytes = await readFile(canonicalTarget);
+        return new Response(bytes, {
+          status: 200,
+          headers: {
+            "Content-Type": resolveMimeType(canonicalTarget),
+            "Content-Length": String(bytes.byteLength),
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
+      } catch {
+        return errorResponse(404, "Not Found", method);
+      }
+    },
+  };
 }
 
 /**
@@ -71,49 +187,5 @@ function safeFilePath(rootDir: string, pathname: string): string | null {
 export function resolveStaticAssetsBinding(): FetchBinding | undefined {
   const rootDir = resolveAssetsDir();
   if (!rootDir) return undefined;
-
-  return {
-    async fetch(input: RequestInfo | URL): Promise<Response> {
-      const url = new URL(
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.href
-            : input.url,
-      );
-      const targetPath = safeFilePath(rootDir, url.pathname);
-      if (!targetPath) {
-        return new Response("Not Found", { status: 404 });
-      }
-      try {
-        const [canonicalRoot, canonicalTarget] = await Promise.all([
-          realpath(rootDir),
-          realpath(targetPath),
-        ]);
-        const normalizedRoot = canonicalRoot.endsWith(path.sep)
-          ? canonicalRoot
-          : `${canonicalRoot}${path.sep}`;
-        if (
-          canonicalTarget !== canonicalRoot &&
-          !canonicalTarget.startsWith(normalizedRoot)
-        ) {
-          return new Response("Not Found", { status: 404 });
-        }
-        const info = await stat(canonicalTarget);
-        if (!info.isFile()) {
-          return new Response("Not Found", { status: 404 });
-        }
-        const bytes = await readFile(canonicalTarget);
-        return new Response(bytes, {
-          status: 200,
-          headers: {
-            "Content-Type": resolveMimeType(canonicalTarget),
-            "Content-Length": String(bytes.byteLength),
-          },
-        });
-      } catch {
-        return new Response("Not Found", { status: 404 });
-      }
-    },
-  };
+  return createStaticAssetsBinding(rootDir);
 }

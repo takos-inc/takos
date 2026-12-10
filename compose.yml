@@ -4,23 +4,12 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: "${POSTGRES_USER:-takos}"
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-takos}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env or environment}"
       POSTGRES_DB: "${POSTGRES_DB:-takos}"
     volumes:
       - takos-postgres:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-takos} -d ${POSTGRES_DB:-takos}"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    volumes:
-      - takos-redis:/data
-    healthcheck:
-      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -33,20 +22,18 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
     environment:
-      PORT: "${PORT:-8787}"
+      PORT: "8787"
       ENVIRONMENT: "${ENVIRONMENT:-development}"
-      ADMIN_DOMAIN: "${ADMIN_DOMAIN:-localhost:8787}"
-      TENANT_BASE_DOMAIN: "${TENANT_BASE_DOMAIN:-localhost:8787}"
-      AUTH_PUBLIC_BASE_URL: "${AUTH_PUBLIC_BASE_URL:-http://localhost:8787}"
-      DATABASE_URL: "postgres://${POSTGRES_USER:-takos}:${POSTGRES_PASSWORD:-takos}@postgres:5432/${POSTGRES_DB:-takos}"
-      REDIS_URL: "redis://redis:6379"
+      ADMIN_DOMAIN: "${ADMIN_DOMAIN:-localhost:${TAKOS_PORT:-8787}}"
+      TENANT_BASE_DOMAIN: "${TENANT_BASE_DOMAIN:-localhost:${TAKOS_PORT:-8787}}"
+      AUTH_PUBLIC_BASE_URL: "${AUTH_PUBLIC_BASE_URL:-http://localhost:${TAKOS_PORT:-8787}}"
+      DATABASE_URL: "postgres://${POSTGRES_USER:-takos}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env or environment}@postgres:5432/${POSTGRES_DB:-takos}"
       TAKOS_LOCAL_DATA_DIR: "/workspace/takos/.takos-data"
-      ENCRYPTION_KEY: "${ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}"
-      TAKOS_INTERNAL_API_SECRET: "${TAKOS_INTERNAL_API_SECRET:-local-dev-secret}"
-      TAKOS_INTERNAL_SERVICE_SECRET: "${TAKOS_INTERNAL_SERVICE_SECRET:-local-dev-secret}"
+      ENCRYPTION_KEY: "${ENCRYPTION_KEY:?ENCRYPTION_KEY must be set (64 lowercase hex chars)}"
+      TAKOS_INTERNAL_API_SECRET: "${TAKOS_INTERNAL_API_SECRET:?TAKOS_INTERNAL_API_SECRET must be set}"
+      TAKOS_INTERNAL_SERVICE_SECRET: "${TAKOS_INTERNAL_SERVICE_SECRET:?TAKOS_INTERNAL_SERVICE_SECRET must be set}"
+      TAKOS_AGENT_START_TOKEN: "${TAKOS_AGENT_START_TOKEN:-}"
       OIDC_ISSUER_URL: "${OIDC_ISSUER_URL:-}"
       OIDC_CLIENT_ID: "${OIDC_CLIENT_ID:-}"
       OIDC_CLIENT_SECRET: "${OIDC_CLIENT_SECRET:-}"
@@ -62,7 +49,7 @@ services:
       TAKOS_ALLOWED_MODELS: "${TAKOS_ALLOWED_MODELS:-}"
       MODEL_CONTEXT_WINDOWS: "${MODEL_CONTEXT_WINDOWS:-}"
     ports:
-      - "127.0.0.1:${PORT:-8787}:${PORT:-8787}"
+      - "${TAKOS_BIND_HOST:-127.0.0.1}:${TAKOS_PORT:-8787}:8787"
     volumes:
       - takos-data:/workspace/takos/.takos-data
     healthcheck:
@@ -70,7 +57,7 @@ services:
         - "CMD"
         - "bun"
         - "-e"
-        - 'const r = await fetch(`http://localhost:$${process.env.PORT ?? "8787"}/health`); if (!r.ok) process.exit(1);'
+        - 'const r = await fetch("http://127.0.0.1:8787/health"); if (!r.ok) process.exit(1);'
       interval: 10s
       timeout: 5s
       retries: 10
@@ -78,5 +65,4 @@ services:
 
 volumes:
   takos-postgres:
-  takos-redis:
   takos-data:

@@ -9,13 +9,19 @@ import {
   anthropicMessagesUrl,
   createBackend,
   googleGenerateContentUrl,
+  openAiChatCompletionsUrl,
 } from "../llm-backends.ts";
 import { resolveInProcessModelCredential } from "../agent-runtime-credentials.ts";
 import {
   chooseWorkspaceModel,
   validateSelectableWorkspaceModel,
 } from "../../identity/space-models.ts";
-import { clearModelCatalogCacheForTests } from "../model-catalog.ts";
+import {
+  anthropicModelsUrl,
+  clearModelCatalogCacheForTests,
+  googleModelsUrl,
+  openAiModelsUrl,
+} from "../model-catalog.ts";
 import type { Env } from "../../../../shared/types/index.ts";
 
 function makeActiveRunDb() {
@@ -59,7 +65,24 @@ function makeActiveRunDb() {
   };
 }
 
-test("Anthropic and Google base URL builders normalize paths and reject embedded credentials", () => {
+test("OpenAI, Anthropic, and Google URL builders normalize paths and reject unsafe base URLs", () => {
+  assertStrictEquals(
+    openAiChatCompletionsUrl(undefined),
+    "https://api.openai.com/v1/chat/completions",
+  );
+  assertStrictEquals(
+    openAiChatCompletionsUrl("http://127.0.0.1:4100/v1/"),
+    "http://127.0.0.1:4100/v1/chat/completions",
+  );
+  assertStrictEquals(
+    openAiChatCompletionsUrl("http://127.0.0.1:4100/v1/chat/completions"),
+    "http://127.0.0.1:4100/v1/chat/completions",
+  );
+  assertStrictEquals(
+    openAiModelsUrl("http://127.0.0.1:4100/v1/"),
+    "http://127.0.0.1:4100/v1/models",
+  );
+
   assertStrictEquals(
     anthropicMessagesUrl(undefined),
     "https://api.anthropic.com/v1/messages",
@@ -76,9 +99,9 @@ test("Anthropic and Google base URL builders normalize paths and reject embedded
     anthropicMessagesUrl("http://127.0.0.1:4101/v1/messages"),
     "http://127.0.0.1:4101/v1/messages",
   );
-  assertThrows(
-    () => anthropicMessagesUrl("https://user:pass@proxy.example.com"),
-    /must not embed credentials/,
+  assertStrictEquals(
+    anthropicModelsUrl("http://127.0.0.1:4101/v1/"),
+    "http://127.0.0.1:4101/v1/models",
   );
 
   assertStrictEquals(
@@ -97,10 +120,53 @@ test("Anthropic and Google base URL builders normalize paths and reject embedded
     googleGenerateContentUrl("gemini-2.5-pro", "http://127.0.0.1:4102/v1beta/models"),
     "http://127.0.0.1:4102/v1beta/models/gemini-2.5-pro:generateContent",
   );
-  assertThrows(
-    () => googleGenerateContentUrl("gemini-2.5-pro", "https://user:pass@proxy.example.com"),
-    /must not embed credentials/,
+  assertStrictEquals(
+    googleModelsUrl("http://127.0.0.1:4102/v1beta/"),
+    "http://127.0.0.1:4102/v1beta/models",
   );
+
+  const builders: ReadonlyArray<{
+    name: string;
+    build: (baseUrl: string) => string;
+  }> = [
+    { name: "openAiChatCompletionsUrl", build: (u) => openAiChatCompletionsUrl(u) },
+    { name: "anthropicMessagesUrl", build: (u) => anthropicMessagesUrl(u) },
+    {
+      name: "googleGenerateContentUrl",
+      build: (u) => googleGenerateContentUrl("gemini-2.5-pro", u),
+    },
+    { name: "openAiModelsUrl", build: (u) => openAiModelsUrl(u) },
+    { name: "anthropicModelsUrl", build: (u) => anthropicModelsUrl(u) },
+    { name: "googleModelsUrl", build: (u) => googleModelsUrl(u) },
+  ];
+
+  const rejectedCases: ReadonlyArray<{ url: string; pattern: RegExp }> = [
+    { url: "file:///etc/passwd", pattern: /must use http or https/ },
+    { url: "ftp://proxy.example.com/v1", pattern: /must use http or https/ },
+    { url: "https://user:pass@proxy.example.com", pattern: /must not embed credentials/ },
+    {
+      url: "https://proxy.example.com/v1?query=1",
+      pattern: /must not include query parameters or fragments/,
+    },
+    {
+      url: "https://proxy.example.com/v1#frag",
+      pattern: /must not include query parameters or fragments/,
+    },
+    {
+      url: "https://proxy.example.com/v1?",
+      pattern: /must not include query parameters or fragments/,
+    },
+    {
+      url: "https://proxy.example.com/v1#",
+      pattern: /must not include query parameters or fragments/,
+    },
+  ];
+
+  for (const { build } of builders) {
+    for (const { url, pattern } of rejectedCases) {
+      assertThrows(() => build(url), pattern);
+    }
+  }
 });
 
 test("GoogleBackend treats functionCall parts as tool_calls even when finishReason is STOP", async () => {
@@ -250,6 +316,145 @@ test("resolveInProcessModelCredential routes explicit preferredBackend and custo
       }),
     /Anthropic API key is not configured/,
   );
+});
+
+test("resolveInProcessModelCredential fails closed for explicit anthropic/google when shared provider keys are disabled", async () => {
+  let gatewayCalls = 0;
+  const deps = {
+    getRunBootstrap: async () => ({
+      runId: "run_1",
+      userId: "user_1",
+      status: "running",
+    }),
+    resolveRunOpenAiRuntimeCredential: async () => {
+      gatewayCalls += 1;
+      return {
+        apiKey: "gateway-token",
+        endpoint: "https://gateway.takosumi.example/api/v1/ai",
+      };
+    },
+    userHasCurrentAppMembership: async () => true,
+  } as unknown as Parameters<typeof resolveInProcessModelCredential>[1];
+
+  const env = {
+    DB: makeActiveRunDb(),
+    TAKOS_AGENT_ALLOW_SHARED_PROVIDER_KEY: "false",
+    ANTHROPIC_API_KEY: "sk-ant-key",
+    GOOGLE_API_KEY: "AIza-google-key",
+    OPENAI_API_KEY: "sk-openai-key",
+  } as unknown as Env;
+
+  await assertRejects(
+    () =>
+      resolveInProcessModelCredential(
+        {
+          env,
+          runId: "run_1",
+          model: "claude-sonnet-4-6",
+          preferredBackend: "anthropic",
+        },
+        deps,
+      ),
+    /Anthropic backend is unavailable when shared provider keys are disabled/,
+  );
+
+  await assertRejects(
+    () =>
+      resolveInProcessModelCredential(
+        {
+          env,
+          runId: "run_1",
+          model: "gemini-2.5-pro",
+          preferredBackend: "google",
+        },
+        deps,
+      ),
+    /Google backend is unavailable when shared provider keys are disabled/,
+  );
+  assertStrictEquals(gatewayCalls, 0);
+
+  // OpenAI-compatible gateway path still works when no non-OpenAI backend is explicitly forced.
+  const gatewayCred = await resolveInProcessModelCredential(
+    {
+      env,
+      runId: "run_1",
+      model: "takoserver-text",
+    },
+    deps,
+  );
+  assertEquals(gatewayCred, {
+    backend: "openai",
+    apiKey: "gateway-token",
+    baseUrl: "https://gateway.takosumi.example/api/v1/ai",
+  });
+  assertStrictEquals(gatewayCalls, 1);
+});
+
+test("resolveInProcessModelCredential does not send claude-* or gemini-* to direct api.openai.com without OPENAI_BASE_URL", async () => {
+  const directOpenAiOnlyEnv = {
+    DB: makeActiveRunDb(),
+    OPENAI_API_KEY: "sk-direct-openai",
+  } as unknown as Env;
+
+  await assertRejects(
+    () =>
+      resolveInProcessModelCredential({
+        env: directOpenAiOnlyEnv,
+        runId: "run_1",
+        model: "claude-sonnet-4-6",
+      }),
+    /Anthropic API key is not configured/,
+  );
+
+  await assertRejects(
+    () =>
+      resolveInProcessModelCredential({
+        env: directOpenAiOnlyEnv,
+        runId: "run_1",
+        model: "gemini-2.5-pro",
+      }),
+    /Google API key is not configured/,
+  );
+
+  const openAiDirect = await resolveInProcessModelCredential({
+    env: directOpenAiOnlyEnv,
+    runId: "run_1",
+    model: "gpt-5.4",
+  });
+  assertEquals(openAiDirect, {
+    backend: "openai",
+    apiKey: "sk-direct-openai",
+    baseUrl: undefined,
+  });
+
+  // With an explicit OpenAI-compatible gateway OPENAI_BASE_URL, cross-backend aliases are allowed.
+  const gatewayOpenAiEnv = {
+    DB: makeActiveRunDb(),
+    OPENAI_API_KEY: "sk-openrouter-key",
+    OPENAI_BASE_URL: "https://openrouter.ai/api/v1",
+  } as unknown as Env;
+
+  const claudeViaGateway = await resolveInProcessModelCredential({
+    env: gatewayOpenAiEnv,
+    runId: "run_1",
+    model: "claude-sonnet-4-6",
+  });
+  assertEquals(claudeViaGateway, {
+    backend: "openai",
+    apiKey: "sk-openrouter-key",
+    baseUrl: "https://openrouter.ai/api/v1",
+  });
+
+  const geminiViaGateway = await resolveInProcessModelCredential({
+    env: gatewayOpenAiEnv,
+    runId: "run_1",
+    model: "gemini-2.5-pro",
+  });
+  assertEquals(geminiViaGateway, {
+    backend: "openai",
+    apiKey: "sk-openrouter-key",
+    baseUrl: "https://openrouter.ai/api/v1",
+  });
 });
 
 test("workspace model selection supports switching providers and custom model IDs", async () => {

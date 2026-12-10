@@ -29,18 +29,19 @@ locals {
   # Only boolean presence flags (never secret values) are unwrapped with
   # nonsensitive() so required_sensitive_vars and version naming stay known
   # without exposing secret material in OpenTofu plans or state.
-  has_encryption_key         = nonsensitive(var.encryption_key != "")
-  has_internal_api_secret    = nonsensitive(var.internal_api_secret != "")
-  has_platform_private_key   = nonsensitive(var.platform_private_key != "")
-  has_platform_public_key    = nonsensitive(var.platform_public_key != "")
-  has_oidc_client_secret     = nonsensitive(var.oidc_client_secret != "")
-  has_takosumi_accounts_tok  = nonsensitive(var.takosumi_accounts_token != "")
-  has_openai_api_key         = nonsensitive(var.openai_api_key != "")
-  has_anthropic_api_key      = nonsensitive(var.anthropic_api_key != "")
-  has_google_api_key         = nonsensitive(var.google_api_key != "")
-  has_push_gateway_token     = nonsensitive(var.notification_push_gateway_token != "")
-  has_oidc                   = var.oidc_issuer_url != "" && var.oidc_client_id != ""
-  push_gateway_host          = try(regex("^https://([^/:?#]+)", var.notification_push_gateway_url)[0], "")
+  has_encryption_key        = nonsensitive(var.encryption_key != "")
+  has_internal_api_secret   = nonsensitive(var.internal_api_secret != "")
+  has_agent_start_token     = nonsensitive(var.agent_start_token != "")
+  has_platform_private_key  = nonsensitive(var.platform_private_key != "")
+  has_platform_public_key   = nonsensitive(var.platform_public_key != "")
+  has_oidc_client_secret    = nonsensitive(var.oidc_client_secret != "")
+  has_takosumi_accounts_tok = nonsensitive(var.takosumi_accounts_token != "")
+  has_openai_api_key        = nonsensitive(var.openai_api_key != "")
+  has_anthropic_api_key     = nonsensitive(var.anthropic_api_key != "")
+  has_google_api_key        = nonsensitive(var.google_api_key != "")
+  has_push_gateway_token    = nonsensitive(var.notification_push_gateway_token != "")
+  has_oidc                  = var.oidc_issuer_url != "" && var.oidc_client_id != ""
+  push_gateway_host         = try(regex("^https://([^/:?#]+)", var.notification_push_gateway_url)[0], "")
 
   worker_handlers = ["fetch", "queue", "scheduled"]
 
@@ -75,7 +76,13 @@ locals {
   )
 
   worker_private_names = sort(concat(
-    ["ENCRYPTION_KEY", "TAKOS_INTERNAL_API_SECRET", "PLATFORM_PRIVATE_KEY", "PLATFORM_PUBLIC_KEY"],
+    [
+      "ENCRYPTION_KEY",
+      "TAKOS_INTERNAL_API_SECRET",
+      "TAKOS_AGENT_START_TOKEN",
+      "PLATFORM_PRIVATE_KEY",
+      "PLATFORM_PUBLIC_KEY",
+    ],
     local.has_oidc_client_secret ? ["OIDC_CLIENT_SECRET"] : [],
     local.has_takosumi_accounts_tok ? ["TAKOSUMI_ACCOUNTS_TOKEN"] : [],
     local.has_openai_api_key ? ["OPENAI_API_KEY"] : [],
@@ -88,6 +95,7 @@ locals {
     {
       ENCRYPTION_KEY            = var.encryption_key
       TAKOS_INTERNAL_API_SECRET = var.internal_api_secret
+      TAKOS_AGENT_START_TOKEN   = var.agent_start_token
       PLATFORM_PRIVATE_KEY      = var.platform_private_key
       PLATFORM_PUBLIC_KEY       = var.platform_public_key
     },
@@ -314,8 +322,8 @@ resource "edge_worker_version" "worker" {
     create_before_destroy = true
 
     precondition {
-      condition     = local.has_encryption_key && local.has_internal_api_secret && local.has_platform_private_key && local.has_platform_public_key
-      error_message = "Takos requires encryption_key, internal_api_secret, platform_private_key, and platform_public_key via write-only private inputs."
+      condition     = local.has_encryption_key && local.has_internal_api_secret && local.has_agent_start_token && local.has_platform_private_key && local.has_platform_public_key
+      error_message = "Takos requires encryption_key, internal_api_secret, agent_start_token, platform_private_key, and platform_public_key via write-only private inputs."
     }
 
     precondition {
