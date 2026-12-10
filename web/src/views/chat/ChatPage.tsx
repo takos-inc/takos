@@ -103,7 +103,10 @@ export function ChatPage(props: ChatPageProps) {
             try {
               const res = await exactRpc.spaces[":spaceId"].model.$patch({
                 param: { spaceId },
-                json: { model },
+                json: {
+                  model,
+                  model_backend: modelSelection.getBackendForModel(model),
+                },
               });
               await rpcJson(res);
             } catch {
@@ -270,7 +273,11 @@ export function ChatPage(props: ChatPageProps) {
                           const res = await exactRpc.spaces[":spaceId"].model.$patch(
                             {
                               param: { spaceId },
-                              json: { model },
+                              json: {
+                                model,
+                                model_backend:
+                                  modelSelection.getBackendForModel(model),
+                              },
                             },
                           );
                           await rpcJson(res);

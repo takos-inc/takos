@@ -18,11 +18,16 @@ import { checkSpaceAccess } from "../../../application/services/identity/space-a
 import { getWorkspaceModelSettings } from "../../../application/services/identity/space-crud-read.ts";
 import { createThread } from "../../../application/services/threads/thread-service.ts";
 import { analyzeTask } from "../../../application/services/agent/task-analysis.ts";
-import { getBackendFromModel, readLlmApiKey } from "../../../application/services/agent/llm.ts";
+import {
+  getBackendFromModel,
+  readLlmApiKey,
+  readLlmBaseUrl,
+} from "../../../application/services/agent/llm.ts";
 import { requireOperatorAiMembership } from "../../../application/services/platform/operator-ai-authorization.ts";
 import {
-  DEFAULT_MODEL_ID,
+  isModelBackend,
   normalizeModelId,
+  resolveDefaultModel,
 } from "../../../application/services/agent/model-catalog.ts";
 import { filterAgentAllowedToolNames } from "../../../application/tools/tool-policy.ts";
 import { CUSTOM_TOOLS } from "../../../application/tools/custom/index.ts";
@@ -404,11 +409,13 @@ export default new Hono<{ Bindings: Env; Variables: BaseVariables }>()
       c.env.DB,
       access.space.id,
     );
-    const model =
-      normalizeModelId(task.model) ||
-      normalizeModelId(workspaceModel?.ai_model) ||
-      DEFAULT_MODEL_ID;
-    const backend = getBackendFromModel(model);
+    const defaultChoice = resolveDefaultModel(c.env);
+    const taskModel = normalizeModelId(task.model);
+    const savedWorkspaceModel = normalizeModelId(workspaceModel?.ai_model);
+    const model = taskModel || savedWorkspaceModel || defaultChoice.model;
+    const backend = !taskModel && isModelBackend(workspaceModel?.model_backend)
+      ? workspaceModel.model_backend
+      : getBackendFromModel(model);
 
     const apiKey = readLlmApiKey(c.env, backend);
 
@@ -425,7 +432,8 @@ export default new Hono<{ Bindings: Env; Variables: BaseVariables }>()
         tools: CUSTOM_TOOL_NAMES,
         apiKey,
         model,
-        baseUrl: c.env.OPENAI_BASE_URL,
+        backend,
+        baseUrl: readLlmBaseUrl(c.env, backend),
       });
 
       const planJson = JSON.stringify(plan);

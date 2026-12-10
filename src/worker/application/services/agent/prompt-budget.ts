@@ -32,7 +32,16 @@ export function estimateTokens(text: string | null | undefined): number {
 
 /** Max input token limits per model (used to dynamically size conversation history) */
 export const MODEL_TOKEN_LIMITS: Readonly<Record<string, number>> = {
-  "gpt-5.5": 128_000,
+  "gpt-5.4": 256_000,
+  "gpt-5.4-mini": 256_000,
+  "gpt-4.1": 256_000,
+  "gpt-4.1-mini": 256_000,
+  "o4-mini": 200_000,
+  "claude-opus-4-6": 200_000,
+  "claude-sonnet-4-6": 200_000,
+  "claude-haiku-4-5": 200_000,
+  "gemini-2.5-pro": 256_000,
+  "gemini-2.5-flash": 256_000,
   "takoserver-text": 24_000,
   "deepseek/chat": 128_000,
   "zai/glm": 128_000,
@@ -50,7 +59,7 @@ export function getModelTokenLimit(model: string): number {
 
 /**
  * Resolve the token budget available for conversation history.
- * `envOverrides` is a JSON string like `{"gpt-5.5":200000}` from env var MODEL_CONTEXT_WINDOWS.
+ * `envOverrides` is a JSON string like `{"gpt-5.4":256000}` from env var MODEL_CONTEXT_WINDOWS.
  */
 export function resolveHistoryTokenBudget(
   model: string,

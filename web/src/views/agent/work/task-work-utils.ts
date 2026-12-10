@@ -3,6 +3,8 @@ import type {
   AgentTaskStatus,
 } from "../../../types/index.ts";
 import {
+  flattenAvailableModels,
+  isModelBackend,
   type ModelSelectOption,
   toModelSelectOption,
 } from "../../../lib/modelCatalog.ts";
@@ -36,12 +38,20 @@ export function resolveAgentTypeLabel(
 export function ensureModelOption(
   options: readonly ModelSelectOption[],
   currentModel?: string | null,
+  allowsCustomModel = false,
 ): ModelSelectOption[] {
   const normalized = currentModel?.trim();
   if (!normalized || options.some((option) => option.id === normalized)) {
     return [...options];
   }
-  return [{ id: normalized, label: normalized, disabled: true }, ...options];
+  return [
+    {
+      id: normalized,
+      label: normalized,
+      ...(allowsCustomModel ? {} : { disabled: true }),
+    },
+    ...options,
+  ];
 }
 
 export function getLocalDateInputMin(date = new Date()): string {
@@ -97,7 +107,8 @@ export function getModelsForModelBackend(
   if (!modelSettings?.available_models) return [];
 
   let raw: ModelOption[];
-  switch (modelBackend) {
+  const resolvedBackend = isModelBackend(modelBackend) ? modelBackend : "openai";
+  switch (resolvedBackend) {
     case "anthropic":
       raw = modelSettings.available_models.anthropic;
       break;
@@ -110,6 +121,23 @@ export function getModelsForModelBackend(
   }
 
   return (raw || [])
-    .map((entry) => toModelSelectOption(entry))
+    .map((entry) => toModelSelectOption(entry, resolvedBackend))
     .filter((entry) => entry.id);
+}
+
+export function getAllSelectableModels(
+  modelSettings: ModelSettings | null,
+): ModelSelectOption[] {
+  if (!modelSettings?.available_models) return [];
+  const activeBackend = isModelBackend(modelSettings.model_backend)
+    ? modelSettings.model_backend
+    : "openai";
+  const configured = (modelSettings.configured_backends ?? []).filter(
+    isModelBackend,
+  );
+  return flattenAvailableModels(
+    modelSettings.available_models,
+    configured,
+    activeBackend,
+  );
 }

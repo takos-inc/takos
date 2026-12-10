@@ -225,6 +225,8 @@ export interface SpaceModelSettingsResponse {
   ai_model: string;
   model: string;
   model_backend: "openai" | "anthropic" | "google";
+  configured_backends: ("openai" | "anthropic" | "google")[];
+  allows_custom_model: boolean;
   available_models: {
     openai: SpaceModelOption[];
     anthropic: SpaceModelOption[];

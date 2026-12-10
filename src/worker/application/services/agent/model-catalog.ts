@@ -2,6 +2,12 @@ import { logWarn } from "../../../shared/utils/logger.ts";
 
 export type ModelBackend = "openai" | "anthropic" | "google";
 
+export const MODEL_BACKENDS: readonly ModelBackend[] = [
+  "openai",
+  "anthropic",
+  "google",
+];
+
 export type ModelOption = {
   id: string;
   name: string;
@@ -12,7 +18,10 @@ export type ModelOption = {
 
 export type ModelCatalogSource = "models_api" | "gateway" | "fallback";
 export type ModelCatalogStatus =
-  "fresh" | "cached" | "fallback" | "unconfigured";
+  | "fresh"
+  | "cached"
+  | "fallback"
+  | "unconfigured";
 
 export type AvailableModelsByBackend = Readonly<
   Record<ModelBackend, ReadonlyArray<ModelOption>>
@@ -20,12 +29,19 @@ export type AvailableModelsByBackend = Readonly<
 
 export type ModelCatalog = {
   status: ModelCatalogStatus;
+  configuredBackends: ReadonlyArray<ModelBackend>;
+  allowsCustomModel: boolean;
   availableModelsByBackend: AvailableModelsByBackend;
 };
 
-type ModelCatalogEnv = {
+export type ModelCatalogEnv = {
   OPENAI_API_KEY?: string;
   OPENAI_BASE_URL?: string;
+  ANTHROPIC_API_KEY?: string;
+  ANTHROPIC_BASE_URL?: string;
+  GOOGLE_API_KEY?: string;
+  GOOGLE_BASE_URL?: string;
+  TAKOS_DEFAULT_MODEL?: string;
   TAKOS_ALLOWED_MODELS?: string;
   OIDC_ISSUER_URL?: string;
   OIDC_CLIENT_ID?: string;
@@ -34,65 +50,119 @@ type ModelCatalogEnv = {
   TAKOSUMI_ACCOUNTS_INTERNAL_URL?: string;
 };
 
-type ResolveModelCatalogOptions = {
+export type FetchLike = (
+  input: RequestInfo | URL,
+  init?: RequestInit,
+) => Promise<Response>;
+
+export type ResolveModelCatalogOptions = {
   currentModel?: string | null;
-  fetchImpl?: typeof fetch;
+  currentBackend?: ModelBackend | null;
+  fetchImpl?: FetchLike;
   now?: number;
 };
 
-export const SUPPORTED_MODEL_IDS = [
-  "gpt-5.5",
-  "takoserver-text",
-  "deepseek/chat",
-  "zai/glm",
-  "gemini/chat",
-] as const;
-export type SupportedModelId = (typeof SUPPORTED_MODEL_IDS)[number];
+export const TAKOSUMI_GATEWAY_DEFAULT_MODEL_ID = "takoserver-text";
 
-// These model ids are product-facing aliases that are valid for the Takosumi AI
-// Gateway and other OpenAI-compatible endpoints. Direct OpenAI deployments can
-// keep using `gpt-5.5`; Gateway deployments set OPENAI_BASE_URL/OPENAI_API_KEY
-// and can expose provider aliases such as DeepSeek, GLM, or Gemini without a
-// second Takos-specific model backend.
-export const OPENAI_COMPATIBLE_MODELS: ReadonlyArray<ModelOption> = [
+const TAKOSUMI_GATEWAY_DEFAULT_OPTION: ModelOption = {
+  id: TAKOSUMI_GATEWAY_DEFAULT_MODEL_ID,
+  name: "Takosumi Default",
+  description: "Operator-selected model through Takosumi AI Gateway",
+};
+
+export const OPENAI_DEFAULT_MODELS: ReadonlyArray<ModelOption> = [
   {
-    id: "gpt-5.5",
-    name: "GPT-5.5",
-    description: "Default direct OpenAI-compatible model",
+    id: "gpt-5.4",
+    name: "GPT-5.4",
+    description: "Default OpenAI flagship model",
   },
   {
-    id: "takoserver-text",
-    name: "Takosumi Default",
-    description: "Operator-selected model through Takosumi AI Gateway",
+    id: "gpt-5.4-mini",
+    name: "GPT-5.4 Mini",
+    description: "Fast, cost-efficient OpenAI model",
   },
   {
-    id: "deepseek/chat",
-    name: "DeepSeek Chat",
-    description: "OpenAI-compatible alias through Takosumi AI Gateway",
+    id: "gpt-4.1",
+    name: "GPT-4.1",
+    description: "Reliable general-purpose OpenAI model",
   },
   {
-    id: "zai/glm",
-    name: "Z.AI GLM",
-    description: "OpenAI-compatible alias through Takosumi AI Gateway",
+    id: "gpt-4.1-mini",
+    name: "GPT-4.1 Mini",
+    description: "Lightweight OpenAI model",
   },
   {
-    id: "gemini/chat",
-    name: "Gemini Chat",
-    description: "OpenAI-compatible alias through Takosumi AI Gateway",
+    id: "o4-mini",
+    name: "o4-mini",
+    description: "Reasoning-optimized OpenAI model",
   },
 ];
 
-export const OPENAI_MODELS = OPENAI_COMPATIBLE_MODELS;
+export const ANTHROPIC_DEFAULT_MODELS: ReadonlyArray<ModelOption> = [
+  {
+    id: "claude-opus-4-6",
+    name: "Claude Opus 4.6",
+    description: "Most capable Anthropic Claude model",
+  },
+  {
+    id: "claude-sonnet-4-6",
+    name: "Claude Sonnet 4.6",
+    description: "Balanced Anthropic Claude model",
+  },
+  {
+    id: "claude-haiku-4-5",
+    name: "Claude Haiku 4.5",
+    description: "Fast, compact Anthropic Claude model",
+  },
+];
 
-export const TAKOSUMI_GATEWAY_DEFAULT_MODEL_ID = "takoserver-text";
+export const GOOGLE_DEFAULT_MODELS: ReadonlyArray<ModelOption> = [
+  {
+    id: "gemini-2.5-pro",
+    name: "Gemini 2.5 Pro",
+    description: "Advanced Google Gemini reasoning model",
+  },
+  {
+    id: "gemini-2.5-flash",
+    name: "Gemini 2.5 Flash",
+    description: "Fast multimodal Google Gemini model",
+  },
+];
+
+export const OPENAI_COMPATIBLE_MODELS = OPENAI_DEFAULT_MODELS;
+export const OPENAI_MODELS = OPENAI_DEFAULT_MODELS;
+export const ANTHROPIC_MODELS = ANTHROPIC_DEFAULT_MODELS;
+export const GOOGLE_MODELS = GOOGLE_DEFAULT_MODELS;
 
 export const AVAILABLE_MODELS_BY_BACKEND: AvailableModelsByBackend = {
-  openai: OPENAI_COMPATIBLE_MODELS,
-  anthropic: [],
-  google: [],
+  openai: OPENAI_DEFAULT_MODELS,
+  anthropic: ANTHROPIC_DEFAULT_MODELS,
+  google: GOOGLE_DEFAULT_MODELS,
 };
 
-export const DEFAULT_MODEL_ID = OPENAI_MODELS[0].id;
+const ALL_KNOWN_MODEL_OPTIONS: ReadonlyArray<ModelOption> = [
+  ...OPENAI_DEFAULT_MODELS,
+  ...ANTHROPIC_DEFAULT_MODELS,
+  ...GOOGLE_DEFAULT_MODELS,
+  TAKOSUMI_GATEWAY_DEFAULT_OPTION,
+];
+
+export const SUPPORTED_MODEL_IDS = [
+  "gpt-5.4",
+  "gpt-5.4-mini",
+  "gpt-4.1",
+  "gpt-4.1-mini",
+  "o4-mini",
+  "claude-opus-4-6",
+  "claude-sonnet-4-6",
+  "claude-haiku-4-5",
+  "gemini-2.5-pro",
+  "gemini-2.5-flash",
+  "takoserver-text",
+] as const;
+export type SupportedModelId = (typeof SUPPORTED_MODEL_IDS)[number];
+
+export const DEFAULT_MODEL_ID = OPENAI_DEFAULT_MODELS[0].id;
 
 export function normalizeModelId(model?: string | null): string | null {
   if (!model) return null;
@@ -100,9 +170,17 @@ export function normalizeModelId(model?: string | null): string | null {
   return /^[a-z0-9][a-z0-9._:/-]{0,127}$/.test(normalized) ? normalized : null;
 }
 
+export function isModelBackend(value: unknown): value is ModelBackend {
+  return (
+    value === "openai" ||
+    value === "anthropic" ||
+    value === "google"
+  );
+}
+
 export function getModelBackend(model: string): ModelBackend {
   const normalized = model.toLowerCase().trim();
-  if (normalized.startsWith("gpt-")) {
+  if (normalized.startsWith("gpt-") || /^o[0-9]/.test(normalized)) {
     return "openai";
   }
   if (normalized.startsWith("claude-")) {
@@ -114,86 +192,25 @@ export function getModelBackend(model: string): ModelBackend {
   return "openai";
 }
 
-const MODEL_CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
-const modelCatalogCache = new Map<
-  string,
-  { expiresAt: number; catalog: ModelCatalog }
->();
-
-export function clearModelCatalogCacheForTests(): void {
-  modelCatalogCache.clear();
-}
-
-function modelCatalogCacheKey(env: ModelCatalogEnv): string {
-  return JSON.stringify({
-    baseUrl: env.OPENAI_BASE_URL?.trim() || "",
-    allowed: env.TAKOS_ALLOWED_MODELS?.trim() || "",
-  });
-}
-
-function withFallbackSource(
-  option: ModelOption,
-  source: ModelCatalogSource = "fallback",
-): ModelOption {
-  return { ...option, source };
-}
-
-function fallbackModels(env: ModelCatalogEnv): ReadonlyArray<ModelOption> {
-  const allowed = parseAllowedModels(env.TAKOS_ALLOWED_MODELS);
-  if (usesTakosumiManagedAiGateway(env)) {
-    const ids = new Set<string>([TAKOSUMI_GATEWAY_DEFAULT_MODEL_ID]);
-    for (const id of allowed ?? []) ids.add(id);
-    return [...ids].map(
-      (id) =>
-        OPENAI_COMPATIBLE_MODELS.find((option) => option.id === id) ?? {
-          id,
-          name: modelDisplayName(id),
-          description: "Operator-allowed OpenAI-compatible model alias",
-        },
-    );
-  }
-
-  // An explicitly configured allowlist is an execution policy, including for
-  // direct OpenAI and custom OpenAI-compatible gateways. Keep the fallback UI
-  // aligned with that policy when /models is unavailable.
-  if (allowed) {
-    if (allowed.size === 0) {
-      throw new Error("TAKOS_ALLOWED_MODELS contains no valid model IDs");
-    }
-    return [...allowed].map(
-      (id) =>
-        OPENAI_COMPATIBLE_MODELS.find((option) => option.id === id) ?? {
-          id,
-          name: modelDisplayName(id),
-          description: "Operator-allowed OpenAI-compatible model",
-        },
-    );
-  }
-  return OPENAI_COMPATIBLE_MODELS;
-}
-
-function fallbackModelCatalog(
-  status: ModelCatalogStatus,
-  env: ModelCatalogEnv,
-): ModelCatalog {
-  return {
-    status,
-    availableModelsByBackend: {
-      openai: fallbackModels(env).map((option) => withFallbackSource(option)),
-      anthropic: [],
-      google: [],
-    },
-  };
-}
-
 function nonEmpty(value: string | undefined): boolean {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-/** True when runs obtain a short-lived credential from Takosumi Accounts. */
+function hasDirectProviderKey(env: ModelCatalogEnv): boolean {
+  return (
+    nonEmpty(env.OPENAI_API_KEY) ||
+    nonEmpty(env.ANTHROPIC_API_KEY) ||
+    nonEmpty(env.GOOGLE_API_KEY)
+  );
+}
+
+/**
+ * True when runs obtain a short-lived credential from Takosumi Accounts
+ * because no direct provider API keys are configured.
+ */
 export function usesTakosumiManagedAiGateway(env: ModelCatalogEnv): boolean {
   return (
-    !nonEmpty(env.OPENAI_API_KEY) &&
+    !hasDirectProviderKey(env) &&
     nonEmpty(env.OIDC_ISSUER_URL) &&
     nonEmpty(env.OIDC_CLIENT_ID) &&
     nonEmpty(env.ENCRYPTION_KEY) &&
@@ -203,29 +220,25 @@ export function usesTakosumiManagedAiGateway(env: ModelCatalogEnv): boolean {
   );
 }
 
-/** Resolve a saved/requested model against the credential path used at run time. */
-export function resolveExecutionModel(
-  env: ModelCatalogEnv,
-  requestedModel?: string | null,
-): string {
-  const normalized = normalizeModelId(requestedModel) ?? DEFAULT_MODEL_ID;
-  const allowed = parseAllowedModels(env.TAKOS_ALLOWED_MODELS);
-  if (usesTakosumiManagedAiGateway(env)) {
-    if (normalized === TAKOSUMI_GATEWAY_DEFAULT_MODEL_ID) return normalized;
-    return allowed?.has(normalized)
-      ? normalized
-      : TAKOSUMI_GATEWAY_DEFAULT_MODEL_ID;
+export function getConfiguredBackends(env: ModelCatalogEnv): ModelBackend[] {
+  const configured: ModelBackend[] = [];
+  if (nonEmpty(env.OPENAI_API_KEY) || usesTakosumiManagedAiGateway(env)) {
+    configured.push("openai");
   }
+  if (nonEmpty(env.ANTHROPIC_API_KEY)) {
+    configured.push("anthropic");
+  }
+  if (nonEmpty(env.GOOGLE_API_KEY)) {
+    configured.push("google");
+  }
+  return configured;
+}
 
-  if (!allowed) return normalized;
-  if (allowed.size === 0) {
-    throw new Error("TAKOS_ALLOWED_MODELS contains no valid model IDs");
-  }
-  if (allowed.has(normalized)) return normalized;
-  // Preserve configured order so an operator can choose the fallback without
-  // a second environment field. The parser rejects invalid IDs and returns
-  // null only when there is no usable policy.
-  return allowed.values().next().value ?? DEFAULT_MODEL_ID;
+export function allowsCustomModels(env: ModelCatalogEnv): boolean {
+  return (
+    !parseAllowedModels(env.TAKOS_ALLOWED_MODELS) &&
+    !usesTakosumiManagedAiGateway(env)
+  );
 }
 
 function parseAllowedModels(value?: string | null): Set<string> | null {
@@ -252,6 +265,208 @@ function parseAllowedModels(value?: string | null): Set<string> | null {
   return allowed;
 }
 
+export function resolveDefaultModel(env: ModelCatalogEnv): {
+  model: string;
+  backend: ModelBackend;
+} {
+  const allowed = parseAllowedModels(env.TAKOS_ALLOWED_MODELS);
+  const configured = getConfiguredBackends(env);
+  const envDefault = normalizeModelId(env.TAKOS_DEFAULT_MODEL);
+
+  if (usesTakosumiManagedAiGateway(env)) {
+    if (envDefault && (envDefault === TAKOSUMI_GATEWAY_DEFAULT_MODEL_ID || allowed?.has(envDefault))) {
+      return { model: envDefault, backend: "openai" };
+    }
+    return { model: TAKOSUMI_GATEWAY_DEFAULT_MODEL_ID, backend: "openai" };
+  }
+
+  if (allowed) {
+    if (allowed.size === 0) {
+      throw new Error("TAKOS_ALLOWED_MODELS contains no valid model IDs");
+    }
+    if (envDefault && allowed.has(envDefault)) {
+      const inferred = getModelBackend(envDefault);
+      const backend = configured.length === 0 || configured.includes(inferred)
+        ? inferred
+        : configured[0];
+      return { model: envDefault, backend };
+    }
+    const firstAllowed = allowed.values().next().value ?? DEFAULT_MODEL_ID;
+    const inferred = getModelBackend(firstAllowed);
+    const backend = configured.length === 0 || configured.includes(inferred)
+      ? inferred
+      : configured[0];
+    return { model: firstAllowed, backend };
+  }
+
+  if (envDefault) {
+    const inferred = getModelBackend(envDefault);
+    const backend = configured.length === 0 || configured.includes(inferred)
+      ? inferred
+      : configured[0];
+    return { model: envDefault, backend };
+  }
+
+  if (configured.includes("openai") || configured.length === 0) {
+    return { model: OPENAI_DEFAULT_MODELS[0].id, backend: "openai" };
+  }
+  if (configured.includes("anthropic")) {
+    return { model: "claude-sonnet-4-6", backend: "anthropic" };
+  }
+  return { model: GOOGLE_DEFAULT_MODELS[0].id, backend: "google" };
+}
+
+/** Resolve a saved/requested model against the credential path used at run time. */
+export function resolveExecutionModel(
+  env: ModelCatalogEnv,
+  requestedModel?: string | null,
+): string {
+  const defaultChoice = resolveDefaultModel(env);
+  const normalized = normalizeModelId(requestedModel) ?? defaultChoice.model;
+  const allowed = parseAllowedModels(env.TAKOS_ALLOWED_MODELS);
+  if (usesTakosumiManagedAiGateway(env)) {
+    if (normalized === TAKOSUMI_GATEWAY_DEFAULT_MODEL_ID) return normalized;
+    return allowed?.has(normalized)
+      ? normalized
+      : TAKOSUMI_GATEWAY_DEFAULT_MODEL_ID;
+  }
+
+  if (!allowed) return normalized;
+  if (allowed.size === 0) {
+    throw new Error("TAKOS_ALLOWED_MODELS contains no valid model IDs");
+  }
+  if (allowed.has(normalized)) return normalized;
+  // Preserve configured order so an operator can choose the fallback without
+  // a second environment field.
+  return allowed.values().next().value ?? defaultChoice.model;
+}
+
+const MODEL_CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
+const modelCatalogCache = new Map<
+  string,
+  { expiresAt: number; catalog: ModelCatalog }
+>();
+
+export function clearModelCatalogCacheForTests(): void {
+  modelCatalogCache.clear();
+}
+
+function modelCatalogCacheKey(env: ModelCatalogEnv): string {
+  return JSON.stringify({
+    hasOpenAi: nonEmpty(env.OPENAI_API_KEY),
+    openAiBaseUrl: env.OPENAI_BASE_URL?.trim() || "",
+    hasAnthropic: nonEmpty(env.ANTHROPIC_API_KEY),
+    anthropicBaseUrl: env.ANTHROPIC_BASE_URL?.trim() || "",
+    hasGoogle: nonEmpty(env.GOOGLE_API_KEY),
+    googleBaseUrl: env.GOOGLE_BASE_URL?.trim() || "",
+    managedGateway: usesTakosumiManagedAiGateway(env),
+    allowed: env.TAKOS_ALLOWED_MODELS?.trim() || "",
+    defaultModel: env.TAKOS_DEFAULT_MODEL?.trim() || "",
+  });
+}
+
+function withSource(
+  option: ModelOption,
+  source: ModelCatalogSource = "fallback",
+): ModelOption {
+  return { ...option, source };
+}
+
+function modelDisplayName(modelId: string): string {
+  const known = ALL_KNOWN_MODEL_OPTIONS.find((model) => model.id === modelId);
+  if (known) return known.name;
+  return modelId
+    .split(/[._:/-]+/)
+    .filter(Boolean)
+    .map((part) =>
+      part.length <= 3
+        ? part.toUpperCase()
+        : part[0].toUpperCase() + part.slice(1),
+    )
+    .join(" ");
+}
+
+function allowedOptionsForBackend(
+  backend: ModelBackend,
+  allowed: Set<string>,
+  hasOpenAiGateway: boolean,
+): ModelOption[] {
+  const out: ModelOption[] = [];
+  for (const id of allowed) {
+    const inferred = getModelBackend(id);
+    const belongs =
+      inferred === backend ||
+      (backend === "openai" && hasOpenAiGateway && inferred !== "openai");
+    if (!belongs) continue;
+    const known = ALL_KNOWN_MODEL_OPTIONS.find((option) => option.id === id);
+    out.push(
+      withSource(
+        known ?? {
+          id,
+          name: modelDisplayName(id),
+          description: "Operator-allowed model",
+        },
+        "fallback",
+      ),
+    );
+  }
+  return out;
+}
+
+function fallbackModelsForBackend(
+  backend: ModelBackend,
+  env: ModelCatalogEnv,
+  allowed: Set<string> | null,
+): ModelOption[] {
+  if (usesTakosumiManagedAiGateway(env)) {
+    if (backend !== "openai") return [];
+    const ids = new Set<string>([TAKOSUMI_GATEWAY_DEFAULT_MODEL_ID]);
+    for (const id of allowed ?? []) ids.add(id);
+    return [...ids].map((id) =>
+      withSource(
+        ALL_KNOWN_MODEL_OPTIONS.find((option) => option.id === id) ?? {
+          id,
+          name: modelDisplayName(id),
+          description: "Operator-allowed gateway model alias",
+        },
+        "fallback",
+      ),
+    );
+  }
+
+  if (allowed) {
+    if (allowed.size === 0) {
+      throw new Error("TAKOS_ALLOWED_MODELS contains no valid model IDs");
+    }
+    return allowedOptionsForBackend(
+      backend,
+      allowed,
+      nonEmpty(env.OPENAI_BASE_URL),
+    );
+  }
+
+  return AVAILABLE_MODELS_BY_BACKEND[backend].map((option) =>
+    withSource(option, "fallback"),
+  );
+}
+
+function fallbackModelCatalog(
+  status: ModelCatalogStatus,
+  env: ModelCatalogEnv,
+): ModelCatalog {
+  const allowed = parseAllowedModels(env.TAKOS_ALLOWED_MODELS);
+  return {
+    status,
+    configuredBackends: getConfiguredBackends(env),
+    allowsCustomModel: allowsCustomModels(env),
+    availableModelsByBackend: {
+      openai: fallbackModelsForBackend("openai", env, allowed),
+      anthropic: fallbackModelsForBackend("anthropic", env, allowed),
+      google: fallbackModelsForBackend("google", env, allowed),
+    },
+  };
+}
+
 function openAiModelsUrl(baseUrl?: string): string {
   const trimmed = baseUrl?.trim();
   if (!trimmed) return "https://api.openai.com/v1/models";
@@ -268,6 +483,45 @@ function openAiModelsUrl(baseUrl?: string): string {
     return normalized;
   }
   return `${normalized}/models`;
+}
+
+function anthropicModelsUrl(baseUrl?: string): string {
+  const trimmed = baseUrl?.trim();
+  if (!trimmed) return "https://api.anthropic.com/v1/models";
+
+  const parsed = new URL(trimmed);
+  if (parsed.username || parsed.password) {
+    throw new Error("ANTHROPIC_BASE_URL must not embed credentials");
+  }
+  const normalized = parsed.toString().replace(/\/+$/, "");
+  if (normalized.endsWith("/messages")) {
+    return `${normalized.slice(0, -"/messages".length)}/models`;
+  }
+  if (normalized.endsWith("/models")) {
+    return normalized;
+  }
+  if (normalized.endsWith("/v1")) {
+    return `${normalized}/models`;
+  }
+  return `${normalized}/v1/models`;
+}
+
+function googleModelsUrl(baseUrl?: string): string {
+  const trimmed = baseUrl?.trim();
+  if (!trimmed) return "https://generativelanguage.googleapis.com/v1beta/models";
+
+  const parsed = new URL(trimmed);
+  if (parsed.username || parsed.password) {
+    throw new Error("GOOGLE_BASE_URL must not embed credentials");
+  }
+  const normalized = parsed.toString().replace(/\/+$/, "");
+  if (normalized.endsWith("/models")) {
+    return normalized;
+  }
+  if (normalized.endsWith("/v1beta") || normalized.endsWith("/v1")) {
+    return `${normalized}/models`;
+  }
+  return `${normalized}/v1beta/models`;
 }
 
 function isDirectOpenAiChatModel(modelId: string): boolean {
@@ -290,23 +544,7 @@ function isDirectOpenAiChatModel(modelId: string): boolean {
   );
 }
 
-function modelDisplayName(modelId: string): string {
-  const fallback = OPENAI_COMPATIBLE_MODELS.find(
-    (model) => model.id === modelId,
-  );
-  if (fallback) return fallback.name;
-  return modelId
-    .split(/[._:/-]+/)
-    .filter(Boolean)
-    .map((part) =>
-      part.length <= 3
-        ? part.toUpperCase()
-        : part[0].toUpperCase() + part.slice(1),
-    )
-    .join(" ");
-}
-
-function normalizeFetchedModels(
+function normalizeOpenAiFetchedModels(
   body: unknown,
   source: ModelCatalogSource,
   allowedModels: Set<string> | null,
@@ -325,34 +563,257 @@ function normalizeFetchedModels(
     if (allowedModels && !allowedModels.has(id)) continue;
     if (!trustGatewayCatalog && !isDirectOpenAiChatModel(id)) continue;
     seen.add(id);
+    const known = ALL_KNOWN_MODEL_OPTIONS.find((option) => option.id === id);
     out.push({
       id,
-      name: modelDisplayName(id),
+      name: known?.name ?? modelDisplayName(id),
+      ...(known?.description ? { description: known.description } : {}),
       source,
     });
   }
   return out;
 }
 
+function normalizeAnthropicFetchedModels(
+  body: unknown,
+  source: ModelCatalogSource,
+  allowedModels: Set<string> | null,
+): ModelOption[] {
+  const data = (body as { data?: unknown })?.data;
+  if (!Array.isArray(data)) return [];
+
+  const seen = new Set<string>();
+  const out: ModelOption[] = [];
+  for (const entry of data) {
+    const obj =
+      typeof entry === "object" && entry !== null
+        ? (entry as { id?: unknown; display_name?: unknown })
+        : null;
+    const rawId = typeof entry === "string" ? entry : obj?.id;
+    const id = normalizeModelId(typeof rawId === "string" ? rawId : null);
+    if (!id || seen.has(id)) continue;
+    if (allowedModels && !allowedModels.has(id)) continue;
+    seen.add(id);
+    const known = ALL_KNOWN_MODEL_OPTIONS.find((option) => option.id === id);
+    const displayName =
+      typeof obj?.display_name === "string" && obj.display_name.trim()
+        ? obj.display_name.trim()
+        : undefined;
+    out.push({
+      id,
+      name: displayName ?? known?.name ?? modelDisplayName(id),
+      ...(known?.description ? { description: known.description } : {}),
+      source,
+    });
+  }
+  return out;
+}
+
+function normalizeGoogleFetchedModels(
+  body: unknown,
+  source: ModelCatalogSource,
+  allowedModels: Set<string> | null,
+): ModelOption[] {
+  const models = (body as { models?: unknown })?.models;
+  if (!Array.isArray(models)) return [];
+
+  const seen = new Set<string>();
+  const out: ModelOption[] = [];
+  for (const entry of models) {
+    const obj =
+      typeof entry === "object" && entry !== null
+        ? (entry as {
+            name?: unknown;
+            id?: unknown;
+            displayName?: unknown;
+            supportedGenerationMethods?: unknown;
+          })
+        : null;
+    const rawName =
+      typeof entry === "string"
+        ? entry
+        : typeof obj?.name === "string"
+          ? obj.name
+          : typeof obj?.id === "string"
+            ? obj.id
+            : null;
+    if (!rawName) continue;
+    const stripped = rawName.replace(/^models\//i, "");
+    const id = normalizeModelId(stripped);
+    if (!id || seen.has(id)) continue;
+    if (allowedModels && !allowedModels.has(id)) continue;
+    if (Array.isArray(obj?.supportedGenerationMethods)) {
+      if (!obj.supportedGenerationMethods.includes("generateContent")) {
+        continue;
+      }
+    } else if (
+      id.includes("embedding") ||
+      id.includes("aqa") ||
+      id.includes("imagen") ||
+      id.includes("veo")
+    ) {
+      continue;
+    }
+    seen.add(id);
+    const known = ALL_KNOWN_MODEL_OPTIONS.find((option) => option.id === id);
+    const displayName =
+      typeof obj?.displayName === "string" && obj.displayName.trim()
+        ? obj.displayName.trim()
+        : undefined;
+    out.push({
+      id,
+      name: displayName ?? known?.name ?? modelDisplayName(id),
+      ...(known?.description ? { description: known.description } : {}),
+      source,
+    });
+  }
+  return out;
+}
+
+async function fetchBackendModels(
+  backend: ModelBackend,
+  env: ModelCatalogEnv,
+  allowedModels: Set<string> | null,
+  fetchImpl: FetchLike,
+): Promise<{ ok: true; models: ModelOption[] } | { ok: false }> {
+  try {
+    if (backend === "openai") {
+      if (!nonEmpty(env.OPENAI_API_KEY)) return { ok: false };
+      const trustGatewayCatalog = nonEmpty(env.OPENAI_BASE_URL);
+      const source: ModelCatalogSource = trustGatewayCatalog
+        ? "gateway"
+        : "models_api";
+      const response = await fetchImpl(openAiModelsUrl(env.OPENAI_BASE_URL), {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${env.OPENAI_API_KEY!.trim()}`,
+          Accept: "application/json",
+        },
+      });
+      if (!response.ok) {
+        throw new Error(`OpenAI models API returned ${response.status}`);
+      }
+      const models = normalizeOpenAiFetchedModels(
+        await response.json(),
+        source,
+        allowedModels,
+        trustGatewayCatalog,
+      );
+      if (models.length === 0) {
+        throw new Error("OpenAI models API returned no selectable models");
+      }
+      return { ok: true, models };
+    }
+
+    if (backend === "anthropic") {
+      if (!nonEmpty(env.ANTHROPIC_API_KEY)) return { ok: false };
+      const source: ModelCatalogSource = nonEmpty(env.ANTHROPIC_BASE_URL)
+        ? "gateway"
+        : "models_api";
+      const response = await fetchImpl(
+        anthropicModelsUrl(env.ANTHROPIC_BASE_URL),
+        {
+          method: "GET",
+          headers: {
+            "x-api-key": env.ANTHROPIC_API_KEY!.trim(),
+            "anthropic-version": "2023-06-01",
+            Accept: "application/json",
+          },
+        },
+      );
+      if (!response.ok) {
+        throw new Error(`Anthropic models API returned ${response.status}`);
+      }
+      const models = normalizeAnthropicFetchedModels(
+        await response.json(),
+        source,
+        allowedModels,
+      );
+      if (models.length === 0) {
+        throw new Error("Anthropic models API returned no selectable models");
+      }
+      return { ok: true, models };
+    }
+
+    if (!nonEmpty(env.GOOGLE_API_KEY)) return { ok: false };
+    const source: ModelCatalogSource = nonEmpty(env.GOOGLE_BASE_URL)
+      ? "gateway"
+      : "models_api";
+    const response = await fetchImpl(googleModelsUrl(env.GOOGLE_BASE_URL), {
+      method: "GET",
+      headers: {
+        "x-goog-api-key": env.GOOGLE_API_KEY!.trim(),
+        Accept: "application/json",
+      },
+    });
+    if (!response.ok) {
+      throw new Error(`Google models API returned ${response.status}`);
+    }
+    const models = normalizeGoogleFetchedModels(
+      await response.json(),
+      source,
+      allowedModels,
+    );
+    if (models.length === 0) {
+      throw new Error("Google models API returned no selectable models");
+    }
+    return { ok: true, models };
+  } catch (error) {
+    logWarn("Model catalog fetch failed for backend; using fallback catalog", {
+      module: "services/agent/model-catalog",
+      backend,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return { ok: false };
+  }
+}
+
+function findBackendWithModel(
+  catalog: Pick<ModelCatalog, "availableModelsByBackend">,
+  modelId: string,
+): ModelBackend | undefined {
+  for (const backend of MODEL_BACKENDS) {
+    if (catalog.availableModelsByBackend[backend].some((opt) => opt.id === modelId)) {
+      return backend;
+    }
+  }
+  return undefined;
+}
+
 function withCurrentModel(
   catalog: ModelCatalog,
   currentModel?: string | null,
+  currentBackend?: ModelBackend | null,
 ): ModelCatalog {
   const model = normalizeModelId(currentModel);
   if (!model) return catalog;
-  const models = catalog.availableModelsByBackend.openai;
+
+  const targetBackend =
+    (currentBackend && isModelBackend(currentBackend) ? currentBackend : undefined) ??
+    findBackendWithModel(catalog, model) ??
+    getModelBackend(model);
+
+  const models = catalog.availableModelsByBackend[targetBackend];
   if (models.some((option) => option.id === model)) return catalog;
+
+  const backendUsable =
+    catalog.configuredBackends.length === 0 ||
+    catalog.configuredBackends.includes(targetBackend);
+  const selectable = catalog.allowsCustomModel && backendUsable;
+
   return {
     ...catalog,
     availableModelsByBackend: {
       ...catalog.availableModelsByBackend,
-      openai: [
+      [targetBackend]: [
         {
           id: model,
           name: modelDisplayName(model),
-          description: "Saved model is not in the current model catalog",
+          description: selectable
+            ? "Custom model ID"
+            : "Saved model is not in the current model catalog",
           source: "fallback",
-          disabled: true,
+          ...(selectable ? {} : { disabled: true }),
         },
         ...models,
       ],
@@ -369,77 +830,113 @@ export async function resolveModelCatalog(
   const key = modelCatalogCacheKey(env);
   const cached = modelCatalogCache.get(key);
   const withCurrent = (catalog: ModelCatalog) =>
-    withCurrentModel(catalog, options.currentModel);
+    withCurrentModel(catalog, options.currentModel, options.currentBackend);
 
   if (cached && cached.expiresAt > now) {
     return withCurrent({ ...cached.catalog, status: "cached" });
   }
 
-  if (!env.OPENAI_API_KEY) {
-    const status = usesTakosumiManagedAiGateway(env)
-      ? "fallback"
-      : "unconfigured";
-    return withCurrent(fallbackModelCatalog(status, env));
+  const configuredBackends = getConfiguredBackends(env);
+  if (configuredBackends.length === 0) {
+    return withCurrent(fallbackModelCatalog("unconfigured", env));
   }
 
-  try {
-    const trustGatewayCatalog = Boolean(env.OPENAI_BASE_URL?.trim());
-    const source: ModelCatalogSource = trustGatewayCatalog
-      ? "gateway"
-      : "models_api";
-    const response = await fetchImpl(openAiModelsUrl(env.OPENAI_BASE_URL), {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${env.OPENAI_API_KEY}`,
-        Accept: "application/json",
-      },
-    });
-    if (!response.ok) {
-      throw new Error(`Model catalog API returned ${response.status}`);
-    }
-    const models = normalizeFetchedModels(
-      await response.json(),
-      source,
-      parseAllowedModels(env.TAKOS_ALLOWED_MODELS),
-      trustGatewayCatalog,
-    );
-    if (models.length === 0) {
-      throw new Error("Model catalog API returned no selectable models");
-    }
-    const catalog: ModelCatalog = {
-      status: "fresh",
-      availableModelsByBackend: {
-        openai: models,
-        anthropic: [],
-        google: [],
-      },
-    };
-    modelCatalogCache.set(key, {
-      expiresAt: now + MODEL_CATALOG_CACHE_TTL_MS,
-      catalog,
-    });
-    return withCurrent(catalog);
-  } catch (error) {
-    logWarn("Model catalog fetch failed; using fallback catalog", {
-      module: "services/agent/model-catalog",
-      error: error instanceof Error ? error.message : String(error),
-    });
+  if (usesTakosumiManagedAiGateway(env)) {
+    return withCurrent(fallbackModelCatalog("fallback", env));
+  }
+
+  const allowedModels = parseAllowedModels(env.TAKOS_ALLOWED_MODELS);
+  if (allowedModels && allowedModels.size === 0) {
+    throw new Error("TAKOS_ALLOWED_MODELS contains no valid model IDs");
+  }
+
+  const results = await Promise.all(
+    MODEL_BACKENDS.map(async (backend) => {
+      if (!configuredBackends.includes(backend)) {
+        return {
+          backend,
+          fetched: false,
+          models: fallbackModelsForBackend(backend, env, allowedModels),
+        };
+      }
+      const res = await fetchBackendModels(
+        backend,
+        env,
+        allowedModels,
+        fetchImpl,
+      );
+      if (res.ok) {
+        return { backend, fetched: true, models: res.models };
+      }
+      return {
+        backend,
+        fetched: false,
+        models: fallbackModelsForBackend(backend, env, allowedModels),
+      };
+    }),
+  );
+
+  const anyFetched = results.some((r) => r.fetched);
+  if (!anyFetched) {
     if (cached) {
       return withCurrent({ ...cached.catalog, status: "cached" });
     }
     return withCurrent(fallbackModelCatalog("fallback", env));
   }
+
+  const byBackend: Record<ModelBackend, ReadonlyArray<ModelOption>> = {
+    openai: [],
+    anthropic: [],
+    google: [],
+  };
+  for (const r of results) {
+    byBackend[r.backend] = r.models;
+  }
+
+  const catalog: ModelCatalog = {
+    status: "fresh",
+    configuredBackends,
+    allowsCustomModel: allowsCustomModels(env),
+    availableModelsByBackend: byBackend,
+  };
+  modelCatalogCache.set(key, {
+    expiresAt: now + MODEL_CATALOG_CACHE_TTL_MS,
+    catalog,
+  });
+  return withCurrent(catalog);
 }
 
 export function isModelSelectable(
-  catalog: Pick<ModelCatalog, "availableModelsByBackend">,
+  catalog: Pick<
+    ModelCatalog,
+    "availableModelsByBackend"
+  > & Partial<Pick<ModelCatalog, "configuredBackends" | "allowsCustomModel">>,
   model: string,
+  backend?: ModelBackend,
 ): boolean {
   const normalized = normalizeModelId(model);
   if (!normalized) return false;
-  return catalog.availableModelsByBackend.openai.some(
-    (option) => option.id === normalized && !option.disabled,
+
+  const configured = catalog.configuredBackends ?? [];
+  const allowsCustom = catalog.allowsCustomModel ?? false;
+
+  const targetBackend =
+    backend ??
+    findBackendWithModel(catalog, normalized) ??
+    getModelBackend(normalized);
+
+  if (configured.length > 0 && !configured.includes(targetBackend)) {
+    return false;
+  }
+
+  const existing = catalog.availableModelsByBackend[targetBackend]?.find(
+    (option) => option.id === normalized,
   );
+  if (existing) {
+    return !existing.disabled;
+  }
+
+  return allowsCustom;
 }
 
 export {

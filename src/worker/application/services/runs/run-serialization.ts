@@ -135,6 +135,7 @@ export type RunHierarchyNode = {
 
 export type SpaceModelLookup = {
   aiModel: string | null;
+  modelBackend?: string | null;
 };
 
 export type D1CountRow = {

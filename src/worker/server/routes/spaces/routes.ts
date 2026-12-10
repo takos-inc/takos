@@ -21,10 +21,12 @@ import {
   validateSelectableWorkspaceModel,
 } from "../../../application/services/identity/space-models.ts";
 import {
-  DEFAULT_MODEL_ID,
   getModelBackend as getModelBackendForModel,
+  isModelBackend,
   isModelSelectable,
+  type ModelBackend,
   normalizeModelId,
+  resolveDefaultModel,
   resolveExecutionModel,
   resolveModelCatalog,
 } from "../../../application/services/agent/model-catalog.ts";
@@ -63,16 +65,26 @@ function resolveModelBackendAlias(
 async function buildModelSettingsResponse(
   env: AuthenticatedRouteEnv["Bindings"],
   model: string,
+  savedBackend?: ModelBackend,
 ) {
-  const catalog = await resolveModelCatalog(env, { currentModel: model });
-  const effectiveModel = isModelSelectable(catalog, model)
+  const catalog = await resolveModelCatalog(env, {
+    currentModel: model,
+    currentBackend: savedBackend,
+  });
+  const selectable = isModelSelectable(catalog, model, savedBackend);
+  const fallbackDefault = resolveDefaultModel(env);
+  const effectiveModel = selectable
     ? model
-    : resolveExecutionModel(env, model);
-  const modelBackend = getModelBackendForModel(effectiveModel);
+    : resolveExecutionModel(env, fallbackDefault.model);
+  const modelBackend: ModelBackend = selectable
+    ? (savedBackend ?? getModelBackendForModel(effectiveModel))
+    : fallbackDefault.backend;
   return {
     ai_model: effectiveModel,
     model: effectiveModel,
     model_backend: modelBackend,
+    configured_backends: [...catalog.configuredBackends],
+    allows_custom_model: catalog.allowsCustomModel,
     available_models: catalog.availableModelsByBackend,
     catalog_status: catalog.status,
     token_limit: resolveHistoryTokenBudget(
@@ -269,7 +281,11 @@ export default new Hono<AuthenticatedRouteEnv>()
 
       if (body.ai_model) {
         const { model, backend } = chooseWorkspaceModel(
-          await validateSelectableWorkspaceModel(c.env, body.ai_model),
+          await validateSelectableWorkspaceModel(
+            c.env,
+            body.ai_model,
+            modelBackend,
+          ),
           modelBackend,
         );
         updates.ai_model = model;
@@ -281,9 +297,13 @@ export default new Hono<AuthenticatedRouteEnv>()
           space.id,
         );
         const existingModel =
-          normalizeModelId(currentSettings?.ai_model) || DEFAULT_MODEL_ID;
-        const inferredModelBackend = getModelBackendForModel(existingModel);
-        if (normalizedModelBackend !== inferredModelBackend) {
+          normalizeModelId(currentSettings?.ai_model) ||
+          resolveDefaultModel(c.env).model;
+        const catalog = await resolveModelCatalog(c.env, {
+          currentModel: existingModel,
+          currentBackend: normalizedModelBackend,
+        });
+        if (!isModelSelectable(catalog, existingModel, normalizedModelBackend)) {
           throw new BadRequestError("Model backend does not match model");
         }
         updates.model_backend = normalizedModelBackend;
@@ -314,9 +334,12 @@ export default new Hono<AuthenticatedRouteEnv>()
     const { space } = c.get("access");
 
     const workspace = await getWorkspaceModelSettings(c.env.DB, space.id);
-
-    const model = normalizeModelId(workspace?.ai_model) || DEFAULT_MODEL_ID;
-    return c.json(await buildModelSettingsResponse(c.env, model));
+    const defaultChoice = resolveDefaultModel(c.env);
+    const model = normalizeModelId(workspace?.ai_model) || defaultChoice.model;
+    const savedBackend = isModelBackend(workspace?.model_backend)
+      ? workspace.model_backend
+      : undefined;
+    return c.json(await buildModelSettingsResponse(c.env, model, savedBackend));
   })
   .patch(
     "/:spaceId/model",
@@ -347,7 +370,11 @@ export default new Hono<AuthenticatedRouteEnv>()
       }
 
       const { model, catalog, backend: modelBackend } = chooseWorkspaceModel(
-        await validateSelectableWorkspaceModel(c.env, requestedModel),
+        await validateSelectableWorkspaceModel(
+          c.env,
+          requestedModel,
+          requestedModelBackend,
+        ),
         requestedModelBackend,
       );
 
@@ -367,6 +394,8 @@ export default new Hono<AuthenticatedRouteEnv>()
         ai_model: model,
         model,
         model_backend: modelBackend,
+        configured_backends: [...catalog.configuredBackends],
+        allows_custom_model: catalog.allowsCustomModel,
         available_models: catalog.availableModelsByBackend,
         catalog_status: catalog.status,
         token_limit: resolveHistoryTokenBudget(

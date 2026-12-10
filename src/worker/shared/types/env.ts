@@ -36,8 +36,16 @@ export interface AiEnv {
   VECTORIZE?: VectorIndexBinding;
   AI?: AiBinding;
   OPENAI_API_KEY?: string;
-  /** OpenAI-compatible base URL, e.g. Takosumi AI Gateway `/api/v1/ai`. */
+  /** OpenAI-compatible base URL, e.g. Takosumi AI Gateway `/api/v1/ai`, OpenRouter, Ollama, or LiteLLM. */
   OPENAI_BASE_URL?: string;
+  ANTHROPIC_API_KEY?: string;
+  /** Optional custom Anthropic API base URL (defaults to https://api.anthropic.com). */
+  ANTHROPIC_BASE_URL?: string;
+  GOOGLE_API_KEY?: string;
+  /** Optional custom Google Gemini API base URL (defaults to https://generativelanguage.googleapis.com). */
+  GOOGLE_BASE_URL?: string;
+  /** Optional default chat model ID when no workspace/run model is specified. */
+  TAKOS_DEFAULT_MODEL?: string;
   /** Optional comma-separated or JSON array allowlist for selectable chat models. */
   TAKOS_ALLOWED_MODELS?: string;
   /**
@@ -46,8 +54,6 @@ export interface AiEnv {
    * by default outside development; prefer a short-lived AI Gateway token.
    */
   TAKOS_AGENT_ALLOW_SHARED_PROVIDER_KEY?: string;
-  ANTHROPIC_API_KEY?: string;
-  GOOGLE_API_KEY?: string;
 }
 
 export interface AgentConfigEnv {
@@ -69,7 +75,7 @@ export interface AgentConfigEnv {
   APP_DEPLOY_REMOTE_MAX_DELTA_RESULT_BYTES?: string;
   APP_DEPLOY_REMOTE_MAX_DELTA_CHAIN_DEPTH?: string;
   APP_DEPLOY_REMOTE_MAX_ARCHIVE_BYTES?: string;
-  /** JSON object mapping model IDs to context window sizes, e.g. {"gpt-5.5":200} */
+  /** JSON object mapping model IDs to context window sizes, e.g. {"gpt-5.4":256000} */
   MODEL_CONTEXT_WINDOWS?: string;
   /**
    * Operator-controlled JSON array or comma-separated list of local MCP server
@@ -138,8 +144,13 @@ export type IndexerEnv = DbEnv & {
   AI?: AiBinding;
   VECTORIZE?: VectorIndexBinding;
   OPENAI_API_KEY?: string;
+  OPENAI_BASE_URL?: string;
   ANTHROPIC_API_KEY?: string;
+  ANTHROPIC_BASE_URL?: string;
   GOOGLE_API_KEY?: string;
+  GOOGLE_BASE_URL?: string;
+  TAKOS_DEFAULT_MODEL?: string;
+  TAKOS_ALLOWED_MODELS?: string;
   GIT_OBJECTS?: ObjectStoreBinding;
   TAKOS_OFFLOAD?: ObjectStoreBinding;
   TENANT_SOURCE?: ObjectStoreBinding;

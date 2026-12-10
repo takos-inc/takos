@@ -1,7 +1,7 @@
 /** Read the durable Run and its current execution context. */
 
 import { getDb } from "../../../infra/db/index.ts";
-import { runs, threads } from "../../../infra/db/schema.ts";
+import { accounts, runs, threads } from "../../../infra/db/schema.ts";
 import { eq } from "drizzle-orm";
 import {
   AuthorizationError,
@@ -9,6 +9,11 @@ import {
 } from "@takos/worker-platform-utils/errors";
 import type { SelectOf } from "../../../shared/types/drizzle-utils.ts";
 import type { Env } from "../../../shared/types/index.ts";
+import {
+  isModelBackend,
+  type ModelBackend,
+  normalizeModelId,
+} from "../agent/model-catalog.ts";
 import { resolveWorkspaceAuthority } from "../platform/capabilities.ts";
 
 export type RunBootstrap = {
@@ -19,6 +24,7 @@ export type RunBootstrap = {
   threadId: string;
   userId: string;
   agentType: string;
+  modelBackend?: ModelBackend;
 };
 
 export type RunBootstrapCapsuleContext = Pick<
@@ -206,6 +212,37 @@ export async function getRunBootstrap(
 
   const { userId } = await assertRunExecutionAccess(env, runId);
 
+  let modelBackend: ModelBackend | undefined;
+  try {
+    const [runModelRow, spaceModelRow] = await Promise.all([
+      db
+        .select({ model: runs.model })
+        .from(runs)
+        .where(eq(runs.id, runId))
+        .get(),
+      db
+        .select({
+          aiModel: accounts.aiModel,
+          modelBackend: accounts.modelBackend,
+        })
+        .from(accounts)
+        .where(eq(accounts.id, run.accountId))
+        .get(),
+    ]);
+    const normalizedRunModel = normalizeModelId(runModelRow?.model);
+    const normalizedSpaceModel = normalizeModelId(spaceModelRow?.aiModel);
+    if (
+      isModelBackend(spaceModelRow?.modelBackend) &&
+      (!normalizedRunModel ||
+        !normalizedSpaceModel ||
+        normalizedRunModel === normalizedSpaceModel)
+    ) {
+      modelBackend = spaceModelRow.modelBackend;
+    }
+  } catch {
+    // Minimal test schemas may omit runs.model or accounts.model_backend.
+  }
+
   return {
     status: run.status,
     spaceId: run.accountId,
@@ -213,5 +250,6 @@ export async function getRunBootstrap(
     threadId: run.threadId,
     userId,
     agentType: run.agentType,
+    ...(modelBackend ? { modelBackend } : {}),
   };
 }

@@ -659,6 +659,9 @@ export async function executeAgentRun(
       env,
       runId,
       model: trimmedModel,
+      ...(bootstrap.modelBackend
+        ? { preferredBackend: bootstrap.modelBackend }
+        : {}),
     });
     const backend = deps.createBackend({
       backend: credential.backend,

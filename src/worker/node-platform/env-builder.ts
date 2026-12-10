@@ -92,6 +92,7 @@ import {
   collectImplicitForwardTargets,
 } from "./resolvers/dispatch-resolver.ts";
 import { resolveRuntimeHostBinding } from "./resolvers/runtime-host-resolver.ts";
+import { resolveStaticAssetsBinding } from "./resolvers/assets-resolver.ts";
 
 // ---------------------------------------------------------------------------
 // Local development placeholder defaults
@@ -459,6 +460,7 @@ export async function disposeNodePlatformState(
 export async function createNodeWebEnv(): Promise<Env> {
   const { shared, config } = await getInitializedState();
   const runtimeHost = resolveRuntimeHostBinding();
+  const staticAssets = resolveStaticAssetsBinding();
 
   return {
     DB: shared.db,
@@ -564,9 +566,29 @@ export async function createNodeWebEnv(): Promise<Env> {
     TAKOS_INTERNAL_API_SECRET: config.TAKOS_INTERNAL_API_SECRET,
     AI: shared.aiBinding,
     VECTORIZE: shared.vectorizeBinding,
+    ...(staticAssets ? { ASSETS: staticAssets } : {}),
     OPENAI_API_KEY: optionalEnv("OPENAI_API_KEY"),
+    OPENAI_BASE_URL: optionalEnv("OPENAI_BASE_URL"),
     ANTHROPIC_API_KEY: optionalEnv("ANTHROPIC_API_KEY"),
+    ANTHROPIC_BASE_URL: optionalEnv("ANTHROPIC_BASE_URL"),
     GOOGLE_API_KEY: optionalEnv("GOOGLE_API_KEY"),
+    GOOGLE_BASE_URL: optionalEnv("GOOGLE_BASE_URL"),
+    TAKOS_DEFAULT_MODEL: optionalEnv("TAKOS_DEFAULT_MODEL"),
+    TAKOS_ALLOWED_MODELS: optionalEnv("TAKOS_ALLOWED_MODELS"),
+    MODEL_CONTEXT_WINDOWS: optionalEnv("MODEL_CONTEXT_WINDOWS"),
+    TAKOS_AGENT_ALLOW_SHARED_PROVIDER_KEY: optionalEnv(
+      "TAKOS_AGENT_ALLOW_SHARED_PROVIDER_KEY",
+    ),
+    TAKOS_AGENT_TOOL_ALLOWLIST: optionalEnv("TAKOS_AGENT_TOOL_ALLOWLIST"),
+    TAKOS_AGENT_MAX_TOOL_ROUNDS: optionalEnv("TAKOS_AGENT_MAX_TOOL_ROUNDS"),
+    TAKOS_AGENT_MAX_GRAPH_STEPS: optionalEnv("TAKOS_AGENT_MAX_GRAPH_STEPS"),
+    AGENT_TEMPERATURE: optionalEnv("AGENT_TEMPERATURE"),
+    TAKOS_AGENT_HEARTBEAT_INTERVAL_MS: optionalEnv(
+      "TAKOS_AGENT_HEARTBEAT_INTERVAL_MS",
+    ),
+    TAKOS_AGENT_RUN_LEASE_POLL_INTERVAL_MS: optionalEnv(
+      "TAKOS_AGENT_RUN_LEASE_POLL_INTERVAL_MS",
+    ),
     TURNSTILE_SECRET_KEY: optionalEnv("TURNSTILE_SECRET_KEY"),
     AUDIT_IP_HASH_KEY: optionalEnv("AUDIT_IP_HASH_KEY"),
     // SSE notifier is a Node-only service, not part of the provider Env type.

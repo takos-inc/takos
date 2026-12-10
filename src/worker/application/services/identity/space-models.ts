@@ -4,6 +4,7 @@ import { BadRequestError } from "@takos/worker-platform-utils/errors";
 import {
   getModelBackend,
   isModelSelectable,
+  MODEL_BACKENDS,
   type ModelBackend,
   type ModelCatalog,
   normalizeModelId,
@@ -14,14 +15,13 @@ export { getWorkspaceModelSettings, spaceModelDeps } from "./space-crud-read.ts"
 
 interface SelectableWorkspaceModel {
   model: string;
+  backend: ModelBackend;
   catalog: ModelCatalog;
 }
 
-const VALID_MODEL_BACKENDS: readonly ModelBackend[] = ["openai", "anthropic", "google"];
-
 export function parseWorkspaceModelBackend(input: string): ModelBackend {
   const backend = input.toLowerCase().trim() as ModelBackend;
-  if (!VALID_MODEL_BACKENDS.includes(backend)) {
+  if (!MODEL_BACKENDS.includes(backend)) {
     throw new BadRequestError("Invalid model backend");
   }
   return backend;
@@ -30,28 +30,46 @@ export function parseWorkspaceModelBackend(input: string): ModelBackend {
 export async function validateSelectableWorkspaceModel(
   env: Parameters<typeof resolveModelCatalog>[0],
   requestedModel: string,
+  requestedBackend?: string,
 ): Promise<SelectableWorkspaceModel> {
   const model = normalizeModelId(requestedModel);
   if (!model) {
     throw new BadRequestError("Invalid model");
   }
-  const catalog = await resolveModelCatalog(env);
-  if (!isModelSelectable(catalog, model)) {
+  const explicitBackend = requestedBackend
+    ? parseWorkspaceModelBackend(requestedBackend)
+    : undefined;
+  const catalog = await resolveModelCatalog(env, {
+    currentModel: model,
+    currentBackend: explicitBackend,
+  });
+
+  const targetBackend = explicitBackend ??
+    MODEL_BACKENDS.find((candidate) =>
+      catalog.availableModelsByBackend[candidate].some(
+        (opt) => opt.id === model && !opt.disabled,
+      ) &&
+      (catalog.configuredBackends.length === 0 ||
+        catalog.configuredBackends.includes(candidate)),
+    ) ??
+    getModelBackend(model);
+
+  if (!isModelSelectable(catalog, model, targetBackend)) {
     throw new BadRequestError("Model is not available");
   }
-  return { model, catalog };
+  return { model, backend: targetBackend, catalog };
 }
 
 export function chooseWorkspaceModel(
   selection: SelectableWorkspaceModel,
   requestedBackend?: string,
-): SelectableWorkspaceModel & { backend: ModelBackend } {
-  const inferredBackend = getModelBackend(selection.model);
-  const backend = requestedBackend
-    ? parseWorkspaceModelBackend(requestedBackend)
-    : inferredBackend;
-  if (backend !== inferredBackend) {
-    throw new BadRequestError("Model backend does not match model");
+): SelectableWorkspaceModel {
+  if (!requestedBackend) {
+    return selection;
+  }
+  const backend = parseWorkspaceModelBackend(requestedBackend);
+  if (!isModelSelectable(selection.catalog, selection.model, backend)) {
+    throw new BadRequestError("Model is not available for selected backend");
   }
   return { ...selection, backend };
 }

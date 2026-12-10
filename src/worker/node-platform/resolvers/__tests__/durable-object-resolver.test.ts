@@ -286,3 +286,51 @@ test("Node SessionDO resolver disposal cancels pending alarm timers", async () =
     else setEnv("NODE_ENV", previousNodeEnvironment);
   }
 });
+
+test("Node SessionDO alarm clamps >24.8-day delays without busy-spinning", async () => {
+  const now = Date.UTC(2026, 0, 1, 0, 0, 0);
+  const previousDisable = getEnv("TAKOS_DISABLE_REDIS_EXTERNALS");
+  const previousEnvironment = getEnv("ENVIRONMENT");
+  const previousNodeEnvironment = getEnv("NODE_ENV");
+  jest.useFakeTimers({ now });
+
+  let sessionStore:
+    | (ReturnType<typeof resolveDurableObject> & { dispose?: () => void })
+    | undefined;
+  try {
+    setEnv("TAKOS_DISABLE_REDIS_EXTERNALS", "1");
+    deleteEnv("ENVIRONMENT");
+    deleteEnv("NODE_ENV");
+    sessionStore = resolveDurableObject("session", null, null) as
+      | (ReturnType<typeof resolveDurableObject> & { dispose?: () => void });
+
+    const thirtyFiveDaysMs = 35 * 24 * 60 * 60 * 1000;
+    const farState: OIDCState = {
+      state: "state-far-expiry",
+      nonce: "nonce-far-expiry",
+      code_verifier: "verifier-far-expiry",
+      return_to: "/",
+      expires_at: now + thirtyFiveDaysMs,
+    };
+    await createOIDCState(sessionStore, farState);
+
+    // Advancing 10 seconds must NOT trigger a 1ms overflow busy-spin or delete the entry.
+    jest.advanceTimersByTime(10_000);
+    await expect(getOIDCState(sessionStore, farState.state)).resolves.toEqual(
+      farState,
+    );
+
+    // Advancing past the first 24.8-day clamped hop re-arms cleanly, and advancing past 35 days expires it.
+    jest.advanceTimersByTime(thirtyFiveDaysMs);
+    await expect(getOIDCState(sessionStore, farState.state)).resolves.toBe(null);
+  } finally {
+    sessionStore?.dispose?.();
+    jest.useRealTimers();
+    if (previousDisable === undefined) deleteEnv("TAKOS_DISABLE_REDIS_EXTERNALS");
+    else setEnv("TAKOS_DISABLE_REDIS_EXTERNALS", previousDisable);
+    if (previousEnvironment === undefined) deleteEnv("ENVIRONMENT");
+    else setEnv("ENVIRONMENT", previousEnvironment);
+    if (previousNodeEnvironment === undefined) deleteEnv("NODE_ENV");
+    else setEnv("NODE_ENV", previousNodeEnvironment);
+  }
+});

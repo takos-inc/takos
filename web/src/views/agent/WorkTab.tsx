@@ -24,7 +24,7 @@ import {
 } from "./work/task-work-types.ts";
 import {
   ensureModelOption,
-  getModelsForModelBackend,
+  getAllSelectableModels,
 } from "./work/task-work-utils.ts";
 
 const INITIAL_FORM_STATE: TaskFormState = {
@@ -299,9 +299,13 @@ export function WorkTab(props: { spaceId: string }) {
 
   const availableModels = createMemo(() => {
     const ms = modelSettings();
-    const models = getModelsForModelBackend(ms, ms?.model_backend || "openai");
+    const models = getAllSelectableModels(ms);
     const resolved = models.length > 0 ? models : [...FALLBACK_MODELS];
-    return ensureModelOption(resolved, form().model);
+    return ensureModelOption(
+      resolved,
+      form().model,
+      ms?.allows_custom_model ?? true,
+    );
   });
 
   return (

@@ -155,7 +155,7 @@ export function createSqlWorkspacePersistence(
           slug: workspace.slug,
           description: workspace.description,
           ownerAccountId: principalId,
-          aiModel: "gpt-5.5",
+          aiModel: "gpt-5.4",
           modelBackend: "openai",
           securityPosture: workspace.securityPosture,
           createdAt: workspace.createdAt,

@@ -81,6 +81,21 @@ export const agent = {
 
   // Model Settings
   modelBackend: "Model Backend",
+  modelProvider: "AI Provider",
+  modelProviderOpenai: "OpenAI / Compatible",
+  modelProviderAnthropic: "Anthropic",
+  modelProviderGoogle: "Google Gemini",
+  providerConfigured: "Configured",
+  providerNotConfigured: "Not configured",
+  providerNotConfiguredHint:
+    "Set this provider's API key in your deployment environment to use its models.",
+  presetModels: "Available Models",
+  customModelId: "Custom Model ID",
+  customModelPlaceholder: "e.g. anthropic/claude-sonnet-4.6 or qwen2.5-coder:32b",
+  customModelHint:
+    "Enter any model ID supported by the selected provider or OpenAI-compatible gateway (OpenRouter, Ollama, LiteLLM).",
+  customModelRestrictedHint:
+    "Custom model IDs are restricted by the deployment model allowlist.",
   saveModelSettings: "Save Model Settings",
   modelSettingsSaved: "Model settings saved",
   modelSettingsFailed: "Failed to save model settings",

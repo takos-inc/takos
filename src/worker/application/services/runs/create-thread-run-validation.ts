@@ -1,7 +1,11 @@
 import type { SqlDatabaseBinding } from "../../../shared/types/bindings.ts";
 import {
   DEFAULT_MODEL_ID,
+  getConfiguredBackends,
+  getModelBackend,
+  isModelBackend,
   normalizeModelId,
+  resolveDefaultModel,
   resolveExecutionModel,
 } from "../agent/model-catalog.ts";
 import type { AiEnv } from "../../../shared/types/env.ts";
@@ -132,9 +136,19 @@ export async function resolveRunModel(
     db,
     spaceId,
   );
+  const configured = getConfiguredBackends(env);
+  let fallbackSpaceModel = spaceModel?.aiModel ?? undefined;
+  if (!requestedModel && fallbackSpaceModel && configured.length > 0) {
+    const savedBackend = isModelBackend(spaceModel?.modelBackend)
+      ? spaceModel.modelBackend
+      : getModelBackend(fallbackSpaceModel);
+    if (!configured.includes(savedBackend)) {
+      fallbackSpaceModel = undefined;
+    }
+  }
   const resolvedModel =
     requestedModel ||
-    spaceModel?.aiModel ||
-    createThreadRunValidationDeps.defaultModelId;
+    fallbackSpaceModel ||
+    resolveDefaultModel(env).model;
   return resolveExecutionModel(env, validateModel(resolvedModel));
 }

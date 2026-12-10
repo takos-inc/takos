@@ -1,8 +1,16 @@
 import { requireOperatorAiMembership } from "../platform/operator-ai-authorization.ts";
 import { accounts, getDb, messages, runs, threads } from "../../../infra/db/index.ts";
 import { and, asc, desc, eq, gt, inArray } from "drizzle-orm";
-import { getBackendFromModel, LLMClient } from "./llm.ts";
-import { DEFAULT_MODEL_ID } from "./model-catalog.ts";
+import {
+  getBackendFromModel,
+  LLMClient,
+  readLlmApiKey,
+  readLlmBaseUrl,
+} from "./llm.ts";
+import {
+  isModelBackend,
+  resolveDefaultModel,
+} from "./model-catalog.ts";
 import { logWarn } from "../../../shared/utils/logger.ts";
 
 import {
@@ -80,26 +88,25 @@ async function buildUpdatedThreadSummary(params: {
   const space = await db
     .select({
       aiModel: accounts.aiModel,
+      modelBackend: accounts.modelBackend,
     })
     .from(accounts)
     .where(eq(accounts.id, spaceId))
     .get();
 
-  const preferredModel = space?.aiModel || DEFAULT_MODEL_ID;
-  const backend = getBackendFromModel(preferredModel);
+  const fallbackChoice = resolveDefaultModel(env);
+  const preferredModel = space?.aiModel || fallbackChoice.model;
+  const preferredBackend = isModelBackend(space?.modelBackend)
+    ? space.modelBackend
+    : getBackendFromModel(preferredModel);
 
-  const backendKeyMap: Record<string, string | undefined> = {
-    openai: env.OPENAI_API_KEY,
-    anthropic: env.ANTHROPIC_API_KEY,
-    google: env.GOOGLE_API_KEY,
-  };
-  const backendKey = backendKeyMap[backend];
-  const model = backendKey ? preferredModel : DEFAULT_MODEL_ID;
-  const apiKey =
-    backendKey ||
-    env.OPENAI_API_KEY ||
-    env.ANTHROPIC_API_KEY ||
-    env.GOOGLE_API_KEY;
+  const preferredKey = readLlmApiKey(env, preferredBackend);
+  const fallbackKey = readLlmApiKey(env, fallbackChoice.backend);
+  const effectiveBackend = preferredKey
+    ? preferredBackend
+    : fallbackChoice.backend;
+  const model = preferredKey ? preferredModel : fallbackChoice.model;
+  const apiKey = preferredKey || fallbackKey;
   if (!apiKey) {
     logWarn(
       `No LLM API key available for summary update: ws=${spaceId} thread=${threadId}`,
@@ -111,7 +118,8 @@ async function buildUpdatedThreadSummary(params: {
   const llm = new LLMClient({
     apiKey,
     model,
-    baseUrl: env.OPENAI_BASE_URL,
+    backend: effectiveBackend,
+    baseUrl: readLlmBaseUrl(env, effectiveBackend),
     anthropicApiKey: env.ANTHROPIC_API_KEY,
     googleApiKey: env.GOOGLE_API_KEY,
     maxTokens: 1200,

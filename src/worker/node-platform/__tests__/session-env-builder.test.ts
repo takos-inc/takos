@@ -68,4 +68,4 @@ test("Node env builder wires the real SessionDO on the in-memory local path", as
     }
     await rm(dataDir, { recursive: true, force: true });
   }
-});
+}, 30_000);

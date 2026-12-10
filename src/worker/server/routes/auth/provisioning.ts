@@ -153,7 +153,7 @@ export async function provisionOidcUser(
     // site (`identity/space-crud-write.ts`). The DB-level default is a legacy
     // literal that is not present in the model catalog and must not be relied
     // on. See schema-accounts.ts.
-    aiModel: "gpt-5.5",
+    aiModel: "gpt-5.4",
     createdAt: timestamp,
     updatedAt: timestamp,
   });

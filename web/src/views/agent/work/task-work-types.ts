@@ -17,6 +17,8 @@ export interface ModelSettings {
   ai_model?: string;
   model?: string;
   model_backend?: string;
+  configured_backends?: ("openai" | "anthropic" | "google")[];
+  allows_custom_model?: boolean;
   available_models: {
     openai: ModelOption[];
     anthropic: ModelOption[];

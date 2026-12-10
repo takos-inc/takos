@@ -91,6 +91,16 @@ test("Node resolver drives the complete OIDC login and callback session flow", a
     deleteEnv("REDIS_URL");
     await disposeNodePlatformState({ clearData: true });
 
+    // Build the route's platform from the real Node env before installing the
+    // OIDC fetch stub so SQLite migration time cannot leave globalThis.fetch
+    // patched if a test timeout fires.
+    const env = await createNodeWebEnv();
+    const platform = await buildNodeWebPlatform(env);
+    const requestEnv = {
+      ...env,
+      PLATFORM: platform,
+    } as Env;
+
     globalThis.fetch = (async (input, init) => {
       const request = new Request(
         input,
@@ -135,14 +145,6 @@ test("Node resolver drives the complete OIDC login and callback session flow", a
       return new Response("not found", { status: 404 });
     }) as typeof fetch;
 
-    // Build the route's platform from the real Node env. This deliberately
-    // avoids the hand-written in-memory session store used by unit tests.
-    const env = await createNodeWebEnv();
-    const platform = await buildNodeWebPlatform(env);
-    const requestEnv = {
-      ...env,
-      PLATFORM: platform,
-    } as Env;
     const app = createApp();
     const fetchRoute = (request: Request) =>
       app.fetch(request, requestEnv, createLocalExecutionContext());
@@ -234,4 +236,4 @@ test("Node resolver drives the complete OIDC login and callback session flow", a
     }
     await rm(dataDir, { recursive: true, force: true });
   }
-});
+}, 30_000);

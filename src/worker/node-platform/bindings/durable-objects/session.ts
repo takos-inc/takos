@@ -8,6 +8,11 @@ import type {
 
 type TimerHandle = ReturnType<typeof setTimeout>;
 
+// Maximum signed 32-bit delay accepted by Node/Bun setTimeout (~24.8 days).
+// Clamping prevents TimeoutOverflowWarning (which resets delay to 1ms and
+// causes runAlarm() to busy-spin whenever a 30-day session alarm is armed).
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
+
 type DisposableDurableObjectNamespace = DurableObjectNamespace & {
   dispose(): void;
 };
@@ -143,7 +148,7 @@ class SessionMemoryState implements DurableObjectStateBinding {
     // is strictly less than `Date.now()`. If an alarm is re-scheduled for the
     // current tick, a one-millisecond floor prevents a zero-delay spin while
     // still preserving the provider's at-least-once alarm semantics.
-    const timerDelay = delay === 0 ? 1 : delay;
+    const timerDelay = delay === 0 ? 1 : Math.min(delay, MAX_TIMER_DELAY_MS);
     const timer = setTimeout(() => {
       // A timer callback can already be queued when a caller re-arms the
       // alarm. Do not clear the newer timer handle or enqueue a stale alarm in

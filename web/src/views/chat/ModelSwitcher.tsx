@@ -1,7 +1,10 @@
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import {
   getModelLabel,
+  MODEL_BACKEND_LABELS,
+  MODEL_BACKENDS,
   MODEL_OPTIONS,
+  type ModelBackend,
   type ModelSelectOption,
 } from "../../lib/modelCatalog.ts";
 import { Icons } from "../../lib/Icons.tsx";
@@ -17,6 +20,26 @@ interface ModelSwitcherProps {
 export function ModelSwitcher(props: ModelSwitcherProps) {
   const { t } = useI18n();
   const models = () => (props.models?.length ? props.models : MODEL_OPTIONS);
+
+  const groupedModels = createMemo(() => {
+    const list = models();
+    const byBackend = new Map<ModelBackend, ModelSelectOption[]>();
+    for (const opt of list) {
+      if (!opt.backend) continue;
+      const group = byBackend.get(opt.backend) ?? [];
+      group.push(opt);
+      byBackend.set(opt.backend, group);
+    }
+    if (byBackend.size <= 1) return null;
+    return MODEL_BACKENDS
+      .filter((backend) => (byBackend.get(backend)?.length ?? 0) > 0)
+      .map((backend) => ({
+        backend,
+        label: MODEL_BACKEND_LABELS[backend],
+        options: byBackend.get(backend) ?? [],
+      }));
+  });
+
   return (
     <Show
       when={props.onModelChange}
@@ -34,17 +57,42 @@ export function ModelSwitcher(props: ModelSwitcherProps) {
           aria-label={t("selectModel")}
           class="appearance-none min-h-[44px] md:min-h-0 max-w-full min-w-0 truncate bg-transparent text-base font-semibold text-zinc-900 dark:text-zinc-100 pr-6 rounded-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-100 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <For each={models()}>
-            {(opt) => (
-              <option
-                value={opt.id}
-                disabled={opt.disabled}
-                class="bg-white dark:bg-zinc-900 text-base font-normal"
-              >
-                {opt.label}
-              </option>
+          <Show
+            when={groupedModels()}
+            fallback={
+              <For each={models()}>
+                {(opt) => (
+                  <option
+                    value={opt.id}
+                    disabled={opt.disabled}
+                    class="bg-white dark:bg-zinc-900 text-base font-normal"
+                  >
+                    {opt.label}
+                  </option>
+                )}
+              </For>
+            }
+          >
+            {(groups) => (
+              <For each={groups()}>
+                {(group) => (
+                  <optgroup label={group.label}>
+                    <For each={group.options}>
+                      {(opt) => (
+                        <option
+                          value={opt.id}
+                          disabled={opt.disabled}
+                          class="bg-white dark:bg-zinc-900 text-base font-normal"
+                        >
+                          {opt.label}
+                        </option>
+                      )}
+                    </For>
+                  </optgroup>
+                )}
+              </For>
             )}
-          </For>
+          </Show>
         </select>
         <div class="absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none text-zinc-500 dark:text-zinc-400">
           <Icons.ChevronDown class="w-4 h-4" />

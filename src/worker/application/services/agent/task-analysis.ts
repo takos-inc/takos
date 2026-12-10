@@ -72,12 +72,14 @@ export async function analyzeTask(
     tools: string[];
     apiKey: string;
     model?: string;
+    backend?: "openai" | "anthropic" | "google";
     baseUrl?: string;
   },
 ): Promise<TaskPlan> {
   const llm = new taskAnalysisDeps.LLMClient({
     apiKey: context.apiKey,
     ...(context.model ? { model: context.model } : undefined),
+    ...(context.backend ? { backend: context.backend } : undefined),
     ...(context.baseUrl ? { baseUrl: context.baseUrl } : undefined),
   });
 

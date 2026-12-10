@@ -96,6 +96,49 @@ function openAiChatCompletionsUrl(baseUrl?: string): string {
     : `${normalized}/chat/completions`;
 }
 
+export function anthropicMessagesUrl(baseUrl?: string): string {
+  const trimmed = baseUrl?.trim();
+  if (!trimmed) return "https://api.anthropic.com/v1/messages";
+
+  const parsed = new URL(trimmed);
+  if (parsed.username || parsed.password) {
+    throw new Error("ANTHROPIC_BASE_URL must not embed credentials");
+  }
+  const normalized = parsed.toString().replace(/\/+$/, "");
+  if (normalized.endsWith("/messages")) {
+    return normalized;
+  }
+  if (normalized.endsWith("/v1")) {
+    return `${normalized}/messages`;
+  }
+  return `${normalized}/v1/messages`;
+}
+
+export function googleGenerateContentUrl(
+  model: string,
+  baseUrl?: string,
+): string {
+  const cleanModel = model.replace(/^models\//i, "");
+  const encodedModel = encodeURIComponent(cleanModel);
+  const trimmed = baseUrl?.trim();
+  if (!trimmed) {
+    return `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent`;
+  }
+
+  const parsed = new URL(trimmed);
+  if (parsed.username || parsed.password) {
+    throw new Error("GOOGLE_BASE_URL must not embed credentials");
+  }
+  const normalized = parsed.toString().replace(/\/+$/, "");
+  if (normalized.endsWith("/models")) {
+    return `${normalized}/${encodedModel}:generateContent`;
+  }
+  if (normalized.endsWith("/v1beta") || normalized.endsWith("/v1")) {
+    return `${normalized}/models/${encodedModel}:generateContent`;
+  }
+  return `${normalized}/v1beta/models/${encodedModel}:generateContent`;
+}
+
 /** Extract and concatenate system messages; return the rest unchanged. */
 function extractSystem(msgs: AgentMessage[]): {
   system: string;
@@ -485,7 +528,7 @@ class AnthropicBackend implements LLMBackend {
       };
     };
     const d = await llmFetch<Res>(
-      "https://api.anthropic.com/v1/messages",
+      anthropicMessagesUrl(this.cfg.baseUrl),
       { "x-api-key": this.cfg.apiKey, "anthropic-version": "2023-06-01" },
       body,
       "Anthropic",
@@ -512,7 +555,7 @@ class AnthropicBackend implements LLMBackend {
     return respond(
       text,
       tc,
-      d.stop_reason === "tool_use"
+      d.stop_reason === "tool_use" || tc.length > 0
         ? "tool_calls"
         : d.stop_reason === "max_tokens"
           ? "length"
@@ -624,7 +667,7 @@ class GoogleBackend implements LLMBackend {
       };
     };
     const d = await llmFetch<Res>(
-      `https://generativelanguage.googleapis.com/v1beta/models/${this.cfg.model}:generateContent`,
+      googleGenerateContentUrl(this.cfg.model, this.cfg.baseUrl),
       { "x-goog-api-key": this.cfg.apiKey },
       body,
       "Google",
@@ -649,14 +692,18 @@ class GoogleBackend implements LLMBackend {
         tc.push({
           id: `call_${crypto.randomUUID()}`,
           name: p.functionCall.name,
-          arguments: p.functionCall.args as Record<string, unknown>,
+          arguments: (p.functionCall.args ?? {}) as Record<string, unknown>,
         });
       }
     }
     return respond(
       text,
       tc,
-      cand.finishReason === "STOP" ? "stop" : tc.length ? "tool_calls" : "stop",
+      tc.length > 0
+        ? "tool_calls"
+        : cand.finishReason === "MAX_TOKENS"
+          ? "length"
+          : "stop",
       d.usageMetadata?.promptTokenCount || 0,
       d.usageMetadata?.candidatesTokenCount || 0,
       d.usageMetadata?.cachedContentTokenCount ?? 0,

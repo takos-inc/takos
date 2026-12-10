@@ -265,10 +265,14 @@ export function ChatView(props: ChatViewProps) {
 
   const handleModelChange = async (model: string) => {
     setSelectedModel(model);
+    const matchedBackend = availableModels().find((opt) => opt.id === model)
+      ?.backend;
     try {
       const res = await exactRpc.spaces[":spaceId"].model.$patch({
         param: { spaceId: spaceId() },
-        json: { model },
+        json: matchedBackend
+          ? { model, model_backend: matchedBackend }
+          : { model },
       });
       await rpcJson(res);
     } catch (err) {

@@ -3,8 +3,11 @@ import { exactRpc, rpcJson } from "../../../lib/rpc.ts";
 import {
   DEFAULT_MODEL_ID,
   FALLBACK_MODELS,
+  flattenAvailableModels,
+  inferModelBackend,
+  isModelBackend,
+  type ModelBackend,
   type ModelSelectOption,
-  toModelSelectOption,
 } from "../../../lib/modelCatalog.ts";
 
 export interface UseChatModelSelectionOptions {
@@ -15,7 +18,11 @@ export interface UseChatModelSelectionOptions {
 export interface UseChatModelSelectionResult {
   availableModels: Accessor<ModelSelectOption[]>;
   selectedModel: Accessor<string>;
+  selectedBackend: Accessor<ModelBackend>;
+  configuredBackends: Accessor<ModelBackend[]>;
+  allowsCustomModel: Accessor<boolean>;
   setSelectedModel: (model: string) => void;
+  getBackendForModel: (modelId: string) => ModelBackend;
   fetchSpaceModels: () => Promise<void>;
 }
 
@@ -26,9 +33,22 @@ export function useChatModelSelection({
   const [selectedModel, setSelectedModel] = createSignal<string>(
     initialModel?.() ?? DEFAULT_MODEL_ID,
   );
+  const [selectedBackend, setSelectedBackend] = createSignal<ModelBackend>(
+    inferModelBackend(initialModel?.() ?? DEFAULT_MODEL_ID),
+  );
+  const [configuredBackends, setConfiguredBackends] = createSignal<
+    ModelBackend[]
+  >([]);
+  const [allowsCustomModel, setAllowsCustomModel] = createSignal<boolean>(true);
   const [availableModels, setAvailableModels] = createSignal<
     ModelSelectOption[]
   >([...FALLBACK_MODELS]);
+
+  const getBackendForModel = (modelId: string): ModelBackend => {
+    const match = availableModels().find((opt) => opt.id === modelId);
+    if (match?.backend) return match.backend;
+    return inferModelBackend(modelId);
+  };
 
   const loadSpaceModels = async (
     currentSpaceId: string,
@@ -41,22 +61,37 @@ export function useChatModelSelection({
       });
       const data = await rpcJson(res, { isCurrent: () => !isCancelled?.() });
 
-      const modelBackend = data.model_backend || "openai";
-      let raw: typeof data.available_models.openai | undefined;
-      if (modelBackend === "anthropic") {
-        raw = data.available_models?.anthropic;
-      } else if (modelBackend === "google") {
-        raw = data.available_models?.google;
-      } else {
-        raw = data.available_models?.openai;
-      }
+      const activeBackend: ModelBackend = isModelBackend(data.model_backend)
+        ? data.model_backend
+        : "openai";
+      const configured = (data.configured_backends ?? []).filter(
+        isModelBackend,
+      );
+      const allowsCustom = data.allows_custom_model ?? true;
 
-      const models = (raw || [])
-        .map((entry) => toModelSelectOption(entry))
-        .filter((entry) => entry.id);
+      const models = flattenAvailableModels(
+        data.available_models,
+        configured,
+        activeBackend,
+      );
 
       const resolvedModels = models.length > 0 ? models : [...FALLBACK_MODELS];
+      const desiredModel = data.ai_model || data.model;
+      if (
+        desiredModel &&
+        !resolvedModels.some((model) => model.id === desiredModel)
+      ) {
+        resolvedModels.unshift({
+          id: desiredModel,
+          label: desiredModel,
+          backend: activeBackend,
+          disabled: !allowsCustom,
+        });
+      }
+
       if (isCancelled?.()) return;
+      setConfiguredBackends(configured);
+      setAllowsCustomModel(allowsCustom);
       setAvailableModels(resolvedModels);
 
       const resolvedIds = resolvedModels.map((model) => model.id);
@@ -66,20 +101,24 @@ export function useChatModelSelection({
       if (seedModel && resolvedIds.includes(seedModel)) {
         if (isCancelled?.()) return;
         setSelectedModel(seedModel);
+        setSelectedBackend(
+          resolvedModels.find((m) => m.id === seedModel)?.backend ??
+            activeBackend,
+        );
+      } else if (desiredModel && resolvedIds.includes(desiredModel)) {
+        if (isCancelled?.()) return;
+        setSelectedModel(desiredModel);
+        setSelectedBackend(activeBackend);
       } else {
-        const desiredModel = data.ai_model || data.model;
-        if (desiredModel && resolvedIds.includes(desiredModel)) {
-          if (isCancelled?.()) return;
-          setSelectedModel(desiredModel);
-        } else {
-          if (isCancelled?.()) return;
-          setSelectedModel((
-            prev,
-          ) =>
-            resolvedIds.includes(prev)
-              ? prev
-              : (selectableIds[0] ?? resolvedModels[0].id));
-        }
+        if (isCancelled?.()) return;
+        const nextModel = resolvedIds.includes(selectedModel())
+          ? selectedModel()
+          : (selectableIds[0] ?? resolvedModels[0].id);
+        setSelectedModel(nextModel);
+        setSelectedBackend(
+          resolvedModels.find((m) => m.id === nextModel)?.backend ??
+            activeBackend,
+        );
       }
     } catch (err) {
       if (isCancelled?.()) return;
@@ -108,7 +147,11 @@ export function useChatModelSelection({
   return {
     availableModels,
     selectedModel,
+    selectedBackend,
+    configuredBackends,
+    allowsCustomModel,
     setSelectedModel,
+    getBackendForModel,
     fetchSpaceModels,
   };
 }

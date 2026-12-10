@@ -75,7 +75,8 @@ async function getSpaceModelFallback(
 ): Promise<SpaceModelLookup | null> {
   const row = await db.prepare(`
     SELECT
-      ai_model AS aiModel
+      ai_model AS aiModel,
+      model_backend AS modelBackend
     FROM accounts
     WHERE id = ?
     LIMIT 1
@@ -87,6 +88,7 @@ async function getSpaceModelFallback(
 
   return {
     aiModel: row.aiModel ?? null,
+    modelBackend: row.modelBackend ?? null,
   };
 }
 
@@ -98,7 +100,10 @@ export async function getSpaceModel(
   return withDrizzleInvalidArrayBufferFallback(
     "space model lookup",
     async () => {
-      const row = await db.select({ aiModel: accounts.aiModel })
+      const row = await db.select({
+        aiModel: accounts.aiModel,
+        modelBackend: accounts.modelBackend,
+      })
         .from(accounts)
         .where(eq(accounts.id, spaceId))
         .get();
@@ -107,6 +112,7 @@ export async function getSpaceModel(
       }
       return {
         aiModel: row.aiModel ?? null,
+        modelBackend: row.modelBackend ?? null,
       };
     },
     () => getSpaceModelFallback(dbBinding, spaceId),

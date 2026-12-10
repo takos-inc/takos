@@ -28,6 +28,20 @@ export function readLlmApiKey(
   }
 }
 
+export function readLlmBaseUrl(
+  env: Pick<AiEnv, "OPENAI_BASE_URL" | "ANTHROPIC_BASE_URL" | "GOOGLE_BASE_URL">,
+  backend: ModelBackend,
+): string | undefined {
+  switch (backend) {
+    case "openai":
+      return env.OPENAI_BASE_URL;
+    case "anthropic":
+      return env.ANTHROPIC_BASE_URL;
+    case "google":
+      return env.GOOGLE_BASE_URL;
+  }
+}
+
 export interface LLMConfig {
   apiKey: string;
   model?: string;
@@ -103,7 +117,9 @@ export function createLLMClientFromEnv(env: {
   OPENAI_API_KEY?: string;
   OPENAI_BASE_URL?: string;
   ANTHROPIC_API_KEY?: string;
+  ANTHROPIC_BASE_URL?: string;
   GOOGLE_API_KEY?: string;
+  GOOGLE_BASE_URL?: string;
   AI_MODEL?: string;
   AI_BACKEND?: string;
 }): LLMClient {
@@ -113,20 +129,23 @@ export function createLLMClientFromEnv(env: {
 
   const keyMap: Record<
     ModelBackend,
-    { key: string | undefined; label: string }
+    { key: string | undefined; baseUrl: string | undefined; label: string }
   > = {
     openai: {
       key: env.OPENAI_API_KEY,
+      baseUrl: env.OPENAI_BASE_URL,
       label:
         "OpenAI-compatible API key (OPENAI_API_KEY) is required for OpenAI-compatible models",
     },
     anthropic: {
       key: env.ANTHROPIC_API_KEY,
+      baseUrl: env.ANTHROPIC_BASE_URL,
       label:
         "Anthropic API key (ANTHROPIC_API_KEY) is required for Claude models",
     },
     google: {
       key: env.GOOGLE_API_KEY,
+      baseUrl: env.GOOGLE_BASE_URL,
       label: "Google API key (GOOGLE_API_KEY) is required for Gemini models",
     },
   };
@@ -139,7 +158,7 @@ export function createLLMClientFromEnv(env: {
     apiKey: entry.key,
     model,
     backend: backendType,
-    baseUrl: env.OPENAI_BASE_URL,
+    baseUrl: entry.baseUrl,
     anthropicApiKey: env.ANTHROPIC_API_KEY,
     googleApiKey: env.GOOGLE_API_KEY,
   });

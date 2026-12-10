@@ -81,6 +81,21 @@ export const agent = {
 
   // Model Settings
   modelBackend: "モデルバックエンド",
+  modelProvider: "AIプロバイダー",
+  modelProviderOpenai: "OpenAI / 互換",
+  modelProviderAnthropic: "Anthropic",
+  modelProviderGoogle: "Google Gemini",
+  providerConfigured: "設定済み",
+  providerNotConfigured: "未設定",
+  providerNotConfiguredHint:
+    "このプロバイダーのモデルを使用するには、デプロイ環境でAPIキーを設定してください。",
+  presetModels: "利用可能なモデル",
+  customModelId: "カスタムモデルID",
+  customModelPlaceholder: "例: anthropic/claude-sonnet-4.6 や qwen2.5-coder:32b",
+  customModelHint:
+    "選択したプロバイダーやOpenAI互換ゲートウェイ（OpenRouter、Ollama、LiteLLMなど）で使える任意のモデルIDを入力できます。",
+  customModelRestrictedHint:
+    "カスタムモデルIDはデプロイ環境の許可リストにより制限されています。",
   saveModelSettings: "モデル設定を保存",
   modelSettingsSaved: "モデル設定を保存しました",
   modelSettingsFailed: "モデル設定の保存に失敗しました",

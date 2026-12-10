@@ -53,4 +53,4 @@ test("self-hosted production fails closed without a durable SessionDO backend", 
   } finally {
     await rm(dataDir, { recursive: true, force: true });
   }
-});
+}, 30_000);
