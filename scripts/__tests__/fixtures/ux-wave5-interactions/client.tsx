@@ -5,7 +5,6 @@ import { Input } from "../../../../web/src/components/ui/Input.tsx";
 import { ConfirmDialog } from "../../../../web/src/components/common/ConfirmDialog.tsx";
 import { CreateMcpServerModal } from "../../../../web/src/views/hub/CreateMcpServerModal.tsx";
 import { GitUrlInstallModal } from "../../../../web/src/views/source/GitUrlInstallModal.tsx";
-import { CreateRepoModal } from "../../../../web/src/views/shared/repos/CreateRepoModal.tsx";
 import { ChatExportModal } from "../../../../web/src/views/chat/ChatExportModal.tsx";
 import { MemoryList } from "../../../../web/src/views/memory/MemoryList.tsx";
 import { StorageContextMenu } from "../../../../web/src/views/storage/StorageContextMenu.tsx";
@@ -50,16 +49,10 @@ const [gitInitial, setGitInitial] = createSignal<{
   ref?: string;
   modulePath?: string;
 }>({ url: "https://github.com/example/one.git", ref: "v1.0.0", modulePath: "." });
-const [showRepoModal, setShowRepoModal] = createSignal(false);
 const [showExportModal, setShowExportModal] = createSignal(false);
 const [showConfirm, setShowConfirm] = createSignal(false);
 const [showCtxMenu, setShowCtxMenu] = createSignal(false);
 
-let repoCreateHandler: (
-  name: string,
-  description: string,
-  visibility: "public" | "private",
-) => Promise<void> = async () => {};
 const exportedFormats: string[] = [];
 
 const dispose = render(() => {
@@ -127,14 +120,6 @@ const dispose = render(() => {
         onClose={() => setShowGitModal(false)}
       />
 
-      <Show when={showRepoModal()}>
-        <CreateRepoModal
-          onClose={() => setShowRepoModal(false)}
-          onCreate={(name, description, visibility) =>
-            repoCreateHandler(name, description, visibility)}
-        />
-      </Show>
-
       <ChatExportModal
         isOpen={showExportModal()}
         onClose={() => setShowExportModal(false)}
@@ -158,8 +143,6 @@ const host = globalThis as unknown as {
     setShowMcpModal: (open: boolean) => void;
     setShowGitModal: (open: boolean) => void;
     setGitInitial: (v: { url?: string; ref?: string; modulePath?: string }) => void;
-    setShowRepoModal: (open: boolean) => void;
-    setRepoCreateHandler: (fn: typeof repoCreateHandler) => void;
     setShowExportModal: (open: boolean) => void;
     exportedFormats: string[];
     setShowConfirm: (open: boolean) => void;
@@ -173,10 +156,6 @@ host.uxWave5Fixture = {
   setShowMcpModal,
   setShowGitModal,
   setGitInitial,
-  setShowRepoModal,
-  setRepoCreateHandler: (fn) => {
-    repoCreateHandler = fn;
-  },
   setShowExportModal,
   exportedFormats,
   setShowConfirm,

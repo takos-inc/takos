@@ -7,7 +7,6 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 COPY package.json bun.lock bunfig.toml tsconfig.json ./
-COPY shims ./shims
 COPY src ./src
 COPY db ./db
 COPY scripts ./scripts

@@ -79,7 +79,7 @@ test("dialogs use h2 titles without heading skips and avoid orphan labels or ale
   assert(connections.includes("id={connectionNameId}"));
 });
 
-test("secondary install, create-repo, export, and share modals wire label associations, async feedback, and localized dates", () => {
+test("secondary install, export, and share modals wire label associations, async feedback, and localized dates", () => {
   const gitInstall = readWeb("src/views/source/GitUrlInstallModal.tsx");
   assert(gitInstall.includes("for={gitUrlId}"));
   assert(gitInstall.includes("for={refId}"));
@@ -88,16 +88,9 @@ test("secondary install, create-repo, export, and share modals wire label associ
   assert(gitInstall.includes("min-h-[44px] cursor-pointer"));
   assert(gitInstall.includes("createEffect("));
 
-  const createRepo = readWeb("src/views/shared/repos/CreateRepoModal.tsx");
-  assert(createRepo.includes("text-zinc-600 dark:text-zinc-300"));
-  assert(createRepo.includes("aria-busy={submitting() ? \"true\" : undefined}"));
-  assert(createRepo.includes("aria-describedby={error() ? errorId : undefined}"));
-  assert(createRepo.includes("if (error()) setError(null)"));
-  assert(createRepo.includes('<Icons.X class="w-5 h-5" aria-hidden="true" />'));
-  assert(createRepo.includes('role="alert"'));
-
   const sourcePage = readWeb("src/views/source/SourcePage.tsx");
-  assert(sourcePage.includes('t("selectSpaceFirst")'));
+  assert(!sourcePage.includes("CreateRepoModal"));
+  assert(!sourcePage.includes(".repos.$post"));
 
   const exportModal = readWeb("src/views/chat/ChatExportModal.tsx");
   assert(exportModal.includes("autofocus"));

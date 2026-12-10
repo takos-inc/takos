@@ -55,14 +55,6 @@ async function verifyInteractions() {
       setShowMcpModal: (open: boolean) => void;
       setShowGitModal: (open: boolean) => void;
       setGitInitial: (v: { url?: string; ref?: string; modulePath?: string }) => void;
-      setShowRepoModal: (open: boolean) => void;
-      setRepoCreateHandler: (
-        fn: (
-          name: string,
-          description: string,
-          visibility: "public" | "private",
-        ) => Promise<void>,
-      ) => void;
       setShowExportModal: (open: boolean) => void;
       exportedFormats: string[];
       setShowConfirm: (open: boolean) => void;
@@ -251,42 +243,7 @@ async function verifyInteractions() {
     expect(reopenedMod.value).toBe("packages/app");
     fixture.setShowGitModal(false);
 
-    // 6. CreateRepoModal: async submitting aria-busy and error recovery preserving draft
-    let rejectCreate: ((err: Error) => void) | undefined;
-    fixture.setRepoCreateHandler(
-      () =>
-        new Promise<void>((_resolve, reject) => {
-          rejectCreate = reject;
-        }),
-    );
-    fixture.setShowRepoModal(true);
-    const repoDialog = document.querySelector('[role="dialog"]')!;
-    const repoNameInput = repoDialog.querySelector<HTMLInputElement>('input[type="text"]')!;
-    repoNameInput.value = "demo-repo";
-    repoNameInput.dispatchEvent(makeEvent("input"));
-    const repoForm = repoDialog.querySelector("form")!;
-    const repoSubmitBtn = repoDialog.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-    repoForm.dispatchEvent(makeEvent("submit"));
-    expect(repoSubmitBtn.getAttribute("aria-busy")).toBe("true");
-    expect(repoSubmitBtn.disabled).toBe(true);
-
-    rejectCreate!(new Error("Repository already exists"));
-    await new Promise((r) => setTimeout(r, 0));
-    expect(repoSubmitBtn.getAttribute("aria-busy")).toBeNull();
-    const repoAlert = repoDialog.querySelector('[role="alert"]')!;
-    expect(repoAlert.textContent).toContain("Repository already exists");
-    expect(repoNameInput.getAttribute("aria-invalid")).toBe("true");
-    expect(repoNameInput.getAttribute("aria-describedby")).toBe(repoAlert.id);
-    expect(repoNameInput.value).toBe("demo-repo");
-
-    // Editing the repository name clears the error alert and aria-describedby
-    repoNameInput.value = "demo-repo-2";
-    repoNameInput.dispatchEvent(makeEvent("input"));
-    expect(repoDialog.querySelector('[role="alert"]')).toBeNull();
-    expect(repoNameInput.getAttribute("aria-describedby")).toBeNull();
-    fixture.setShowRepoModal(false);
-
-    // 7. ChatExportModal: useFocusTrap focuses spread autofocus button and exports selected format
+    // 6. ChatExportModal: useFocusTrap focuses spread autofocus button and exports selected format
     fixture.setShowExportModal(true);
     const exportDialog = document.querySelector('[role="dialog"]')!;
     const mdBtn = Array.from(exportDialog.querySelectorAll("button")).find(

@@ -6,9 +6,6 @@ import * as schema from "../../../../infra/db/schema.ts";
 import type { Env } from "../../../../shared/types/env.ts";
 import type { BaseVariables } from "../../../../server/routes/route-auth.ts";
 import agentTasks from "../../../../server/routes/agent-tasks/routes.ts";
-import reviews from "../../../../server/routes/pull-requests/reviews.ts";
-import { sourceServiceDeps } from "../../source/deps.ts";
-import { runAiReview } from "../../pull-requests/ai-review.ts";
 import { indexThreadContext } from "../../agent/thread-context.ts";
 import { handleThreadContext } from "../../../../runtime/indexer/handlers.ts";
 import {
@@ -17,10 +14,8 @@ import {
 } from "../operator-ai-authorization.ts";
 
 const original = { ...operatorAiAuthorizationDeps };
-const originalSpaceAccess = sourceServiceDeps.checkSpaceAccess;
 afterEach(() => {
   Object.assign(operatorAiAuthorizationDeps, original);
-  sourceServiceDeps.checkSpaceAccess = originalSpaceAccess;
 });
 
 const env = {
@@ -77,7 +72,7 @@ test("operator AI fails closed on Accounts outages and needs an actor on configu
   await requireOperatorAiMembership({ ...env, APP_CAPSULE_ID: undefined }, undefined);
 });
 
-test("task planning and PR review reject ordinary actors before using operator keys", async () => {
+test("task planning rejects ordinary actors before using operator keys", async () => {
   const seen: string[] = [];
   claimsResponse({ takosumi: { capsule_id: "cap-takos" } }, seen);
   const app = new Hono<{ Bindings: Env; Variables: BaseVariables }>();
@@ -89,11 +84,7 @@ test("task planning and PR review reject ordinary actors before using operator k
   app.route("/", agentTasks);
   const response = await app.request("/agent-tasks/task/plan", { method: "POST" }, { ...env, DB: {} } as Env);
   expect(response.status).toBe(403);
-  await expect(runAiReview({
-    env, userId: "requesting-user", repoId: "repo", spaceId: "space",
-    pullRequest: { id: "pr", number: 1, title: "test", description: null, headBranch: "head", baseBranch: "main" },
-  })).rejects.toMatchObject({ statusCode: 403 });
-  expect(seen).toEqual(["requesting-user", "requesting-user"]);
+  expect(seen).toEqual(["requesting-user"]);
 });
 
 const sourceKey = `agent-complete:${"a".repeat(64)}`;
@@ -163,42 +154,4 @@ test("thread continuation retains the source Run and a removed member stops with
   } finally {
     client.close();
   }
-});
-
-test("AI review HTTP route preserves membership denial and temporary Accounts failure", async () => {
-  const seen: string[] = [];
-  const db = {
-    select() {
-      return {
-        table: schema.repositories,
-        from(table: typeof schema.repositories) { this.table = table; return this; },
-        where() { return this; },
-        async get() {
-          return this.table === schema.repositories
-            ? { id: "repo", accountId: "workspace", name: "repo", visibility: "private" }
-            : { id: "pr", number: 1, title: "test", headBranch: "head", baseBranch: "main" };
-        },
-      };
-    },
-    insert() {}, update() {}, delete() {},
-  };
-  sourceServiceDeps.checkSpaceAccess = async (_db, workspace, actor) => {
-    expect(workspace).toBe("workspace");
-    expect(actor).toBe("requesting-user");
-    return { space: { id: workspace } } as never;
-  };
-  const app = new Hono<{ Bindings: Env; Variables: BaseVariables }>();
-  app.use("*", async (c, next) => { c.set("user", { id: "requesting-user" } as never); await next(); });
-  app.onError((error, c) => {
-    const status = "statusCode" in error ? error.statusCode : 500;
-    return c.json({}, status === 403 ? 403 : status === 503 ? 503 : 500);
-  });
-  app.route("/", reviews);
-  claimsResponse({ takosumi: { capsule_id: "cap-takos" } }, seen);
-  const denied = await app.request("/repos/repo/pulls/1/ai-review", { method: "POST" }, { ...env, DB: db } as never);
-  expect(denied.status).toBe(403);
-  operatorAiAuthorizationDeps.fetch = async () => new Response(null, { status: 503 });
-  const unavailable = await app.request("/repos/repo/pulls/1/ai-review", { method: "POST" }, { ...env, DB: db } as never);
-  expect(unavailable.status).toBe(503);
-  expect(seen).toEqual(["requesting-user", "requesting-user"]);
 });

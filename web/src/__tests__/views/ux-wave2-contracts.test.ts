@@ -15,7 +15,6 @@ test("all primary and secondary dialogs wire shared useFocusTrap", () => {
     "src/views/AgentModal.tsx",
     "src/views/memory/MemoryForm.tsx",
     "src/views/shared/spaces/CreateSpaceModal.tsx",
-    "src/views/shared/repos/CreateRepoModal.tsx",
   ];
   for (const file of dialogFiles) {
     const source = readWeb(file);

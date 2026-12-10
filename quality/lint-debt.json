@@ -1,8 +1,8 @@
 {
   "note": "Declared lint debt. `bun run check:lint` runs oxlint over src, web/src, scripts and website/src and refuses any finding that is not counted here. Counts are a countdown: they may only be lowered, and an entry that reaches zero must be deleted. Rule selection lives in .oxlintrc.json.",
   "totals": {
-    "files": 45,
-    "diagnostics": 82
+    "files": 44,
+    "diagnostics": 78
   },
   "files": {
     "scripts/build-worker-release-artifact.ts": 1,
@@ -44,7 +44,6 @@
     "src/worker/runtime/worker/egress.ts": 8,
     "src/worker/server/routes/api.ts": 1,
     "src/worker/server/routes/capsules.ts": 1,
-    "src/worker/server/routes/repos/routes.ts": 4,
     "src/worker/server/routes/runs/routes.ts": 1,
     "src/worker/server/routes/threads/thread.ts": 1,
     "src/worker/shared/types/bindings.ts": 1,

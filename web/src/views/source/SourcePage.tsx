@@ -1,12 +1,9 @@
 import { createSignal, Show } from "solid-js";
 import { Icons } from "../../lib/Icons.tsx";
 import { useI18n } from "../../store/i18n.ts";
-import { useToast } from "../../store/toast.ts";
-import { CreateRepoModal } from "../shared/repos/CreateRepoModal.tsx";
 import type { Space } from "../../types/index.ts";
 import { GitUrlInstallModal } from "./GitUrlInstallModal.tsx";
 import { AppsPage } from "../apps/AppsPage.tsx";
-import { rpc, rpcJson } from "../../lib/rpc.ts";
 
 interface SourcePageProps {
   spaces: Space[];
@@ -17,16 +14,14 @@ interface SourcePageProps {
 /**
  * "Apps / Install" surface. Two tabs: the installed-apps launcher, and the
  * Store catalog — browse listings from one or more TCS store servers and install
- * a Capsule into this Space. Manual Git-URL install + create-repo stay available.
+ * a Capsule into this Space. Manual Git-URL install stays available.
  */
 export function SourcePage(props: SourcePageProps) {
   const i18n = useI18n();
   const t = i18n.t;
-  const { showToast } = useToast();
   const [tab, setTab] = createSignal<"installed" | "store">("installed");
   const [showGitUrlInstallModal, setShowGitUrlInstallModal] =
     createSignal(false);
-  const [showCreateModal, setShowCreateModal] = createSignal(false);
 
   const spaceId = () => props.spaces[0]?.id ?? null;
   const ja = () => i18n.lang === "ja";
@@ -37,33 +32,6 @@ export function SourcePage(props: SourcePageProps) {
       return false;
     }
     return true;
-  };
-
-  const createRepo = async (
-    name: string,
-    description: string,
-    visibility: "public" | "private",
-  ) => {
-    const id = spaceId();
-    if (!id) {
-      const msg = t("selectSpaceFirst");
-      showToast("error", msg);
-      throw new Error(msg);
-    }
-    try {
-      const res = await rpc.spaces[":spaceId"].repos.$post({
-        param: { spaceId: id },
-        json: { name, description, visibility },
-      });
-      await rpcJson(res);
-      setShowCreateModal(false);
-    } catch (err) {
-      const msg = err instanceof Error && err.message
-        ? err.message
-        : t("failedToCreate");
-      showToast("error", msg);
-      throw new Error(msg);
-    }
   };
 
   const tabBtn = (key: "installed" | "store", label: string) => (
@@ -93,23 +61,12 @@ export function SourcePage(props: SourcePageProps) {
               type="button"
               title={t("installFromGitUrl")}
               aria-label={t("installFromGitUrl")}
-              class="w-11 h-11 md:w-8 md:h-8 flex items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800 transition-colors"
+              class="w-11 h-11 md:w-8 md:h-8 flex items-center justify-center rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-700 dark:hover:bg-zinc-300 transition-colors"
               onClick={() => {
                 if (requireAuth()) setShowGitUrlInstallModal(true);
               }}
             >
               <Icons.Download class="w-4 h-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              title={t("newRepository")}
-              aria-label={t("newRepository")}
-              class="w-11 h-11 md:w-8 md:h-8 flex items-center justify-center rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-700 dark:hover:bg-zinc-300 transition-colors"
-              onClick={() => {
-                if (requireAuth()) setShowCreateModal(true);
-              }}
-            >
-              <Icons.Plus class="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -214,13 +171,6 @@ export function SourcePage(props: SourcePageProps) {
           </Show>
         </Show>
       </div>
-
-      {showCreateModal() && (
-        <CreateRepoModal
-          onClose={() => setShowCreateModal(false)}
-          onCreate={createRepo}
-        />
-      )}
 
       {showGitUrlInstallModal() && (
         <GitUrlInstallModal

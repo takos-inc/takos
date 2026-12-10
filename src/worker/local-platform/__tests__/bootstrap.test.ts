@@ -102,7 +102,7 @@ function stubGlobalFetch(handler: (request: Request) => Promise<Response>) {
 function localBootstrapTest(
   name: string,
   fn: () => Promise<void> | void,
-  timeout?: number,
+  timeout: number = 30_000,
 ): void {
   test(name, async () => {
     const originalVitest = getEnv("VITEST");
@@ -138,6 +138,8 @@ async function withLocalBootstrapEnv(
 ): Promise<void> {
   setEnv("ADMIN_DOMAIN", "admin.local");
   setEnv("TENANT_BASE_DOMAIN", "tenant.local");
+  deleteEnv("NODE_ENV");
+  deleteEnv("ENVIRONMENT");
   deleteEnv("TAKOS_LOCAL_ROUTING_JSON");
   deleteEnv("TAKOS_LOCAL_DISPATCH_TARGETS_JSON");
   deleteEnv("TAKOS_LOCAL_RUNTIME_URL");
@@ -344,6 +346,8 @@ async function seedTenantWorkerBundle(params: {
 const originalEnv = {
   ADMIN_DOMAIN: getEnv("ADMIN_DOMAIN"),
   TENANT_BASE_DOMAIN: getEnv("TENANT_BASE_DOMAIN"),
+  NODE_ENV: getEnv("NODE_ENV"),
+  ENVIRONMENT: getEnv("ENVIRONMENT"),
   TAKOS_LOCAL_ROUTING_JSON: getEnv("TAKOS_LOCAL_ROUTING_JSON"),
   TAKOS_LOCAL_DISPATCH_TARGETS_JSON: getEnv(
     "TAKOS_LOCAL_DISPATCH_TARGETS_JSON",

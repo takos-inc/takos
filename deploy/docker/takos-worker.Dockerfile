@@ -5,9 +5,12 @@ WORKDIR /workspace/takos
 COPY takos/package.json takos/bun.lock takos/bunfig.toml takos/tsconfig.json ./
 COPY takos/src ./src
 COPY takos/db ./db
-COPY takosumi /workspace/takosumi
 
-RUN bun install --frozen-lockfile
+RUN bun install --frozen-lockfile \
+  && useradd -r -m takos \
+  && chown -R takos:takos /workspace/takos
+
+USER takos
 
 ENV PORT=8080
 EXPOSE 8080

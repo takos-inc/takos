@@ -43,9 +43,17 @@ async function importedSpecifiers(): Promise<string[]> {
     { cwd: new URL(".", root).pathname, encoding: "utf8" },
   );
   if (listed.status !== 0) throw new Error("could not list repository files");
+  const deleted = spawnSync(
+    "git",
+    ["ls-files", "-z", "--deleted", "--", "src", "web/src", "scripts"],
+    { cwd: new URL(".", root).pathname, encoding: "utf8" },
+  );
+  const deletedSet = new Set(
+    deleted.status === 0 ? deleted.stdout.split("\0").filter(Boolean) : [],
+  );
   const files = listed.stdout
     .split("\0")
-    .filter((path) => /\.tsx?$/u.test(path));
+    .filter((path) => /\.tsx?$/u.test(path) && !deletedSet.has(path));
   const found = new Set<string>();
   const specifier = new RegExp(
     `(?:from|import\\()\\s*["'](${PACKAGE}(?:/[a-z-]+)?)["']`,
