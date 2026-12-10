@@ -1,0 +1,634 @@
+{
+  "files": [
+    {
+      "path": "0001_baseline.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0001_baseline.sql",
+      "sha256": "91c213730f02797e4d335929c494cf733b764472661e8a6035826b9099b51bcd",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0002_seed_data.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0002_seed_data.sql",
+      "sha256": "5d220070c6df415e71bfae9b83adb59b2c8b72107b113f2a15d9327afc39a358",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0003_runs_requester_account_id.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0003_runs_requester_account_id.sql",
+      "sha256": "b9cf617dace1fc4b9dca6e3a62ccb9792b07908037514163dad452aab0a9fc17",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0004_accounts_security_posture.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0004_accounts_security_posture.sql",
+      "sha256": "f194f77bdb29dcddeeede670fab527ba1a18629bda7b332dc25a6f42111d37ea",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0005_accounts_head_snapshot_id.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0005_accounts_head_snapshot_id.sql",
+      "sha256": "d59c4565e5dbff36656b654c83c5778b1dd751dcc1560d3dc404dd587d31e56e",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0006_memory_activation_graph.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0006_memory_activation_graph.sql",
+      "sha256": "375312247a85476979bb51389960bce6336734c24348a71fccd65ca914122a8b",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0007_run_lease_and_tool_operations.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0007_run_lease_and_tool_operations.sql",
+      "sha256": "6f4410b967b01c6fa40b7c082b21c8e564b072bca3327faf8fc09ff2f68a07c1",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0008_subagent_child_threads.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0008_subagent_child_threads.sql",
+      "sha256": "6586b6dc33a5a120032c41a493a44602c1c753f535de32c1f95956224146528a",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0009_deployments_target_kind.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0009_deployments_target_kind.sql",
+      "sha256": "81032bde522909a59f6dbf2b416de3ea8a75ba22cc04bad796ffa7a5305c84e2",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0010_deployments_target_contract_generic.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0010_deployments_target_contract_generic.sql",
+      "sha256": "f37977ebbab230c48f4f3461a071cddcb87e935d5200c1dfe93620eb0318ffa0",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0011_services_schema_cutover.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0011_services_schema_cutover.sql",
+      "sha256": "9ed5aa50168b5f799ef36a60a7bc3683e93257aa331a690678b5e1b8c8e2f8af",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0012_store_registry.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0012_store_registry.sql",
+      "sha256": "6a7ae44cdbbd6bdbf7857edcd27837539885aaffed761738e5f348052eb76602",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0013_service_tables.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0013_service_tables.sql",
+      "sha256": "3aad3ef851bdc5b50f16291027b317501e5318fe4621b8dc00251af3a16b6008",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0014_external_git_import.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0014_external_git_import.sql",
+      "sha256": "1a3df716c714e977805ca4798433f0554be968b890b74e99759cfc08f8156edc",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0015_deployments_service_id.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0015_deployments_service_id.sql",
+      "sha256": "41b6b65c247fe09e9f46e389f620572fe33fc71457129c7ddc245c425caad2e3",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0016_workers_deployments_fk_repair.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0016_workers_deployments_fk_repair.sql",
+      "sha256": "02577b612145fa205be6db2da16298a75d853f0fbe1a43aba3cd26c272844ce7",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0017_deployment_events_deployments_fk_repair.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0017_deployment_events_deployments_fk_repair.sql",
+      "sha256": "c28905963f544200597d72769e2a5ab05ce7521d1fdfe52df70b6ef8369d9b79",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0018_drop_worker_binding_mirrors.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0018_drop_worker_binding_mirrors.sql",
+      "sha256": "9e675d696d4708cb8a591b7eef5dfcb81959549dd527577732bd687205d81445",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0019_service_side_columns.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0019_service_side_columns.sql",
+      "sha256": "1a4d04bfdad951e0b39e69f2c1e2d84d80b6ef807ac145fa5859daa2cff3c0c3",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0020_service_adjacent_service_id_columns.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0020_service_adjacent_service_id_columns.sql",
+      "sha256": "f16d6cc93b2ede46ce35419032465499c742a17288c0b9eb8e234b73b85ffb60",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0021_service_runtime_tables_service_id.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0021_service_runtime_tables_service_id.sql",
+      "sha256": "5b748b863a7c8a39412a835e0007c54dae3f4db3724bc09249b2742481ceaafb",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0022_apps_service_id.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0022_apps_service_id.sql",
+      "sha256": "55739909bfddbb105b9216ca17a1fe3a8b3f8ec1892c35ce70242ae66a906326",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0023_shortcut_group_items_service_id.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0023_shortcut_group_items_service_id.sql",
+      "sha256": "1648281d73f9373bd87895a0211ed8b1d58c6ac4b37f338f06e1672a3e034c10",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0024_mcp_servers_service_id.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0024_mcp_servers_service_id.sql",
+      "sha256": "3f209f24f6b2f719bc771e62fa61eb79081df251a859f0b957475edb3a38f0cf",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0025_file_handlers_service_hostname.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0025_file_handlers_service_hostname.sql",
+      "sha256": "cacee3e6738de53a84fe35840bc3854da51ebdbd039daa64add3d382c2eadc7b",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0026_runs_service_id.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0026_runs_service_id.sql",
+      "sha256": "0c83306d1732393f869a0e1e44782ab0c4e003b4495fadb74517a49c0ea73733",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0027_service_runtime_tables_table_names.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0027_service_runtime_tables_table_names.sql",
+      "sha256": "9394200a0c6f3b7e275e0a1090940fe7f3ce8bcc5db1b5a61f86e74be73d0038",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0028_infra_service_refs.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0028_infra_service_refs.sql",
+      "sha256": "f6959315a9e4494982251117b5051abe3300f21bafcb149f9f9853a41ee0c5d4",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0029_deployments_service_index_names.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0029_deployments_service_index_names.sql",
+      "sha256": "619b7dba9e48820c84dcb2a63fcdcd41ab6341fb6da56d4d3d2bf6121d19a696",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0030_service_runtimes_table.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0030_service_runtimes_table.sql",
+      "sha256": "f9dd1a93a3235c16bb0544c3d7a1da893ff4ccb023b83100546ddefab30eb198",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0031_runs_service_heartbeat.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0031_runs_service_heartbeat.sql",
+      "sha256": "6d22b89e529349ea32c4c5402e4e508d1afa0cf5b35cbea64699e55e4df01929",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0032_services_service_type.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0032_services_service_type.sql",
+      "sha256": "c06b6b9ae3529398cfd0cdf669977163051c2820ac1540c25acba41a01bb879f",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0033_drop_legacy_worker_mirrors.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0033_drop_legacy_worker_mirrors.sql",
+      "sha256": "291eaf96aca9eeab9c6dc42d036753f5ece8a09d6038b9f6cdd40d06d3e795cf",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0034_container_artifact_kind.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0034_container_artifact_kind.sql",
+      "sha256": "976cf9fc3a398374bf48a86fa60346ef780d91cec1fdc0f74c41403c47bf0fd2",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0035_groups.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0035_groups.sql",
+      "sha256": "2685562a7c407b97b5986072ce4d2cb7c7de5300ba3d5e27c863c5dcac30f882",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0036_group_inventory_unification.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0036_group_inventory_unification.sql",
+      "sha256": "e952348644fa30cdcd7d2d176b6a279084f426b08832eb32108c706246858686",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0037_resource_capability_cleanup.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0037_resource_capability_cleanup.sql",
+      "sha256": "eed8aa501585c90e070394d09a857005ea14c93a736d52787678be6b49f9fc91",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0038_group_provider_cleanup.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0038_group_provider_cleanup.sql",
+      "sha256": "b6ff21b7bbc955d68e1f7615ee258c39de034e5011bfa71d22a5d9a63a691ceb",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0039_resource_adapter_columns.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0039_resource_adapter_columns.sql",
+      "sha256": "8aa8f660c1c993d3fea36f0b53bd3b5eaf94fe3ce152b6e3140840f6d3bade75",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0040_drop_legacy_resource_columns.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0040_drop_legacy_resource_columns.sql",
+      "sha256": "9c3281e6224d13518bf6f7cc0c4924388127e43c9389a2a6a7f99fce6dd0fd53",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0041_federation_tables.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0041_federation_tables.sql",
+      "sha256": "f62e0353ec52ae405f32378ba57ed9b0d802e01ab5f1c5401bf3d16479ad908b",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0042_store_inventory.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0042_store_inventory.sql",
+      "sha256": "71b929c7766c52e8a7d0852835ed08b6966d2af59cd0fd3ad6b48d018c8135cb",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0043_ap_followers.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0043_ap_followers.sql",
+      "sha256": "ac7553df2b629217981aba663e51732d8c70407d79252742ca5260909dddabca",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0043_store_network_inventory_metadata.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0043_store_network_inventory_metadata.sql",
+      "sha256": "f05e35e9193f6d19b23b58cd0020477f9288b8c248897cc4312cf697be25486f",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0044_group_deployment_snapshots.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0044_group_deployment_snapshots.sql",
+      "sha256": "9b0a93a0e7216a1daf68427fcf210c97f8f89fdc80771288c972ea5709e65cd9",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0045_resource_secret_rotation_grace.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0045_resource_secret_rotation_grace.sql",
+      "sha256": "21c39be1bf28444b23eb7cf432e7ba7f63410f2daea72d6eaa74b444d22736f4",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0046_stripe_webhook_events.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0046_stripe_webhook_events.sql",
+      "sha256": "41c14baf24a79e07057b26827c8c48e4672336c6dc0e99e88061f902ab959a08",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0047_billing_accounts_provider_columns.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0047_billing_accounts_provider_columns.sql",
+      "sha256": "222d32d837c8376a4cadc1a997a7a0c35c65e3391182c23e88cf6a28cb98106a",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0048_ap_delivery_queue.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0048_ap_delivery_queue.sql",
+      "sha256": "59428557eb5800f5430cbfe44d2208593c79f2c78fe37fe2687e9acaf4da35e1",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0049_common_env_audit_logs_drop_dead_index.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0049_common_env_audit_logs_drop_dead_index.sql",
+      "sha256": "e90552798642448482e70a2a6e720a055536666320b5cf7b3a9b1c2c9e3fc79c",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0050_publications.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0050_publications.sql",
+      "sha256": "0a5854134be99c8dd2606d844af7853361eef35ef34a8613d1d8184991e63dd8",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0051_run_events_event_key.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0051_run_events_event_key.sql",
+      "sha256": "e8bc28fad029043813f0dda272958e284b5bf42bc84691b2c5ba657b18d12c61",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0052_resources_orphaned_at.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0052_resources_orphaned_at.sql",
+      "sha256": "4041373fec2880dad30e56d9bea39acb8459937af50dac735fce60412b1237e4",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0053_tenant_workflow_instances.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0053_tenant_workflow_instances.sql",
+      "sha256": "e714f7c2e5a88b7f33f16bd2867af0b34195e41e21f8e63745a93e6f450646bd",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0054_featured_app_catalog_entries.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0054_featured_app_catalog_entries.sql",
+      "sha256": "cc10c58b35559a2ec68b4daef1e7c1d95425df9949816d564a2bf3728fb7293d",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0055_repair_service_fk_rename_artifacts.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0055_repair_service_fk_rename_artifacts.sql",
+      "sha256": "1e908dd795c6c9b1e76308eff24d94e227a8d697b57880cbfd2bce645efcf833",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0055_service_env_vars_fk_repair.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0055_service_env_vars_fk_repair.sql",
+      "sha256": "b81e7fe2540bf3194c0d12e76e75db26de3fe5b3ed60f7a7dae0aee514923845",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0056_repo_push_activity_repository_snapshot.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0056_repo_push_activity_repository_snapshot.sql",
+      "sha256": "71ba325e1d0e5f304c594d7eac6a1aacbe69c47b2687cb425db8b7dc15cc5900",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0057_publications_group_scope.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0057_publications_group_scope.sql",
+      "sha256": "bb14e1ae18c63a7383de87f56c2120b9e8fb6746c21f7d0aeba5599722e9c6f9",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0058_account_password_credentials.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0058_account_password_credentials.sql",
+      "sha256": "c94116c099b93cc9338118ffc8343ad12d22351163aca225ecd9d328339910e9",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0059_featured_app_catalog_entry_icon.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0059_featured_app_catalog_entry_icon.sql",
+      "sha256": "34ac098e1945b20a3a2ba7f2a12e1153a04157aef59bc887c6a612f79bab20dc",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0060_session_pat_revocation_tables.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0060_session_pat_revocation_tables.sql",
+      "sha256": "6642746ee11e8faa584f9fca68be037d888b897ff1b46b90b28d12cb7091dab9",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0061_billing_auto_purchase_settings.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0061_billing_auto_purchase_settings.sql",
+      "sha256": "f9cbbe3203f6c43a2bade9de294a83e7cf26ecdb2c40cd45ddd448db3d3ef648",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0062_group_deployment_snapshot_build_sources_v2.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0062_group_deployment_snapshot_build_sources_v2.sql",
+      "sha256": "9b4ed67e90f7d867df4b11f97a523105ce855636057102988316681b2dfc95fa",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0063_secret_versioning_rotation_audit.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0063_secret_versioning_rotation_audit.sql",
+      "sha256": "78de8a428e4c482033467cffa588b8fbab447a466ca1b5be964d7d116eb2a76c",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0064_drop_app_oauth_provider_tables.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0064_drop_app_oauth_provider_tables.sql",
+      "sha256": "cf6b498b918064d3940ce51e957cc0ca2eb1db2fef977b47e8788b084b185811",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0065_app_usage_metering.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0065_app_usage_metering.sql",
+      "sha256": "fdbd50d4d4fcb122a3d0e20955a829e1f55e074a9950096be4081e9a6922076e",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0066_drop_app_billing_tables.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0066_drop_app_billing_tables.sql",
+      "sha256": "bd9b51e5987afabae3390ac5425e62a6e6f6555929a294c22349d97afcb12eef",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0067_drop_app_password_credentials.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0067_drop_app_password_credentials.sql",
+      "sha256": "23949f5f6b5be94374c372a2315503bd333833f388d35b2af339e3b982337d35",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0068_drop_app_personal_access_tokens.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0068_drop_app_personal_access_tokens.sql",
+      "sha256": "a09ac55bb0932dcc9c55fa53be4f1dac3755da1729006122878e5b57abccc18b",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0069_drop_app_auth_services.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0069_drop_app_auth_services.sql",
+      "sha256": "54db71c8ffee2455c1e8c65a070078e46b998394d190b70b660ec3d735248b9a",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0070_drop_app_legacy_token_tables.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0070_drop_app_legacy_token_tables.sql",
+      "sha256": "8ec8e2271a8ee2a9646e2b9d30a7639c6e517446911b7e5125f3e326cf69a852",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0071_drop_resource_access_tokens.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0071_drop_resource_access_tokens.sql",
+      "sha256": "a03611e3e6be0feccc78342d1f22a60800507745d94fb12f79200592ccf78725",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0072_drop_managed_takos_tokens.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0072_drop_managed_takos_tokens.sql",
+      "sha256": "f4fb999e1281b4ea7e4cc0968334177901f165fb937e81a83cd06916a8efc801",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0073_drop_legacy_account_identity_columns.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0073_drop_legacy_account_identity_columns.sql",
+      "sha256": "2191583b9d4534a4d4475031bc8e9a09302f56cab574a15e0b16963256fa622b",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0074_drop_apps_takos_client_key.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0074_drop_apps_takos_client_key.sql",
+      "sha256": "c8e0e965813c53062fc61c20b4fdbc12d68866f8b02d47cfb041432f16ef7455",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0075_contract_group_deployment_snapshot_storage.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0075_contract_group_deployment_snapshot_storage.sql",
+      "sha256": "c27e141160398f4a68801b861bd53ae8ada1651ca6e619fe7dec185e4c36b737",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0076_deployments_cancellation_requested_at.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0076_deployments_cancellation_requested_at.sql",
+      "sha256": "5201472b77e63ad629d68d1c2af7c4c93ac7a968c67c7705cb30e6fca4c6588f",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0077_add_missing_fk_indexes.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0077_add_missing_fk_indexes.sql",
+      "sha256": "355df27faea9e681009cbd1c4f428249a41820c36ce6d663859b545545eadc97",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0078_accounts_takosumi_installation_id.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0078_accounts_takosumi_installation_id.sql",
+      "sha256": "6ec26c7d380d017b030692ac38efb83361bc015685b0bb9b12b12f88dd96a3d9",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0079_workflow_runs_run_number_unique.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0079_workflow_runs_run_number_unique.sql",
+      "sha256": "4725f2b55f217d39918c2890ad33a413b9e5a0de5621af4b44d7492214fc8e6b",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0080_deployments_idempotency_key_per_service.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0080_deployments_idempotency_key_per_service.sql",
+      "sha256": "1c154699d3dbf0aa98f6b273c98f36aa58e8069e12318aadf92ab4630aca019b",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0081_drop_legacy_space_git_snapshot_tables.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0081_drop_legacy_space_git_snapshot_tables.sql",
+      "sha256": "8cbee87448ef53d0a09a45da04dbffd47ecd2b31a2c77cc62c7d096eaa8028da",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0082_drop_accounts_takosumi_installation_id.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0082_drop_accounts_takosumi_installation_id.sql",
+      "sha256": "676046c23685f6473976d9fe4e24d9d96c3fe3258dfc4e652a1518f3ac67e22c",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0083_publication_source_type_runtime_projection.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0083_publication_source_type_runtime_projection.sql",
+      "sha256": "a6a7c8daf2e62e1a6bd5878accafad801c1e2e6830ef98ade238f972d2e467b7",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0084_drop_social_graph_and_store_network.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0084_drop_social_graph_and_store_network.sql",
+      "sha256": "5da749af4560a03eb530e886ed00d7bb6b33bdc9d71aa2158d6913bf2c2f227e",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0085_mobile_push_registrations.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0085_mobile_push_registrations.sql",
+      "sha256": "398d930bfc3b92742779d81eda71690cdb97674fb7cad21984326df20bfa366b",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0086_notification_pushers.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0086_notification_pushers.sql",
+      "sha256": "e86d0a7c251781e9b962876f047a591567873e278681efbf34139bb026f7094d",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0087_oidc_delegation_tokens.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0087_oidc_delegation_tokens.sql",
+      "sha256": "710ab1b0d8128dae62075ff885c5ff99c368f5fc1ba6ee567efcc400145d5f65",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0088_dlq_entries.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0088_dlq_entries.sql",
+      "sha256": "4d5164d85c5219c982b000334285218966799a137b20bc5efc87aa76a9ebd950",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0089_retire_web_search_meter.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0089_retire_web_search_meter.sql",
+      "sha256": "4b0d83af202945cfbb3a267a928c40cdeaa45b8f9cb9243133ead9cdb55a01bf",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0090_mcp_registry_sources.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0090_mcp_registry_sources.sql",
+      "sha256": "3854fca03364cc6f2eebe6ad1a02e97a509474fbe003baa739b4a7ba98a2ae2f",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0091_mcp_oauth_2025_11_25.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0091_mcp_oauth_2025_11_25.sql",
+      "sha256": "02cad5cb9be2936ca4a680549f81f9e5fbebd4bb465c519766380ae2ce6c02d3",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0092_mcp_tool_policies.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0092_mcp_tool_policies.sql",
+      "sha256": "c091c24bc2dcef72c4d2329fea7e21e7805a39f70ef730c24edef935ad8024cb",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0093_runs_completion_key.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0093_runs_completion_key.sql",
+      "sha256": "be11b84206e7619d3a835976a894f646f93b784211df2db9701486a94f0751a2",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0094_index_jobs_claim_token.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0094_index_jobs_claim_token.sql",
+      "sha256": "242b7e891b29895ce49da2b52dd0e8ce58bdea81611d570c1ea726e164d64456",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0095_unique_thread_message_sequence.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0095_unique_thread_message_sequence.sql",
+      "sha256": "a46183c9fb8bc76910a99c50a7c16bf30f0fec56630d89f8b6de59fa351de8a5",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0096_mcp_connections_completion.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0096_mcp_connections_completion.sql",
+      "sha256": "37f5a583165e171e59c92173d6ff4bb1ffaf1ba94e6bc02c268104d394198e5d",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0097_agent_run_model.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0097_agent_run_model.sql",
+      "sha256": "cc5f2005d6140406f28ed5e74f7eded3ff3444434e56244f3acb0759d6f6a154",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0098_thread_message_sequence_allocator.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0098_thread_message_sequence_allocator.sql",
+      "sha256": "72322894fc2649de8af99697b9f2df64f43e2be17d61fbde562503ea1ef95bc1",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0099_agent_engine_checkpoint.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0099_agent_engine_checkpoint.sql",
+      "sha256": "40d343c2b8a7f4a20c2d1a810e3bb3d605cfb1309b0a0bc7fc8312ad331df64e",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0106_notification_pusher_global_ownership.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0106_notification_pusher_global_ownership.sql",
+      "sha256": "47ce9a534988d814f4633b1a4527398b2c527bcbdfdf2663547001506d45da26",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0107_run_notification_outbox.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0107_run_notification_outbox.sql",
+      "sha256": "fbd76bd3c8db7e098521070b82edee14a559d980d6f639e63ca92f549a55449a",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0108_notification_push_outbox.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0108_notification_push_outbox.sql",
+      "sha256": "db17a7b3eba2f485a19ca6f66c866d54620948dfcbe9449bb0ca42687122234f",
+      "mediaType": "application/sql"
+    },
+    {
+      "path": "0109_restore_legacy_mobile_push_registrations.sql",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/7fcb63c935ca5d6a6d55d44e823fc7ec01cd49bd/deploy/takoform-edge-v1/artifacts/migrations/0109_restore_legacy_mobile_push_registrations.sql",
+      "sha256": "d207310cf6e76d86e7142b66ab4fbc4ccb5af0686e245683ea87290017c2fee4",
+      "mediaType": "application/sql"
+    }
+  ]
+}
