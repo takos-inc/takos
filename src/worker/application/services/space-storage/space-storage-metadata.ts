@@ -12,7 +12,6 @@ import {
   toApiResponse,
 } from "./space-storage-shared.ts";
 import {
-  escapeSqlLike,
   normalizePath,
   prepareStorageChildPath,
   validateFullPath,
@@ -245,7 +244,6 @@ export async function listStorageFilesForArchive(
   spaceId: string,
   prefix: string,
 ) {
-  const escapedPrefix = escapeSqlLike(prefix);
   const files = await getStorageDb(d1).select({
     id: accountStorageFiles.id,
     path: accountStorageFiles.path,
@@ -256,7 +254,7 @@ export async function listStorageFilesForArchive(
     and(
       eq(accountStorageFiles.accountId, spaceId),
       eq(accountStorageFiles.type, "file"),
-      sql`${accountStorageFiles.path} LIKE ${escapedPrefix + "%"} ESCAPE '\\'`,
+      sql`instr(${accountStorageFiles.path}, ${prefix}) = 1`,
     ),
   ).orderBy(asc(accountStorageFiles.path)).limit(MAX_ZIP_ENTRIES).all();
   return { files, truncated: files.length >= MAX_ZIP_ENTRIES };

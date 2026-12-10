@@ -11,6 +11,7 @@ import { generateId } from "../../../shared/utils/index.ts";
 import { getDb, memories, reminders } from "../../../infra/db/index.ts";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { textDate } from "../../../shared/utils/db-guards.ts";
+import { chunkForInClause } from "../../../shared/utils/in-clause.ts";
 
 export const MEMORY_TYPES: readonly string[] = [
   "episode",
@@ -173,13 +174,15 @@ export async function bumpMemoryAccess(
   if (memoryIds.length === 0) return;
 
   const db = memoryServiceDeps.getDb(dbBinding);
-  await db.update(memories)
-    .set({
-      accessCount: sql`${memories.accessCount} + 1`,
-      lastAccessedAt: timestamp,
-      updatedAt: timestamp,
-    })
-    .where(inArray(memories.id, memoryIds));
+  for (const chunk of chunkForInClause(memoryIds)) {
+    await db.update(memories)
+      .set({
+        accessCount: sql`${memories.accessCount} + 1`,
+        lastAccessedAt: timestamp,
+        updatedAt: timestamp,
+      })
+      .where(inArray(memories.id, chunk));
+  }
 }
 
 export async function searchMemories(

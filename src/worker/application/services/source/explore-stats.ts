@@ -6,6 +6,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { bundleDeployments, repoReleases } from "../../../infra/db/index.ts";
 import type { Database, SqlDatabaseLike } from "../../../infra/db/index.ts";
 import type { PackageRatingStats } from "./explore-package-types.ts";
+import { chunkForInClause } from "../../../shared/utils/in-clause.ts";
 
 export type PublishStatus = "none" | "pending" | "approved" | "rejected";
 
@@ -79,38 +80,65 @@ export async function fetchPublishStatuses(
     return map;
   }
 
-  const releaseRows = await db.select({
-    id: repoReleases.id,
-    repoId: repoReleases.repoId,
-    tag: repoReleases.tag,
-  })
-    .from(repoReleases)
-    .where(and(
-      inArray(repoReleases.repoId, repoIds),
-      inArray(repoReleases.tag, tags),
-    ))
-    .all();
+  // Dual inArray filters stay well below D1's 100-parameter cap (45 + 45 + 1 <= 91).
+  const DUAL_IN_CHUNK_SIZE = 45;
+  const repoChunks = chunkForInClause(repoIds, DUAL_IN_CHUNK_SIZE);
+  const tagChunks = chunkForInClause(tags, DUAL_IN_CHUNK_SIZE);
+  const assetChunks = chunkForInClause(assetIds, DUAL_IN_CHUNK_SIZE);
+
+  const releaseRows: Array<{ id: string; repoId: string; tag: string }> = [];
+  for (const repoChunk of repoChunks) {
+    for (const tagChunk of tagChunks) {
+      const batch = await db.select({
+        id: repoReleases.id,
+        repoId: repoReleases.repoId,
+        tag: repoReleases.tag,
+      })
+        .from(repoReleases)
+        .where(and(
+          inArray(repoReleases.repoId, repoChunk),
+          inArray(repoReleases.tag, tagChunk),
+        ))
+        .all();
+      releaseRows.push(...batch);
+    }
+  }
 
   const releaseIdByRepoTag = new Map<string, string>();
   for (const release of releaseRows) {
     releaseIdByRepoTag.set(`${release.repoId}:${release.tag}`, release.id);
   }
 
-  const deploymentRows = await db.select({
-    sourceRepoId: bundleDeployments.sourceRepoId,
-    sourceTag: bundleDeployments.sourceTag,
-    sourceAssetId: bundleDeployments.sourceAssetId,
-    rolloutState: bundleDeployments.rolloutState,
-    deployedAt: bundleDeployments.deployedAt,
-  })
-    .from(bundleDeployments)
-    .where(and(
-      eq(bundleDeployments.sourceType, "git"),
-      inArray(bundleDeployments.sourceRepoId, repoIds),
-      inArray(bundleDeployments.sourceAssetId, assetIds),
-    ))
-    .orderBy(desc(bundleDeployments.deployedAt))
-    .all();
+  const deploymentRows: Array<{
+    sourceRepoId: string | null;
+    sourceTag: string | null;
+    sourceAssetId: string | null;
+    rolloutState: string | null;
+    deployedAt: string | null;
+  }> = [];
+  for (const repoChunk of repoChunks) {
+    for (const assetChunk of assetChunks) {
+      const batch = await db.select({
+        sourceRepoId: bundleDeployments.sourceRepoId,
+        sourceTag: bundleDeployments.sourceTag,
+        sourceAssetId: bundleDeployments.sourceAssetId,
+        rolloutState: bundleDeployments.rolloutState,
+        deployedAt: bundleDeployments.deployedAt,
+      })
+        .from(bundleDeployments)
+        .where(and(
+          eq(bundleDeployments.sourceType, "git"),
+          inArray(bundleDeployments.sourceRepoId, repoChunk),
+          inArray(bundleDeployments.sourceAssetId, assetChunk),
+        ))
+        .orderBy(desc(bundleDeployments.deployedAt))
+        .all();
+      deploymentRows.push(...batch);
+    }
+  }
+  deploymentRows.sort((a, b) =>
+    (b.deployedAt ?? "").localeCompare(a.deployedAt ?? "")
+  );
 
   for (const deployment of deploymentRows) {
     if (

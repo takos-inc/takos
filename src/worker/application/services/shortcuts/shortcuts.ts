@@ -8,6 +8,7 @@ import {
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { textDate } from "../../../shared/utils/db-guards.ts";
 import { bytesToHex } from "../../../shared/utils/encoding-utils.ts";
+import { selectInChunks } from "../../../shared/utils/in-clause.ts";
 import { BadRequestError } from "@takos/worker-platform-utils/errors";
 
 export const ALLOWED_SHORTCUT_RESOURCE_TYPES = [
@@ -144,36 +145,34 @@ export async function listShortcuts(
   // is NOT validated against the tenant, so without this filter a shortcut whose
   // resourceId points at another tenant's service id would leak that service's
   // hostname/status to the requester.
-  const services = serviceIds.length > 0
-    ? await drizzle.select({
+  const services = await selectInChunks(serviceIds, (chunk) =>
+    drizzle.select({
       id: servicesTable.id,
       hostname: servicesTable.hostname,
       status: servicesTable.status,
     }).from(servicesTable).where(
       and(
-        inArray(servicesTable.id, serviceIds),
+        inArray(servicesTable.id, chunk),
         eq(servicesTable.accountId, spaceId),
       ),
-    ).all()
-    : [];
+    ).all());
   const serviceMap = new Map(services.map((service) => [service.id, service]));
 
   // Batch fetch resources — same tenant-scoping requirement as services above.
-  const resources = resourceIds.length > 0
-    ? await drizzle.select({
+  const resources = await selectInChunks(resourceIds, (chunk) =>
+    drizzle.select({
       id: resourcesTable.id,
       name: resourcesTable.name,
       type: resourcesTable.type,
     }).from(resourcesTable).where(
       and(
-        inArray(resourcesTable.id, resourceIds),
+        inArray(resourcesTable.id, chunk),
         or(
           eq(resourcesTable.ownerAccountId, spaceId),
           eq(resourcesTable.accountId, spaceId),
         ),
       ),
-    ).all()
-    : [];
+    ).all());
   const resourceMap = new Map(resources.map((r) => [r.id, r]));
 
   return rows.map((s) => {

@@ -7,6 +7,7 @@ import {
   resolveDb,
 } from "../../../infra/db/index.ts";
 import { logWarn } from "../../../shared/utils/logger.ts";
+import { selectInChunks } from "../../../shared/utils/in-clause.ts";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { toReleaseAssets } from "./repo-release-assets.ts";
 import { selectInstallableSourcePathFromRepo } from "./opentofu-app-manifest.ts";
@@ -267,42 +268,47 @@ export async function listCatalogItems(
     repoIds,
   );
 
-  const releases =
-    repoIds.length > 0
-      ? await db
-          .select({
-            id: repoReleases.id,
-            repoId: repoReleases.repoId,
-            tag: repoReleases.tag,
-            commitSha: repoReleases.commitSha,
-            description: repoReleases.description,
-            publishedAt: repoReleases.publishedAt,
-            repoName: repositories.name,
-          })
-          .from(repoReleases)
-          .innerJoin(repositories, eq(repoReleases.repoId, repositories.id))
-          .where(
-            and(
-              inArray(repoReleases.repoId, repoIds),
-              eq(repoReleases.isDraft, false),
-              eq(repoReleases.isPrerelease, false),
-            ),
-          )
-          .orderBy(desc(repoReleases.publishedAt), desc(repoReleases.createdAt))
-          .all()
-      : [];
+  const releases = (
+    await selectInChunks(repoIds, (chunk) =>
+      db
+        .select({
+          id: repoReleases.id,
+          repoId: repoReleases.repoId,
+          tag: repoReleases.tag,
+          commitSha: repoReleases.commitSha,
+          description: repoReleases.description,
+          publishedAt: repoReleases.publishedAt,
+          createdAt: repoReleases.createdAt,
+          repoName: repositories.name,
+        })
+        .from(repoReleases)
+        .innerJoin(repositories, eq(repoReleases.repoId, repositories.id))
+        .where(
+          and(
+            inArray(repoReleases.repoId, chunk),
+            eq(repoReleases.isDraft, false),
+            eq(repoReleases.isPrerelease, false),
+          ),
+        )
+        .orderBy(desc(repoReleases.publishedAt), desc(repoReleases.createdAt))
+        .all())
+  ).sort(
+    (a, b) =>
+      (b.publishedAt ?? "").localeCompare(a.publishedAt ?? "") ||
+      (b.createdAt ?? "").localeCompare(a.createdAt ?? ""),
+  );
 
   // Fetch assets for these releases
   const releaseIds = releases.map((r) => r.id);
-  const allAssets =
-    releaseIds.length > 0
-      ? await db
-          .select()
-          .from(repoReleaseAssets)
-          .where(inArray(repoReleaseAssets.releaseId, releaseIds))
-          .orderBy(asc(repoReleaseAssets.createdAt))
-          .all()
-      : [];
+  const allAssets = (
+    await selectInChunks(releaseIds, (chunk) =>
+      db
+        .select()
+        .from(repoReleaseAssets)
+        .where(inArray(repoReleaseAssets.releaseId, chunk))
+        .orderBy(asc(repoReleaseAssets.createdAt))
+        .all())
+  ).sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? ""));
 
   const assetsByRelease = new Map<string, typeof allAssets>();
   for (const asset of allAssets) {

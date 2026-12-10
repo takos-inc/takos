@@ -16,6 +16,7 @@ import {
   threads,
 } from "../../../infra/db/schema.ts";
 import { and, desc, eq, inArray } from "drizzle-orm";
+import { selectInChunks } from "../../../shared/utils/in-clause.ts";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -193,26 +194,33 @@ export async function enrichTasks(
     }));
   }
 
-  const [threadRows, runRows] = await Promise.all([
-    db.select({
-      id: threads.id,
-      title: threads.title,
-    }).from(threads).where(inArray(threads.id, threadIds)).all(),
-    db.select({
-      id: runs.id,
-      threadId: runs.threadId,
-      rootThreadId: runs.rootThreadId,
-      status: runs.status,
-      agentType: runs.agentType,
-      startedAt: runs.startedAt,
-      completedAt: runs.completedAt,
-      createdAt: runs.createdAt,
-      error: runs.error,
-    }).from(runs).where(inArray(runs.threadId, threadIds)).orderBy(
-      desc(runs.createdAt),
-      desc(runs.id),
-    ).all(),
+  const [threadRows, rawRunRows] = await Promise.all([
+    selectInChunks(threadIds, (chunk) =>
+      db.select({
+        id: threads.id,
+        title: threads.title,
+      }).from(threads).where(inArray(threads.id, chunk)).all()),
+    selectInChunks(threadIds, (chunk) =>
+      db.select({
+        id: runs.id,
+        threadId: runs.threadId,
+        rootThreadId: runs.rootThreadId,
+        status: runs.status,
+        agentType: runs.agentType,
+        startedAt: runs.startedAt,
+        completedAt: runs.completedAt,
+        createdAt: runs.createdAt,
+        error: runs.error,
+      }).from(runs).where(inArray(runs.threadId, chunk)).orderBy(
+        desc(runs.createdAt),
+        desc(runs.id),
+      ).all()),
   ]);
+  const runRows = rawRunRows.sort(
+    (a, b) =>
+      (b.createdAt ?? "").localeCompare(a.createdAt ?? "") ||
+      b.id.localeCompare(a.id),
+  );
 
   const threadTitleById = new Map(threadRows.map((row) => [row.id, row.title]));
   const runsByRootThreadId = new Map<string, typeof runRows>();
@@ -243,11 +251,13 @@ export async function enrichTasks(
     }
   }
 
-  const artifactRows = summaryRunIds.size === 0
-    ? []
-    : await db.select({ runId: artifacts.runId }).from(artifacts).where(
-      inArray(artifacts.runId, Array.from(summaryRunIds)),
-    ).all();
+  const artifactRows = await selectInChunks(
+    Array.from(summaryRunIds),
+    (chunk) =>
+      db.select({ runId: artifacts.runId }).from(artifacts).where(
+        inArray(artifacts.runId, chunk),
+      ).all(),
+  );
   const artifactCountByRunId = new Map<string, number>();
   for (const row of artifactRows) {
     artifactCountByRunId.set(

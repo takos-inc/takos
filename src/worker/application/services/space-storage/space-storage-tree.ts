@@ -11,7 +11,6 @@ import {
 import {
   buildFullPath,
   ensureValidStorageName,
-  escapeSqlLike,
   getParentPath,
   validateFullPath,
 } from "./space-storage-paths.ts";
@@ -36,14 +35,14 @@ async function updateDescendantPaths(
   const oldPrefix = `${oldPath}/`;
   const newPrefix = `${newPath}/`;
   await d1.prepare(
-    `UPDATE account_storage_files SET path = ? || SUBSTR(path, ?), updated_at = ? WHERE account_id = ? AND path LIKE ? ESCAPE '\\'`,
+    `UPDATE account_storage_files SET path = ? || SUBSTR(path, ?), updated_at = ? WHERE account_id = ? AND instr(path, ?) = 1`,
   )
     .bind(
       newPrefix,
       oldPrefix.length + 1,
       now,
       spaceId,
-      `${escapeSqlLike(oldPrefix)}%`,
+      oldPrefix,
     )
     .run();
 }

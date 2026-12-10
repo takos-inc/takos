@@ -11,6 +11,7 @@ import {
   snapshots,
 } from "../../../infra/db/index.ts";
 import { and, eq, inArray } from "drizzle-orm";
+import { selectInChunks } from "../../../shared/utils/in-clause.ts";
 
 type OffloadEnv = {
   DB: SqlDatabaseBinding;
@@ -226,27 +227,29 @@ export async function runR2OrphanedObjectGcBatch(
 
     const existing = new Set(
       (
-        await db
-          .select({ hash: blobs.hash })
-          .from(blobs)
-          .where(and(eq(blobs.accountId, spaceId), inArray(blobs.hash, hashes)))
-          .all()
+        await selectInChunks(hashes, (chunk) =>
+          db
+            .select({ hash: blobs.hash })
+            .from(blobs)
+            .where(and(eq(blobs.accountId, spaceId), inArray(blobs.hash, chunk)))
+            .all())
       ).map((b) => b.hash),
     );
 
     const referenced = new Set(
       (
-        await db
-          .selectDistinct({ hash: sessionFiles.hash })
-          .from(sessionFiles)
-          .innerJoin(sessions, eq(sessionFiles.sessionId, sessions.id))
-          .where(
-            and(
-              inArray(sessionFiles.hash, hashes),
-              eq(sessions.accountId, spaceId),
-            ),
-          )
-          .all()
+        await selectInChunks(hashes, (chunk) =>
+          db
+            .selectDistinct({ hash: sessionFiles.hash })
+            .from(sessionFiles)
+            .innerJoin(sessions, eq(sessionFiles.sessionId, sessions.id))
+            .where(
+              and(
+                inArray(sessionFiles.hash, chunk),
+                eq(sessions.accountId, spaceId),
+              ),
+            )
+            .all())
       ).map((r) => r.hash),
     );
 
@@ -297,13 +300,14 @@ export async function runR2OrphanedObjectGcBatch(
 
     const existingIds = new Set(
       (
-        await db
-          .select({ id: snapshots.id })
-          .from(snapshots)
-          .where(
-            and(eq(snapshots.accountId, spaceId), inArray(snapshots.id, ids)),
-          )
-          .all()
+        await selectInChunks(ids, (chunk) =>
+          db
+            .select({ id: snapshots.id })
+            .from(snapshots)
+            .where(
+              and(eq(snapshots.accountId, spaceId), inArray(snapshots.id, chunk)),
+            )
+            .all())
       ).map((s) => s.id),
     );
 

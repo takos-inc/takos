@@ -199,22 +199,19 @@ export async function cleanupUserSessions(
   userId: string,
   keepCount: number = 5,
 ): Promise<void> {
+  if (keepCount <= 0) return;
   const db = getDb(d1);
-  const sessions = await db.select({ id: authSessions.id })
+  const keepSubquery = db.select({ id: authSessions.id })
     .from(authSessions)
     .where(eq(authSessions.accountId, userId))
     .orderBy(desc(authSessions.createdAt))
-    .limit(keepCount)
-    .all();
+    .limit(keepCount);
 
-  const keepIds = sessions.map((s) => s.id);
-  if (keepIds.length > 0) {
-    await db.delete(authSessions)
-      .where(and(
-        eq(authSessions.accountId, userId),
-        notInArray(authSessions.id, keepIds),
-      ));
-  }
+  await db.delete(authSessions)
+    .where(and(
+      eq(authSessions.accountId, userId),
+      notInArray(authSessions.id, keepSubquery),
+    ));
 }
 
 /**

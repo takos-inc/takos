@@ -4,6 +4,7 @@ import { and, eq, inArray, or } from "drizzle-orm";
 import type { SqlDatabaseBinding } from "../../../shared/types/bindings.ts";
 import type { SpaceFile } from "../../../shared/types/index.ts";
 import { generateId } from "../../../shared/utils/index.ts";
+import { selectInChunks } from "../../../shared/utils/in-clause.ts";
 import { checkSpaceAccess } from "../../../application/services/identity/space-access.ts";
 import type { IndexContext } from "./index-context.ts";
 import { resolvePath } from "./index-context.ts";
@@ -45,9 +46,16 @@ export async function handleGraphNeighbors(c: IndexContext): Promise<Response> {
   }
 
   const idsToFetch = Array.from(connectedIds).slice(0, limit);
-  const nodeRows = idsToFetch.length > 0
-    ? await db.select().from(nodes).where(inArray(nodes.id, idsToFetch)).all()
-    : [];
+  const nodeRows = await selectInChunks(
+    idsToFetch,
+    (chunk) =>
+      db.select()
+        .from(nodes)
+        .where(
+          and(eq(nodes.accountId, access.space.id), inArray(nodes.id, chunk)),
+        )
+        .all(),
+  );
 
   return c.json({
     node_id: nodeId,

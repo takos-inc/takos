@@ -21,6 +21,7 @@ import {
   threads,
 } from "../../../infra/db/index.ts";
 import { affectedRowCount } from "../../../shared/utils/affected-row-count.ts";
+import { selectInChunks } from "../../../shared/utils/in-clause.ts";
 
 const DELETION_REQUEST_METADATA_KEY = "privacy.deletion_request";
 const PRIVACY_RIGHTS_VERSION = "2026-05-07";
@@ -231,18 +232,22 @@ export async function buildDataSubjectExport(
     eq(threads.accountId, user.id),
   ).orderBy(desc(threads.updatedAt)).all();
   const threadIds = threadRows.map((thread) => thread.id);
-  const messageRows = threadIds.length > 0
-    ? await db.select().from(messages).where(
-      inArray(messages.threadId, threadIds),
-    )
-      .orderBy(messages.threadId, messages.sequence)
-      .all()
-    : [];
-  const runRows = threadIds.length > 0
-    ? await db.select().from(runs).where(inArray(runs.threadId, threadIds))
-      .orderBy(desc(runs.createdAt))
-      .all()
-    : [];
+  const messageRows = (
+    await selectInChunks(threadIds, (chunk) =>
+      db.select().from(messages).where(
+        inArray(messages.threadId, chunk),
+      )
+        .orderBy(messages.threadId, messages.sequence)
+        .all())
+  ).sort((a, b) =>
+    a.threadId.localeCompare(b.threadId) || a.sequence - b.sequence
+  );
+  const runRows = (
+    await selectInChunks(threadIds, (chunk) =>
+      db.select().from(runs).where(inArray(runs.threadId, chunk))
+        .orderBy(desc(runs.createdAt))
+        .all())
+  ).sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   const memoryRows = await db.select().from(memories).where(
     eq(memories.accountId, user.id),
   ).orderBy(desc(memories.updatedAt)).all();

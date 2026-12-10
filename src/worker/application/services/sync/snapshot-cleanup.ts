@@ -12,6 +12,10 @@ import {
 import { and, eq, inArray, lt, lte } from "drizzle-orm";
 import { logWarn } from "../../../shared/utils/logger.ts";
 import { affectedRowCount } from "../../../shared/utils/affected-row-count.ts";
+import {
+  chunkForInClause,
+  selectInChunks,
+} from "../../../shared/utils/in-clause.ts";
 
 interface SnapshotFailure {
   failSnapshot(snapshotId: string): Promise<void>;
@@ -170,10 +174,12 @@ export async function runGC(
 
   if (sessionsToClean.length > 0) {
     const sessionIds = sessionsToClean.map((s) => s.id);
-    const deleteResult = await db.delete(sessionFiles)
-      .where(inArray(sessionFiles.sessionId, sessionIds))
-      .run();
-    deletedSessionFiles = affectedRowCount(deleteResult);
+    for (const chunk of chunkForInClause(sessionIds)) {
+      const deleteResult = await db.delete(sessionFiles)
+        .where(inArray(sessionFiles.sessionId, chunk))
+        .run();
+      deletedSessionFiles += affectedRowCount(deleteResult);
+    }
   }
 
   // 2. Get hashes from running sessions (must protect these blobs)
@@ -188,12 +194,14 @@ export async function runGC(
     .all();
 
   const runningSessionIds = runningSessions.map((s) => s.id);
-  const runningSessionFileRows = runningSessionIds.length > 0
-    ? await db.selectDistinct({ hash: sessionFiles.hash })
-      .from(sessionFiles)
-      .where(inArray(sessionFiles.sessionId, runningSessionIds))
-      .all()
-    : [];
+  const runningSessionFileRows = await selectInChunks(
+    runningSessionIds,
+    (chunk) =>
+      db.selectDistinct({ hash: sessionFiles.hash })
+        .from(sessionFiles)
+        .where(inArray(sessionFiles.sessionId, chunk))
+        .all(),
+  );
 
   const protectedHashes = new Set(runningSessionFileRows.map((f) => f.hash));
 
@@ -221,13 +229,13 @@ export async function runGC(
     deletedBlobs = hashesToDelete.length;
   }
 
-  if (hashesToDelete.length > 0) {
+  for (const chunk of chunkForInClause(hashesToDelete)) {
     await db.delete(blobs)
       .where(
         and(
           eq(blobs.accountId, spaceId),
           lte(blobs.refcount, 0),
-          inArray(blobs.hash, hashesToDelete),
+          inArray(blobs.hash, chunk),
         ),
       )
       .run();

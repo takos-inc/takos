@@ -14,6 +14,7 @@ import {
   isInvalidArrayBufferError,
   textDate,
 } from "../../../../../shared/utils/db-guards.ts";
+import { selectInChunks } from "../../../../../shared/utils/in-clause.ts";
 
 const MAX_REPO_ID_LENGTH = 128;
 const REPO_ID_PATTERN = /^[a-z0-9_-]+$/i;
@@ -181,21 +182,23 @@ export async function getBranchesByNames(
   if (!isValidRepoId(repoId) || validNames.length === 0) return new Map();
   const db = getDb(dbBinding);
   const result = await withDrizzleFallback(
-    async () => {
-      const rows = await db.select().from(branches)
-        .where(
-          and(eq(branches.repoId, repoId), inArray(branches.name, validNames)),
-        )
-        .all();
-      return rows.map(branchFromDrizzle);
-    },
-    async () => {
-      const placeholders = validNames.map(() => "?").join(",");
-      const rows = await dbBinding.prepare(
-        `SELECT ${BRANCH_COLUMNS} FROM branches WHERE repo_id = ? AND name IN (${placeholders})`,
-      ).bind(repoId, ...validNames).all<D1BranchRow>();
-      return (rows.results || []).map(toBranch);
-    },
+    async () =>
+      await selectInChunks(validNames, async (chunk) => {
+        const rows = await db.select().from(branches)
+          .where(
+            and(eq(branches.repoId, repoId), inArray(branches.name, chunk)),
+          )
+          .all();
+        return rows.map(branchFromDrizzle);
+      }),
+    async () =>
+      await selectInChunks(validNames, async (chunk) => {
+        const placeholders = chunk.map(() => "?").join(",");
+        const rows = await dbBinding.prepare(
+          `SELECT ${BRANCH_COLUMNS} FROM branches WHERE repo_id = ? AND name IN (${placeholders})`,
+        ).bind(repoId, ...chunk).all<D1BranchRow>();
+        return (rows.results || []).map(toBranch);
+      }),
   );
   return new Map(result.map((b: GitBranch) => [b.name, b]));
 }

@@ -7,6 +7,7 @@ import {
 import type { Env, ThreadStatus } from "../../../shared/types/index.ts";
 import { logWarn } from "../../../shared/utils/logger.ts";
 import { EMBEDDING_MODEL } from "../../../shared/config/limits.ts";
+import { selectInChunks } from "../../../shared/utils/in-clause.ts";
 
 export const threadSearchDeps = {
   getDb,
@@ -102,22 +103,24 @@ export async function searchSpaceThreads(options: {
               ),
           ),
         );
-        const threadRows = threadIds.length > 0
-          ? await db.select({
-            id: threads.id,
-            title: threads.title,
-            status: threads.status,
-            createdAt: threads.createdAt,
-            updatedAt: threads.updatedAt,
-          }).from(threads)
-            .where(
-              and(
-                inArray(threads.id, threadIds),
-                eq(threads.accountId, spaceId),
-              ),
-            )
-            .all()
-          : [];
+        const threadRows = await selectInChunks(
+          threadIds,
+          (chunk) =>
+            db.select({
+              id: threads.id,
+              title: threads.title,
+              status: threads.status,
+              createdAt: threads.createdAt,
+              updatedAt: threads.updatedAt,
+            }).from(threads)
+              .where(
+                and(
+                  inArray(threads.id, chunk),
+                  eq(threads.accountId, spaceId),
+                ),
+              )
+              .all(),
+        );
         const threadMap = new Map(
           threadRows.map((thread) => [thread.id, thread]),
         );
@@ -174,62 +177,49 @@ export async function searchSpaceThreads(options: {
   }
 
   if (type === "keyword" || type === "all") {
-    // Find threads in the space that are not deleted
-    const spaceThreads = await db.select({
-      id: threads.id,
-      title: threads.title,
-      status: threads.status,
-      createdAt: threads.createdAt,
-      updatedAt: threads.updatedAt,
-    }).from(threads)
-      .where(and(eq(threads.accountId, spaceId), ne(threads.status, "deleted")))
+    const messageRows = await db.select({
+      id: messages.id,
+      role: messages.role,
+      content: messages.content,
+      sequence: messages.sequence,
+      createdAt: messages.createdAt,
+      threadId: messages.threadId,
+      threadTitle: threads.title,
+      threadStatus: threads.status,
+      threadCreatedAt: threads.createdAt,
+      threadUpdatedAt: threads.updatedAt,
+    }).from(messages)
+      .innerJoin(threads, eq(messages.threadId, threads.id))
+      .where(and(
+        eq(threads.accountId, spaceId),
+        ne(threads.status, "deleted"),
+        sql`instr(lower(${messages.content}), lower(${query})) > 0`,
+      ))
+      .orderBy(desc(messages.createdAt))
+      .limit(limit)
+      .offset(offset)
       .all();
 
-    if (spaceThreads.length > 0) {
-      const threadIds = spaceThreads.map((t) => t.id);
-      const threadMap = new Map(spaceThreads.map((t) => [t.id, t]));
-
-      const messageRows = await db.select({
-        id: messages.id,
-        role: messages.role,
-        content: messages.content,
-        sequence: messages.sequence,
-        createdAt: messages.createdAt,
-        threadId: messages.threadId,
-      }).from(messages)
-        .where(and(
-          inArray(messages.threadId, threadIds),
-          sql`instr(lower(${messages.content}), lower(${query})) > 0`,
-        ))
-        .orderBy(desc(messages.createdAt))
-        .limit(limit)
-        .offset(offset)
-        .all();
-
-      for (const message of messageRows) {
-        const thread = threadMap.get(message.threadId);
-        if (!thread) continue;
-
-        const snippet = buildSnippet(message.content, query);
-        results.push({
-          kind: "keyword",
-          thread: {
-            id: thread.id,
-            title: thread.title,
-            status: thread.status as ThreadStatus,
-            created_at: thread.createdAt,
-            updated_at: thread.updatedAt,
-          },
-          message: {
-            id: message.id,
-            sequence: message.sequence,
-            role: message.role,
-            created_at: message.createdAt,
-          },
-          snippet: snippet.snippet,
-          match: snippet.match,
-        });
-      }
+    for (const message of messageRows) {
+      const snippet = buildSnippet(message.content, query);
+      results.push({
+        kind: "keyword",
+        thread: {
+          id: message.threadId,
+          title: message.threadTitle,
+          status: message.threadStatus as ThreadStatus,
+          created_at: message.threadCreatedAt,
+          updated_at: message.threadUpdatedAt,
+        },
+        message: {
+          id: message.id,
+          sequence: message.sequence,
+          role: message.role,
+          created_at: message.createdAt,
+        },
+        snippet: snippet.snippet,
+        match: snippet.match,
+      });
     }
   }
 

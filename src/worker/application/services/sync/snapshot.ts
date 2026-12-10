@@ -27,6 +27,10 @@ import {
   runGC as runGCImpl,
 } from "./snapshot-cleanup.ts";
 import { textDate } from "../../../shared/utils/db-guards.ts";
+import {
+  chunkForInClause,
+  selectInChunks,
+} from "../../../shared/utils/in-clause.ts";
 
 /** Extract non-empty blob hashes from a snapshot tree. */
 function extractTreeHashes(tree: SnapshotTree): string[] {
@@ -457,29 +461,32 @@ export class SnapshotManager {
         .run();
     }
 
-    const blobsToDelete = await db.select({ hash: blobs.hash })
-      .from(blobs)
-      .where(
-        and(
-          eq(blobs.accountId, this.spaceId),
-          inArray(blobs.hash, hashes),
-          lte(blobs.refcount, 0),
-        ),
-      )
-      .all();
+    const blobsToDelete = await selectInChunks(hashes, (chunk) =>
+      db.select({ hash: blobs.hash })
+        .from(blobs)
+        .where(
+          and(
+            eq(blobs.accountId, this.spaceId),
+            inArray(blobs.hash, chunk),
+            lte(blobs.refcount, 0),
+          ),
+        )
+        .all());
 
     const deletedHashes = blobsToDelete.map((b) => b.hash);
 
     if (deletedHashes.length > 0) {
-      await db.delete(blobs)
-        .where(
-          and(
-            eq(blobs.accountId, this.spaceId),
-            inArray(blobs.hash, deletedHashes),
-            lte(blobs.refcount, 0),
-          ),
-        )
-        .run();
+      for (const chunk of chunkForInClause(deletedHashes)) {
+        await db.delete(blobs)
+          .where(
+            and(
+              eq(blobs.accountId, this.spaceId),
+              inArray(blobs.hash, chunk),
+              lte(blobs.refcount, 0),
+            ),
+          )
+          .run();
+      }
 
       await this.storage.deleteBlobs(deletedHashes);
     }

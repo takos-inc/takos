@@ -7,7 +7,6 @@ import type { Database } from "../../../infra/db/index.ts";
 import { and, eq, sql } from "drizzle-orm";
 import { logWarn } from "../../../shared/utils/logger.ts";
 import { getStorageDb } from "./space-storage-shared.ts";
-import { buildDescendantPathPattern } from "./space-storage-paths.ts";
 
 export async function revertParentUpdate(
   db: Database,
@@ -51,14 +50,13 @@ export async function listDescendantFileR2Keys(
   spaceId: string,
   folderPath: string,
 ): Promise<string[]> {
+  const descendantPrefix = `${folderPath}/`;
   const descendants = await db.select({ r2Key: accountStorageFiles.r2Key })
     .from(accountStorageFiles)
     .where(
       and(
         eq(accountStorageFiles.accountId, spaceId),
-        sql`${accountStorageFiles.path} LIKE ${
-          buildDescendantPathPattern(folderPath)
-        } ESCAPE '\\'`,
+        sql`instr(${accountStorageFiles.path}, ${descendantPrefix}) = 1`,
         eq(accountStorageFiles.type, "file"),
       ),
     ).all();
@@ -72,12 +70,11 @@ export async function deleteStorageRowsByDescendantPath(
   spaceId: string,
   folderPath: string,
 ): Promise<void> {
+  const descendantPrefix = `${folderPath}/`;
   await db.delete(accountStorageFiles).where(
     and(
       eq(accountStorageFiles.accountId, spaceId),
-      sql`${accountStorageFiles.path} LIKE ${
-        buildDescendantPathPattern(folderPath)
-      } ESCAPE '\\'`,
+      sql`instr(${accountStorageFiles.path}, ${descendantPrefix}) = 1`,
     ),
   );
 }

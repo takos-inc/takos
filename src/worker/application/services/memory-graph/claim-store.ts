@@ -91,30 +91,22 @@ export async function getActiveClaimsByRun(
   return (result.results ?? []).map(rowToClaim);
 }
 
-/**
- * Escapes `%` and `_` (SQL LIKE wildcards) and the escape character `\` itself
- * so user-provided text can be safely wrapped in `%...%` for a substring match
- * without leaking pattern semantics to the caller.
- */
-function escapeLikePattern(input: string): string {
-  return input.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-}
-
 export async function searchClaims(
   db: SqlDatabaseBinding,
   accountId: string,
   query: string,
   limit: number = 10,
 ): Promise<Claim[]> {
-  const pattern = `%${escapeLikePattern(query)}%`;
+  // Use instr(lower(...), lower(?)) instead of LIKE to avoid D1's Error 7500
+  // complexity ceiling on long queries and keep %, _, and \ literal.
   const result = await db.prepare(
     `SELECT id, account_id, claim_type, subject, predicate, object, confidence, status, superseded_by, source_run_id, created_at, updated_at
      FROM memory_claims
      WHERE account_id = ? AND status = 'active'
-       AND (subject LIKE ? ESCAPE '\\' OR predicate LIKE ? ESCAPE '\\' OR object LIKE ? ESCAPE '\\')
+       AND (instr(lower(subject), lower(?)) > 0 OR instr(lower(predicate), lower(?)) > 0 OR instr(lower(object), lower(?)) > 0)
      ORDER BY confidence DESC
      LIMIT ?`,
-  ).bind(accountId, pattern, pattern, pattern, limit).all();
+  ).bind(accountId, query, query, query, limit).all();
 
   return (result.results ?? []).map(rowToClaim);
 }

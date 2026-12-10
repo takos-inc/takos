@@ -18,6 +18,10 @@ import {
   type NotificationType,
 } from "./notification-models.ts";
 import { rethrowNotificationStorageError } from "./notification-storage-error.ts";
+import { chunkForInClause } from "../../../shared/utils/in-clause.ts";
+
+// 6 bound columns per notification_preferences row -> 15 rows = 90 params (below D1's 100-param cap).
+const PREFERENCE_INSERT_CHUNK_SIZE = 15;
 
 export async function getNotificationsMutedUntil(
   dbBinding: SqlDatabaseBinding,
@@ -170,7 +174,14 @@ async function ensureNotificationPreferences(
 
     if (toCreate.length > 0) {
       try {
-        await db.insert(notificationPreferences).values(toCreate);
+        for (
+          const chunk of chunkForInClause(
+            toCreate,
+            PREFERENCE_INSERT_CHUNK_SIZE,
+          )
+        ) {
+          await db.insert(notificationPreferences).values(chunk);
+        }
       } catch (err) {
         // Possible race; re-query on next read.
         logWarn("Failed to create default preferences", {
@@ -292,9 +303,11 @@ export async function updateNotificationPreferences(
       }
     }
 
-    // 3. Batch-create new preferences in one query
-    if (toCreate.length > 0) {
-      await db.insert(notificationPreferences).values(toCreate);
+    // 3. Batch-create new preferences in D1-safe chunks (<= 90 bound params per statement)
+    for (
+      const chunk of chunkForInClause(toCreate, PREFERENCE_INSERT_CHUNK_SIZE)
+    ) {
+      await db.insert(notificationPreferences).values(chunk);
     }
 
     // 4. Update existing preferences sequentially (SQL store does not support transactions)
