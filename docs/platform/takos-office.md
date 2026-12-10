@@ -20,7 +20,7 @@ Capsule が提供する `storage.object` です。bind 時に Takosumi が
 
 ## 次に読む
 
-- [takos-office repository](https://github.com/tako0614/takos-office)
+- [takos-office repository](https://github.com/takos-inc/takos-office)
 - [office.takos.jp](https://office.takos.jp/)
 - [Bundled Apps](/platform/featured-apps)
 - [ファイルを開くアプリ](/apps/file-handlers)

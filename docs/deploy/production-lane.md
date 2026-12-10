@@ -254,7 +254,7 @@ bun run deploy -- takos-cloudflare-production --containers \
 Release の asset から取得します。
 
 ```sh
-gh release download v0.12.7 --repo tako0614/takos --pattern takos-artifact.json \
+gh release download v0.12.7 --repo takos-inc/takos --pattern takos-artifact.json \
   --dir /srv/takos
 ```
 

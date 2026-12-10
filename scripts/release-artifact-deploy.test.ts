@@ -116,7 +116,7 @@ function installReadOnlyCommandStub(expectedCommit: string): {
         args[1] === "get-url" &&
         args[2] === "origin"
       ) {
-        stdout = "https://github.com/tako0614/takos.git\n";
+        stdout = "https://github.com/takos-inc/takos.git\n";
       } else if (
         args[0] === "ls-remote" &&
         args.includes("refs/heads/main")
@@ -363,7 +363,7 @@ test("authoritative release readback requires immutable state and exact digests"
       `Immutable Takos worker artifact for ${commit}.\n\n` +
       `Publication attempt: ${digest("7")}`,
     targetCommitish: commit,
-    url: "https://github.com/tako0614/takos/releases/tag/v1.2.3",
+    url: "https://github.com/takos-inc/takos/releases/tag/v1.2.3",
     assets: expected,
   };
 
@@ -521,7 +521,7 @@ test("cross-registry image content drift fails closed", () => {
 });
 
 test("publish readback fails closed when GHCR digest or content drifts", () => {
-  const reference = `ghcr.io/tako0614/takos-agent@${digest("a")}`;
+  const reference = `ghcr.io/takos-inc/takos-agent@${digest("a")}`;
   expect(() =>
     assertPublicAgentReadback(reference, imageContent, {
       manifestDigest: digest("b"),
@@ -643,7 +643,7 @@ test("prepare and publish public JSON exclude every operator-private path marker
       status: "published" as const,
       tag: fixture.prepared.tag,
       commit: fixture.prepared.commit,
-      releaseUrl: `https://github.com/tako0614/takos/releases/tag/${fixture.prepared.tag}`,
+      releaseUrl: `https://github.com/takos-inc/takos/releases/tag/${fixture.prepared.tag}`,
       descriptor: fixture.prepared.descriptor,
       assetDigests: Object.fromEntries(
         fixture.prepared.assets.map((asset: Record<string, any>) => [
@@ -871,9 +871,9 @@ async function publishFixture(root: string, version: string) {
     .digest("hex")}`;
   const tag = `v${version}`;
   const descriptorUrl =
-    `https://github.com/tako0614/takos/releases/download/${tag}/takos-artifact.json`;
+    `https://github.com/takos-inc/takos/releases/download/${tag}/takos-artifact.json`;
   const archiveUrl =
-    `https://github.com/tako0614/takos/releases/download/${tag}/takos-worker-release.tar.gz`;
+    `https://github.com/takos-inc/takos/releases/download/${tag}/takos-worker-release.tar.gz`;
   const descriptor: Record<string, any> = {
     kind: "takos.worker-artifact@v3",
     app: "takos",
@@ -893,7 +893,7 @@ async function publishFixture(root: string, version: string) {
     containerImages: {
       executor:
         `registry.cloudflare.com/${accountId}/takos-agent@${digest("d")}`,
-      publicAgent: `ghcr.io/tako0614/takos-agent@${digest("e")}`,
+      publicAgent: `ghcr.io/takos-inc/takos-agent@${digest("e")}`,
     },
     manifestUrl: descriptorUrl,
   };
@@ -903,7 +903,7 @@ async function publishFixture(root: string, version: string) {
     tag,
     commit,
     version,
-    repository: "tako0614/takos",
+    repository: "takos-inc/takos",
     accountId,
     portableCheck: { command: "bun run check", status: "passed" },
     outputDir,
@@ -1117,7 +1117,7 @@ function releaseReadbackJson(body: string): string {
     name: "Takos v1.2.3",
     body,
     targetCommitish: commit,
-    url: "https://github.com/tako0614/takos/releases/tag/v1.2.3",
+    url: "https://github.com/takos-inc/takos/releases/tag/v1.2.3",
     assets: [{ name: "worker.tgz", digest: digest("a") }],
   });
 }

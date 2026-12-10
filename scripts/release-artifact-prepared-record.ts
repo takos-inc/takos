@@ -9,7 +9,7 @@ import {
   SHA256,
 } from "./worker-artifact-descriptor.ts";
 
-export const REPOSITORY = "tako0614/takos";
+export const REPOSITORY = "takos-inc/takos";
 export const IMAGE_NAMES = ["takos-agent"] as const;
 export const ACCOUNT_ID = /^[0-9a-f]{32}$/u;
 export const MAX_IMAGE_LAYERS = 256;

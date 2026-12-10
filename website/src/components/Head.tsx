@@ -62,7 +62,7 @@ export default function Head(): JSX.Element {
               <a class='btn btn-secondary' href='https://docs.takos.jp/' rel='noopener'>
                 {t().head.docs}
               </a>
-              <a class='inline-link' href='https://github.com/tako0614/takos' rel='noopener'>
+              <a class='inline-link' href='https://github.com/takos-inc/takos' rel='noopener'>
                 {t().head.github}
                 <span aria-hidden='true'> ↗</span>
               </a>

@@ -1,7 +1,7 @@
 export const DIGEST_REF =
   /^registry\.cloudflare\.com\/([0-9a-f]{32})\/(takos-agent)@(sha256:[0-9a-f]{64})$/u;
 export const PUBLIC_AGENT_DIGEST_REF =
-  /^ghcr\.io\/tako0614\/takos-agent@(sha256:[0-9a-f]{64})$/u;
+  /^ghcr\.io\/takos-inc\/takos-agent@(sha256:[0-9a-f]{64})$/u;
 export const SHA256 = /^sha256:[0-9a-f]{64}$/u;
 export const COMMIT = /^[0-9a-f]{40}$/u;
 export const SEMVER_TAG = /^v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/u;

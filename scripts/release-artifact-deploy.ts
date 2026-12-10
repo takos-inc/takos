@@ -701,7 +701,7 @@ async function repositoryIdentity(
   const originUrl = (
     await checked(root, "git", ["remote", "get-url", "origin"])
   ).stdout.trim();
-  if (originUrl !== "https://github.com/tako0614/takos.git") {
+  if (originUrl !== "https://github.com/takos-inc/takos.git") {
     throw new Error("Takos origin must be the canonical GitHub repository");
   }
   const upstream = requireMain || branch === "main"
@@ -920,7 +920,7 @@ async function prepareAgentBuildContext(
     await readFile(join(root, "containers/agent/engine-source.json"), "utf8"),
   ) as { repository?: unknown; commit?: unknown };
   if (
-    contract.repository !== "tako0614/takos-agent-engine" ||
+    contract.repository !== "takos-inc/takos-agent-engine" ||
     typeof contract.commit !== "string" ||
     !COMMIT.test(contract.commit)
   ) {
@@ -943,7 +943,7 @@ async function prepareAgentBuildContext(
     "remote",
     "add",
     "origin",
-    "https://github.com/tako0614/takos-agent-engine.git",
+    "https://github.com/takos-inc/takos-agent-engine.git",
   ]);
   await checked(engine, "git", [
     "fetch",
@@ -1008,11 +1008,11 @@ async function pushPublicAgentImage(
   await checkedWithInput(
     root,
     "docker",
-    ["login", "ghcr.io", "--username", "tako0614", "--password-stdin"],
+    ["login", "ghcr.io", "--username", "takos-inc", "--password-stdin"],
     `${token}\n`,
     env,
   );
-  const remoteTag = `ghcr.io/tako0614/takos-agent:${imageTag}`;
+  const remoteTag = `ghcr.io/takos-inc/takos-agent:${imageTag}`;
   await checked(root, "docker", ["tag", localTag, remoteTag], env);
   await checked(root, "docker", ["push", remoteTag], env);
   const authenticated = await imageManifestReadback(root, remoteTag, env);
@@ -1026,12 +1026,12 @@ async function pushPublicAgentImage(
     isolatedDockerEnv(process.env, anonymousConfig),
   );
   assertPublicAgentReadback(
-    `ghcr.io/tako0614/takos-agent@${authenticated.manifestDigest}`,
+    `ghcr.io/takos-inc/takos-agent@${authenticated.manifestDigest}`,
     authenticated.content,
     anonymous,
   );
   return {
-    reference: `ghcr.io/tako0614/takos-agent@${authenticated.manifestDigest}`,
+    reference: `ghcr.io/takos-inc/takos-agent@${authenticated.manifestDigest}`,
     content: authenticated.content,
   };
 }

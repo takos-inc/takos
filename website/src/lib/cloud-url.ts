@@ -9,7 +9,7 @@ import { TAKOS_INSTALL_REF } from "./takos-release.generated.ts";
 const PLATFORM_HOST = "app.takosumi.com";
 const LOCAL_PLATFORM_HOST = "app.takosumi.test";
 
-const DEFAULT_TAKOS_GIT_URL = "https://github.com/tako0614/takos.git";
+const DEFAULT_TAKOS_GIT_URL = "https://github.com/takos-inc/takos.git";
 // Takos ships its current product-graph OpenTofu adapter under deploy/opentofu;
 // the deep link points the install wizard at that module path inside the repo
 // so the Capsule resolves to the module root rather than the repo root.

@@ -483,7 +483,7 @@ async function main() {
         name: `operator-control-${suffix}`,
         url:
           process.env.TAKOSUMI_E2E_SOURCE_GIT?.trim() ||
-          "https://github.com/tako0614/takosumi.git",
+          "https://github.com/takos-inc/takosumi.git",
         defaultRef:
           process.env.TAKOSUMI_E2E_SOURCE_REF?.trim() ||
           OPERATOR_CONTROL_SOURCE_REF,

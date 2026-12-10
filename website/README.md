@@ -34,7 +34,7 @@ fail. `--status` reports the same thing as drift.
 An operator may still override the whole deep link for a staging platform:
 
 ```sh
-VITE_TAKOS_INSTALL_GIT_URL=https://github.com/tako0614/takos.git
+VITE_TAKOS_INSTALL_GIT_URL=https://github.com/takos-inc/takos.git
 VITE_TAKOS_INSTALL_REF=v0.0.0-your-tag
 VITE_TAKOS_INSTALL_MODULE_PATH=deploy/opentofu/cloudflare
 ```
@@ -62,7 +62,7 @@ set -eu
 # The tag takos.jp links to. `bun run check` keeps this equal to the package
 # version, and the takos-site deploy refuses to publish while it is unreleased.
 release=v0.12.7
-git clone https://github.com/tako0614/takos.git takos
+git clone https://github.com/takos-inc/takos.git takos
 cd takos
 git fetch --tags origin
 git checkout --detach "$release"

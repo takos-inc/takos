@@ -71,7 +71,7 @@ const featuredAppEntry = {
   name: "takos-office",
   title: "Office",
   appId: "jp.takos.office",
-  repositoryUrl: "https://github.com/tako0614/takos-office.git",
+  repositoryUrl: "https://github.com/takos-inc/takos-office.git",
   ref: "v1.0.0",
   refType: "tag",
   runtimeModes: ["shared-cell", "dedicated"],

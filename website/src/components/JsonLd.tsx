@@ -18,7 +18,7 @@ export default function JsonLd(props: { locale: Locale }): JSX.Element {
         name: 'Takos',
         url: 'https://takos.jp/',
         logo: 'https://takos.jp/logo.png',
-        sameAs: ['https://github.com/tako0614/takos'],
+        sameAs: ['https://github.com/takos-inc/takos'],
       },
       {
         '@type': 'SoftwareApplication',
@@ -30,7 +30,7 @@ export default function JsonLd(props: { locale: Locale }): JSX.Element {
         description: m.description,
         license: 'https://www.gnu.org/licenses/agpl-3.0.html',
         isAccessibleForFree: true,
-        codeRepository: 'https://github.com/tako0614/takos',
+        codeRepository: 'https://github.com/takos-inc/takos',
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
         publisher: { '@id': 'https://takos.jp/#org' },
       },

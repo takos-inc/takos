@@ -742,7 +742,7 @@ test("production Run authority refreshes a newly resolved MCP Interface in the s
         id: "listing-takos-git",
         scope: "tako",
         slug: "takos-git",
-        source: { git: "https://github.com/tako0614/takos-git" },
+        source: { git: "https://github.com/takos-inc/takos-git" },
         suggestedName: "git",
         name: { ja: "Takos Git", en: "Takos Git" },
         description: { ja: "Git hosting", en: "Git hosting" },
@@ -851,7 +851,7 @@ test("production Run authority refreshes a newly resolved MCP Interface in the s
     }>;
   };
   const candidate = discoveryPayload.items[0]!;
-  assertEquals(candidate.git_address.url, "https://github.com/tako0614/takos-git");
+  assertEquals(candidate.git_address.url, "https://github.com/takos-inc/takos-git");
   state.available = true;
 
   const search = await handleToolExecute(
@@ -905,7 +905,7 @@ test("production Run authority refreshes a newly resolved MCP Interface in the s
       idempotencyKey: "run-production-interface-refresh:takos-git",
       source: {
         name: "git-source",
-        url: "https://github.com/tako0614/takos-git",
+        url: "https://github.com/takos-inc/takos-git",
         ref: "HEAD",
         path: ".",
       },

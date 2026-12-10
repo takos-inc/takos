@@ -607,11 +607,11 @@ test("listCatalogItems includes featured app catalog entries in the catalog", as
         appId: "jp.takos.office",
         description: "Docs, slides, and spreadsheets in one worker",
         publisher: "takos",
-        homepage: "https://github.com/tako0614/takos-office",
+        homepage: "https://github.com/takos-inc/takos-office",
         icon: "/icons/docs.svg",
         category: "app",
         tags: ["office"],
-        repositoryUrl: "https://github.com/tako0614/takos-office.git",
+        repositoryUrl: "https://github.com/takos-inc/takos-office.git",
         ref: "main",
         refType: "branch",
         sourcePath: "outputs.tf",
@@ -652,7 +652,7 @@ test("listCatalogItems includes featured app catalog entries in the catalog", as
     name: "Office",
     description: "Docs, slides, and spreadsheets in one worker",
     publisher: "takos",
-    homepage: "https://github.com/tako0614/takos-office",
+    homepage: "https://github.com/takos-inc/takos-office",
     source_path: "outputs.tf",
     runtime_modes: ["shared-cell", "dedicated", "self-hosted"],
     bindings: [
@@ -662,7 +662,7 @@ test("listCatalogItems includes featured app catalog entries in the catalog", as
   });
   assertEquals(item.source, {
     kind: "git_ref",
-    repository_url: "https://github.com/tako0614/takos-office.git",
+    repository_url: "https://github.com/takos-inc/takos-office.git",
     ref: "main",
     ref_type: "branch",
     backend: "cloudflare",
@@ -764,7 +764,7 @@ test("listCatalogItems does not infer a featured app Capsule without canonical T
       {
         name: "takos-office",
         title: "Office",
-        repositoryUrl: "https://github.com/tako0614/takos-office.git",
+        repositoryUrl: "https://github.com/takos-inc/takos-office.git",
         ref: "main",
         refType: "branch",
         preinstall: false,
@@ -787,7 +787,7 @@ test("listCatalogItems overlays featured app Capsule state from the canonical Ta
   const canonicalFetch = canonicalCapsuleReadbackFetch({
     capsuleId: "inst_office",
     name: "jp.takos.office",
-    sourceUrl: "https://github.com/tako0614/takos-office.git",
+    sourceUrl: "https://github.com/takos-inc/takos-office.git",
     ref: "v1.2.6",
     sourceDefaultRef: "main",
     adoptedResolvedCommit: "0123456789abcdef0123456789abcdef01234567",
@@ -808,7 +808,7 @@ test("listCatalogItems overlays featured app Capsule state from the canonical Ta
         name: "takos-office",
         title: "Office",
         appId: "jp.takos.office",
-        repositoryUrl: "https://github.com/tako0614/takos-office.git",
+        repositoryUrl: "https://github.com/takos-inc/takos-office.git",
         ref: "v1.2.6",
         refType: "tag",
         preinstall: false,

@@ -89,7 +89,7 @@ export async function buildWorkerReleaseArtifact(options: Options) {
       `${archiveSha256}  ${archiveName}\n`,
     );
 
-    const repository = Bun.env.GITHUB_REPOSITORY?.trim() || "tako0614/takos";
+    const repository = Bun.env.GITHUB_REPOSITORY?.trim() || "takos-inc/takos";
     const artifactUrl = `https://github.com/${repository}/releases/download/${options.releaseTag}/${archiveName}`;
     const manifestUrl = `https://github.com/${repository}/releases/download/${options.releaseTag}/takos-artifact.json`;
     const containerImages = await readContainerImages(

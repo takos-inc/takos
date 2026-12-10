@@ -20,6 +20,6 @@ Takosumi 上で動作します。
 
 ## 次に読む
 
-- [takos-computer repository](https://github.com/tako0614/takos-computer)
+- [takos-computer repository](https://github.com/takos-inc/takos-computer)
 - [Bundled Apps](/platform/featured-apps)
 - [ツールと接続](/apps/mcp)

@@ -1372,7 +1372,7 @@ test("processFeaturedAppPreinstallJobs applies featured apps through Capsule ins
         {
           name: "takos-office",
           title: "Office",
-          repositoryUrl: "https://github.com/tako0614/takos-office.git",
+          repositoryUrl: "https://github.com/takos-inc/takos-office.git",
           ref: "v0.1.0",
           refType: "tag",
           preinstall: true,
@@ -1380,7 +1380,7 @@ test("processFeaturedAppPreinstallJobs applies featured apps through Capsule ins
         {
           name: "takos-computer",
           title: "Computer",
-          repositoryUrl: "https://github.com/tako0614/takos-computer.git",
+          repositoryUrl: "https://github.com/takos-inc/takos-computer.git",
           ref: "v2.1.2",
           refType: "tag",
           preinstall: true,
@@ -1388,7 +1388,7 @@ test("processFeaturedAppPreinstallJobs applies featured apps through Capsule ins
         {
           name: "yurucommu",
           title: "Yurucommu",
-          repositoryUrl: "https://github.com/tako0614/yurucommu.git",
+          repositoryUrl: "https://github.com/takos-inc/yurucommu.git",
           ref: "main",
           refType: "branch",
           modulePath: ".",
@@ -1473,7 +1473,7 @@ test("processFeaturedAppPreinstallJobs applies featured apps through Capsule ins
     assertEquals(body, {
       source: {
         name: "takos-office-source",
-        url: "https://github.com/tako0614/takos-office.git",
+        url: "https://github.com/takos-inc/takos-office.git",
         ref: "v0.1.0",
         path: ".",
       },
@@ -1791,7 +1791,7 @@ test("preinstallFeaturedAppsForSpace applies explicitly opted-in apps through Ca
           {
             name: "takos-office",
             title: "Office",
-            repositoryUrl: "https://github.com/tako0614/takos-office.git",
+            repositoryUrl: "https://github.com/takos-inc/takos-office.git",
             ref: "v0.1.0",
             refType: "tag",
             sourcePath: "outputs.tf",
@@ -1800,7 +1800,7 @@ test("preinstallFeaturedAppsForSpace applies explicitly opted-in apps through Ca
           {
             name: "takos-computer",
             title: "Computer",
-            repositoryUrl: "https://github.com/tako0614/takos-computer.git",
+            repositoryUrl: "https://github.com/takos-inc/takos-computer.git",
             ref: "v2.1.2",
             refType: "tag",
             sourcePath: "outputs.tf",
@@ -1809,7 +1809,7 @@ test("preinstallFeaturedAppsForSpace applies explicitly opted-in apps through Ca
           {
             name: "yurucommu",
             title: "Yurucommu",
-            repositoryUrl: "https://github.com/tako0614/yurucommu.git",
+            repositoryUrl: "https://github.com/takos-inc/yurucommu.git",
             ref: "main",
             refType: "branch",
             modulePath: ".",
@@ -1861,19 +1861,19 @@ test("preinstallFeaturedAppsForSpace applies explicitly opted-in apps through Ca
       [
         {
           name: "takos-office-source",
-          url: "https://github.com/tako0614/takos-office.git",
+          url: "https://github.com/takos-inc/takos-office.git",
           ref: "v0.1.0",
           path: ".",
         },
         {
           name: "takos-computer-source",
-          url: "https://github.com/tako0614/takos-computer.git",
+          url: "https://github.com/takos-inc/takos-computer.git",
           ref: "v2.1.2",
           path: ".",
         },
         {
           name: "yurucommu-source",
-          url: "https://github.com/tako0614/yurucommu.git",
+          url: "https://github.com/takos-inc/yurucommu.git",
           ref: "main",
           path: ".",
         },

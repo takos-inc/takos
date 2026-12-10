@@ -8,7 +8,7 @@ const page = {
       id: "listing-storage",
       scope: "tako",
       slug: "takos-storage",
-      source: { git: "https://github.com/tako0614/takos-storage.git" },
+      source: { git: "https://github.com/takos-inc/takos-storage.git" },
       suggestedName: "storage",
       name: { ja: "Takos Storage", en: "Takos Storage" },
       description: { ja: "ストレージ", en: "Object storage" },
@@ -22,7 +22,7 @@ const page = {
       id: "listing-git",
       scope: "tako",
       slug: "takos-git",
-      source: { git: "https://github.com/tako0614/takos-git.git" },
+      source: { git: "https://github.com/takos-inc/takos-git.git" },
       suggestedName: "git",
       name: { ja: "Takos Git", en: "Takos Git" },
       description: { ja: "Git", en: "Git hosting" },
@@ -56,7 +56,7 @@ test("TCS v2 discovery uses the official read API and keeps install authority ou
     items: [
       {
         ...page.items[0],
-        source: { git: "https://github.com/tako0614/takos-storage" },
+        source: { git: "https://github.com/takos-inc/takos-storage" },
         storeOrigin: "https://store.takosumi.com",
       },
     ],

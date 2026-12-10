@@ -32,7 +32,7 @@ Takosumi に渡す install 対象は普通の OpenTofu Capsule です。
 
 ```hcl
 module "takos" {
-  source = "github.com/tako0614/takos//deploy/opentofu/cloudflare"
+  source = "github.com/takos-inc/takos//deploy/opentofu/cloudflare"
 }
 ```
 

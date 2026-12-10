@@ -31,7 +31,7 @@ test("store_search discovers a TCS Capsule without installing it", async () => {
           id: "listing-takos-git",
           scope: "tako",
           slug: "takos-git",
-          source: { git: "https://github.com/tako0614/takos-git" },
+          source: { git: "https://github.com/takos-inc/takos-git" },
           suggestedName: "git",
           name: { ja: "Takos Git", en: "Takos Git" },
           description: {
@@ -82,7 +82,7 @@ test("store_search discovers a TCS Capsule without installing it", async () => {
           certified: false,
         },
         git_address: {
-          url: "https://github.com/tako0614/takos-git",
+          url: "https://github.com/takos-inc/takos-git",
         },
         install_defaults: {
           ref: "HEAD",
@@ -92,7 +92,7 @@ test("store_search discovers a TCS Capsule without installing it", async () => {
         deployment_intent: {
           kind: "takosumi.git-install-plan@v1",
           source: {
-            url: "https://github.com/tako0614/takos-git",
+            url: "https://github.com/takos-inc/takos-git",
             ref: "HEAD",
             path: ".",
           },

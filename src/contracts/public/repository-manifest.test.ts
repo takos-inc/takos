@@ -166,7 +166,7 @@ test("the repository source and website CTA use one exact Takos release", () => 
     `export const TAKOS_INSTALL_REF = "${candidateTag}";`,
   );
   expect(websiteCloudUrlSource).toContain(
-    'const DEFAULT_TAKOS_GIT_URL = "https://github.com/tako0614/takos.git"',
+    'const DEFAULT_TAKOS_GIT_URL = "https://github.com/takos-inc/takos.git"',
   );
   expect(websiteCloudUrlSource).toContain(
     'url.searchParams.set("git", takosInstallGitUrl());',
@@ -187,7 +187,7 @@ test("the repository source and website CTA use one exact Takos release", () => 
   // continuations, so assert its three fragments in order rather than one
   // single-line string.
   const selfHostSequence = [
-    "git clone https://github.com/tako0614/takos.git",
+    "git clone https://github.com/takos-inc/takos.git",
     "git fetch --tags origin",
     "git checkout --detach {TAKOS_INSTALL_REF}",
     "git rev-parse --verify {TAKOS_INSTALL_REF}",
@@ -203,9 +203,14 @@ test("the repository source and website CTA use one exact Takos release", () => 
     'tofu show "$HOME/.config/takos/takos.tfplan"',
     'tofu -chdir=deploy/opentofu/cloudflare apply "$HOME/.config/takos/takos.tfplan"',
   ];
-  let previousCommandOffset = -1;
+  const codeBlockOffset = installCtaSource.indexOf("<CodeBlock terminal>");
+  expect(codeBlockOffset).toBeGreaterThan(-1);
+  let previousCommandOffset = codeBlockOffset;
   for (const command of selfHostSequence) {
-    const commandOffset = installCtaSource.indexOf(command);
+    const commandOffset = installCtaSource.indexOf(
+      command,
+      previousCommandOffset + 1,
+    );
     expect(commandOffset).toBeGreaterThan(previousCommandOffset);
     previousCommandOffset = commandOffset;
   }

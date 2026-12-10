@@ -1289,7 +1289,7 @@ test("container desired template expands explicit worker/image/capacity values",
           {
             name: "worker-executor-tier1",
             durable_object_class: "ExecutorContainerTier1",
-            image: "ghcr.io/tako0614/takos-agent@sha256:" + "a".repeat(64),
+            image: "ghcr.io/takos-inc/takos-agent@sha256:" + "a".repeat(64),
             instance_type: "lite",
             max_instances: 1,
             rollout_active_grace_period: 900,

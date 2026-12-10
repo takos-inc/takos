@@ -6,7 +6,7 @@ import { useT } from '~/lib/i18n';
 import { TAKOS_INSTALL_REF } from '~/lib/takos-release.generated';
 
 const OPENTOFU_COMMANDS = [
-  'git clone https://github.com/tako0614/takos.git',
+  'git clone https://github.com/takos-inc/takos.git',
   'cd takos',
   'git fetch --tags origin',
   `git checkout --detach ${TAKOS_INSTALL_REF}`,
@@ -96,7 +96,7 @@ export default function InstallCTA(): JSX.Element {
               </button>
             </div>
             <CodeBlock terminal>
-              <span class='k'>$</span> git clone https://github.com/tako0614/takos.git{'\n'}
+              <span class='k'>$</span> git clone https://github.com/takos-inc/takos.git{'\n'}
               <span class='k'>$</span> cd takos{'\n'}
               <span class='k'>$</span> git fetch --tags origin{'\n'}
               <span class='k'>$</span> git checkout --detach {TAKOS_INSTALL_REF}{'\n'}

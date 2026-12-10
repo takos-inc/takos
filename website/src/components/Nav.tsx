@@ -58,7 +58,7 @@ export default function Nav(): JSX.Element {
                   </a>
                 )}
               </For>
-              <a href='https://github.com/tako0614/takos' rel='noopener'>
+              <a href='https://github.com/takos-inc/takos' rel='noopener'>
                 GitHub
               </a>
             </nav>

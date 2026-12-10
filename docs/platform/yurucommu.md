@@ -21,6 +21,6 @@ self-hostable な ActivityPub SNS です。Takos の Workspace に Capsule と�
 ## 次に読む
 
 - [yurucommu プロダクト](https://yurucommu.com/)
-- [yurucommu repository](https://github.com/tako0614/yurucommu)
+- [yurucommu repository](https://github.com/takos-inc/yurucommu)
 - [Git URL から install](/platform/store)
 - [Bundled Apps](/platform/featured-apps)

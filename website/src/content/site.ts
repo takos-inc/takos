@@ -263,7 +263,7 @@ const ja: Strings = {
     copyright: '© Takos contributors · AGPL-3.0',
     links: [
       { label: 'ドキュメント', href: 'https://docs.takos.jp/', external: true },
-      { label: 'GitHub', href: 'https://github.com/tako0614/takos', external: true },
+      { label: 'GitHub', href: 'https://github.com/takos-inc/takos', external: true },
       { label: 'Takosumi', href: 'https://takosumi.com/', external: true },
       { label: 'Cloud', href: '#cloud', cloud: true },
     ],
@@ -431,7 +431,7 @@ const en: Strings = {
     copyright: '© Takos contributors · AGPL-3.0',
     links: [
       { label: 'Docs', href: 'https://docs.takos.jp/', external: true },
-      { label: 'GitHub', href: 'https://github.com/tako0614/takos', external: true },
+      { label: 'GitHub', href: 'https://github.com/takos-inc/takos', external: true },
       { label: 'Takosumi', href: 'https://takosumi.com/', external: true },
       { label: 'Cloud', href: '#cloud', cloud: true },
     ],

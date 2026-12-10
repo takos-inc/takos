@@ -13,7 +13,7 @@ test("Capsules - parses authorized Takosumi Interface services", () => {
         app_id: "jp.takos.office",
         status: "active",
         source: {
-          url: "https://github.com/tako0614/takos-office.git",
+          url: "https://github.com/takos-inc/takos-office.git",
           ref: "v1.2.6",
         },
         source_commit: "1111111111111111111111111111111111111111",
@@ -39,7 +39,7 @@ test("Capsules - parses authorized Takosumi Interface services", () => {
       status: "active",
       freshness: null,
       environment: "production",
-      sourceUrl: "https://github.com/tako0614/takos-office.git",
+      sourceUrl: "https://github.com/takos-inc/takos-office.git",
       sourceRef: "v1.2.6",
       sourceCommit: "1111111111111111111111111111111111111111",
       createdAt: null,
