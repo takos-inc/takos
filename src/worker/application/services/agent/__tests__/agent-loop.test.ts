@@ -1162,3 +1162,23 @@ test("pure JS agent loop preserves completed sequential tool results when a late
   );
   assert(parseCompleteRunMessages(committedMessages) !== null);
 });
+
+test("redactSecretText stays linear-time on adversarial 50 KB email-like payloads while redacting real emails", () => {
+  const adversarialLocal = `${"c".repeat(50_000)}@`;
+  const adversarialDomain = `a@${"d.".repeat(25_000)}!`;
+  const normal = "contact alice.smith+ops@sub.example.com and bob@takos.jp now";
+
+  const start = performance.now();
+  const scrubbedLocal = redactSecretText(adversarialLocal);
+  const scrubbedDomain = redactSecretText(adversarialDomain);
+  const scrubbedNormal = redactSecretText(normal);
+  const elapsedMs = performance.now() - start;
+
+  assert(
+    elapsedMs < 100,
+    `expected linear-time redaction under 100ms, took ${elapsedMs.toFixed(1)}ms`,
+  );
+  assert(scrubbedLocal.length > 0);
+  assert(scrubbedDomain.length > 0);
+  assertEquals(scrubbedNormal, "contact <redacted> and <redacted> now");
+});
