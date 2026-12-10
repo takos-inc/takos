@@ -79,5 +79,22 @@ describe("availability helpers stay optimistic when the answer is unknown", () =
         agentContainers: "external-host",
       }),
     ).toBe(true);
+    expect(
+      parseRuntimeCapabilities({
+        capabilities: {
+          vectorSearch: "disabled",
+          agentContainers: "in-process",
+        },
+      }),
+    ).toEqual({
+      vectorSearch: "disabled",
+      agentContainers: "in-process",
+    });
+    expect(
+      agentExecutionEnabled({
+        vectorSearch: "disabled",
+        agentContainers: "in-process",
+      }),
+    ).toBe(true);
   });
 });

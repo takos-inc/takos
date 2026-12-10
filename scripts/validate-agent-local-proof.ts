@@ -1,5 +1,4 @@
 #!/usr/bin/env -S bun
-import { resolve } from "node:path";
 import * as runtime from "./runtime.ts";
 import {
   assertFreshAgentProofBuild,
@@ -63,9 +62,14 @@ const componentSteps: readonly ProofStepConfig[] = [
     cwd: takosRoot,
   },
   {
-    name: "agent-container-external-context-protocol",
-    command: ["cargo", "test", "--all-features"],
-    cwd: resolve(takosRoot, "containers/agent"),
+    name: "agent-js-loop-protocol",
+    command: [
+      "bun",
+      "test",
+      "src/worker/application/services/agent/__tests__/agent-loop.test.ts",
+      "src/worker/application/services/agent/__tests__/llm-backends-cache.test.ts",
+    ],
+    cwd: takosRoot,
     env: {
       OPENAI_API_KEY: "",
       OPENAI_EMBEDDING_API_KEY: "",

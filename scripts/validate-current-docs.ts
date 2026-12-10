@@ -162,7 +162,7 @@ async function validateCanonicalLayoutDocs(): Promise<string[]> {
     "wrangler.worker.toml",
     "apps/web",
   ];
-  const required = ["src/worker", "web", "containers/agent"];
+  const required = ["src/worker", "web"];
   const errors: string[] = [];
   for (const path of files) {
     const text = await runtime.readTextFile(path);

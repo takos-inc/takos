@@ -166,8 +166,8 @@ test("scheduled recovery dispatches the durable terminal index outbox independen
         sentMessages.push(message);
       },
     },
-    // Deliberately omit EXECUTOR_HOST: index outbox recovery does not depend on
-    // agent-container stale-run recovery being configured.
+    // Deliberately omit EXECUTOR_HOST: pure JS/TS execution runs in-process,
+    // so both outbox dispatch and stale-run recovery always run.
   } as unknown as RunnerEnv;
 
   await handleScheduled({} as never, env);
@@ -182,11 +182,14 @@ test("scheduled recovery dispatches the durable terminal index outbox independen
     targetId: "run-1",
     timestamp: (sentMessages[0] as { timestamp: number }).timestamp,
   });
-  assertEquals(prepareCalls.length, 3);
+  assertEquals(prepareCalls.length, 6);
   assertStringIncludes(prepareCalls[0].sql.toLowerCase(), "index_jobs");
   assertStringIncludes(prepareCalls[1].sql.toLowerCase(), "update");
   assertStringIncludes(
     prepareCalls[2].sql.toLowerCase(),
     "run_notification_outbox",
   );
+  assertStringIncludes(prepareCalls[3].sql.toLowerCase(), "runs");
+  assertStringIncludes(prepareCalls[4].sql.toLowerCase(), "runs");
+  assertStringIncludes(prepareCalls[5].sql.toLowerCase(), "tool_operations");
 });

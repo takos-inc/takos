@@ -105,7 +105,7 @@ test("renders every placeholder in the checked-in Wrangler template", async () =
   expect(projection.text).toContain('id = "kv-0000"');
   expect(projection.text).toContain('bucket_name = "takos-live-git-objects"');
   expect(projection.text).toContain('index_name = "takos-live-embeddings"');
-  expect(projection.text).toContain(`image = "${IMAGE}"`);
+  expect(projection.text).not.toContain("[[containers]]");
 });
 
 test("a queue name that prefixes another does not overwrite it", async () => {

@@ -10,12 +10,6 @@ export { RunNotifierDO } from "./runtime/durable-objects/run-notifier.ts";
 export { NotificationNotifierDO } from "./runtime/durable-objects/notification-notifier.ts";
 export { RateLimiterDO } from "./runtime/durable-objects/rate-limiter.ts";
 export { RoutingDO } from "./runtime/durable-objects/routing.ts";
-export {
-  ExecutorContainerTier1,
-  ExecutorContainerTier2,
-  ExecutorContainerTier3,
-  TakosAgentExecutorContainer,
-} from "./runtime/container-hosts/executor-container.ts";
 
 /**
  * Binding-only HTTP entrypoint for outbound Web/MCP requests.

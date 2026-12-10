@@ -5,14 +5,8 @@ import { basename, relative, resolve } from "node:path";
 export const AGENT_SOURCE_FINGERPRINT_LABEL = "jp.takos.agent.source-sha256";
 
 const AGENT_BUILD_INPUTS = [
-  ".dockerignore",
-  "takos/containers/agent/Cargo.toml",
-  "takos/containers/agent/Cargo.lock",
-  "takos/containers/agent/Dockerfile",
-  "takos/containers/agent/src",
-  "takos-agent-engine/Cargo.toml",
-  "takos-agent-engine/Cargo.lock",
-  "takos-agent-engine/src",
+  "src/worker/application/services/agent",
+  "src/worker/runtime/runner",
 ] as const;
 
 type DockerCommandResult = {
@@ -323,16 +317,16 @@ export function assertCoreDumpsDisabled(
 export async function computeAgentSourceFingerprint(
   takosRoot: string,
 ): Promise<string> {
-  const ecosystemRoot = resolve(takosRoot, "..");
+  const root = resolve(takosRoot);
   const files: string[] = [];
   for (const input of AGENT_BUILD_INPUTS) {
-    await collectFiles(resolve(ecosystemRoot, input), files);
+    await collectFiles(resolve(root, input), files);
   }
   files.sort((left, right) => left.localeCompare(right));
 
   const hash = createHash("sha256");
   for (const file of files) {
-    const path = relative(ecosystemRoot, file).replaceAll("\\", "/");
+    const path = relative(root, file).replaceAll("\\", "/");
     hash.update(path);
     hash.update("\0");
     hash.update(await readFile(file));

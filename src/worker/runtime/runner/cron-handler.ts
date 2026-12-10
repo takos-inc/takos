@@ -99,15 +99,6 @@ export async function handleScheduled(
     });
   }
 
-  if (!env.EXECUTOR_HOST) {
-    logError(
-      "EXECUTOR_HOST binding is missing; stale run recovery is disabled",
-      undefined,
-      { module: "runner_cron" },
-    );
-    return;
-  }
-
   await reenqueueStaleRunningRuns(env, staleThreshold);
   await reenqueueStaleUnclaimedRuns(env, staleThreshold);
 

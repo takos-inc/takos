@@ -4,6 +4,7 @@ import {
   createBackend,
   DEFAULT_MODEL_ID,
   getBackendFromModel,
+  LLMHttpError,
   type LLMBackend,
   type LLMResponse,
   type ModelBackend,
@@ -11,7 +12,7 @@ import {
 } from "./llm-backends.ts";
 
 export type { LLMBackend, LLMResponse, ModelBackend, ModelConfig };
-export { getBackendFromModel };
+export { getBackendFromModel, LLMHttpError };
 
 export function readLlmApiKey(
   env: Pick<AiEnv, "OPENAI_API_KEY" | "ANTHROPIC_API_KEY" | "GOOGLE_API_KEY">,

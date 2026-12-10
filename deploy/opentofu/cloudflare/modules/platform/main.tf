@@ -40,9 +40,6 @@ locals {
     notification_notifier    = "notification-notifier"
     rate_limiter             = "rate-limiter"
     routing                  = "routing"
-    agent_tier_1             = "agent-tier-1"
-    agent_tier_2             = "agent-tier-2"
-    agent_tier_3             = "agent-tier-3"
     maintenance_quarter_hour = "maintenance-quarter-hour"
     maintenance_hourly       = "maintenance-hourly"
   }
@@ -101,7 +98,7 @@ locals {
   # the tags beside their steps lets the bridge resume from an existing tag
   # without replaying an already-applied migration.
   durable_object_lifecycle = {
-    tags = ["v1", "v2", "v3", "v4", "v5", "v6", "v7"]
+    tags = ["v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8"]
     steps = [
       { new_classes = ["SessionDO"] },
       { new_classes = ["RunNotifierDO"] },
@@ -110,17 +107,12 @@ locals {
       { new_classes = ["RoutingDO"] },
       { new_sqlite_classes = ["TakosRuntimeContainer", "ExecutorContainerTier1", "ExecutorContainerTier2", "ExecutorContainerTier3"] },
       { deleted_classes = ["TakosRuntimeContainer"] },
+      { deleted_classes = ["ExecutorContainerTier1", "ExecutorContainerTier2", "ExecutorContainerTier3"] },
     ]
-    # Container classes are part of the executor runtime only when the
-    # provider-gap bridge actually provisions their backing applications.
-    # Keep the Durable Object migration steps above independent: off-mode
-    # installs still advance the DO migration history without advertising an
-    # executor binding that cannot run.
-    container_bindings = local.provider_gap_bridge_enabled ? [
-      { name = "EXECUTOR_CONTAINER", class_name = "ExecutorContainerTier1" },
-      { name = "EXECUTOR_CONTAINER_TIER2", class_name = "ExecutorContainerTier2" },
-      { name = "EXECUTOR_CONTAINER_TIER3", class_name = "ExecutorContainerTier3" },
-    ] : []
+    # The agent loop executes natively in pure JS/TS inside the Worker, so no
+    # Container DO bindings are needed. Retain v1..v8 migration history so
+    # existing deployments delete retired container classes cleanly.
+    container_bindings = []
   }
 
   # The release builder owns these files at the app module root. This child

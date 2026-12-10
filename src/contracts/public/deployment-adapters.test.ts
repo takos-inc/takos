@@ -11,10 +11,6 @@ const contract = JSON.parse(
   resources: Array<{ name: string; shape: string }>;
   runtimeConnections: Array<{ name: string; resource: string }>;
 };
-const agentDockerfile = await readFile(
-  new URL("containers/agent/Dockerfile", root),
-  "utf8",
-);
 const bridgeHelper = await readFile(
   new URL("scripts/takos-cloudflare-opentofu-bridge.ts", root),
   "utf8",
@@ -196,12 +192,6 @@ test("the current Cloudflare adapter declares the complete product graph", () =>
     ),
     "Durable-object mapping is missing",
   ).toBe(true);
-  expect(
-    /(?:container|EXECUTOR_CONTAINER|ExecutorContainerTier)/iu.test(
-      cloudflareResourceSurface,
-    ),
-    "Container-service mapping is missing",
-  ).toBe(true);
 
   const scheduleResources = contract.resources.filter(
     (resource) => resource.shape === "Schedule",
@@ -217,10 +207,7 @@ test("the current Cloudflare adapter declares the complete product graph", () =>
       connection.name === "EXECUTOR_CONTAINER_TIER2" ||
       connection.name === "EXECUTOR_CONTAINER_TIER3",
   );
-  expect(containerConnections).toHaveLength(3);
-  for (const connection of containerConnections) {
-    expect(hasContainerLifecycleSurfaceToken(connection.name)).toBe(true);
-  }
+  expect(containerConnections).toHaveLength(0);
 
   const forbiddenTakosumiMutationPlumbing =
     /(?:takos-product-materializer|product:(?:activate|pre_destroy)|takosumi[_-](?:lifecycle|profile|descriptor)|TAKOSUMI_(?:LIFECYCLE|PROFILE|DESCRIPTOR)|(?:lifecycle|profile|descriptor)_(?:action|url|digest|sha256|path))/iu;
@@ -382,9 +369,10 @@ test("Cloudflare provider-gap phases bind account and content identity into repl
   }
 });
 
-test("the portable agent service declares its HTTP port", () => {
-  expect(agentDockerfile).toContain("ENV PORT=8080");
-  expect(agentDockerfile).toContain("EXPOSE 8080");
+test("the pure JS/TS agent loop does not depend on containers/agent", async () => {
+  expect(
+    contract.resources.some((resource) => resource.shape === "ContainerService"),
+  ).toBe(false);
 });
 
 test("Takos source has no sibling or private Takosumi imports", async () => {

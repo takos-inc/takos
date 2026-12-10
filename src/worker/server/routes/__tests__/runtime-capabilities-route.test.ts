@@ -8,7 +8,7 @@ function envWith(overrides: Partial<Env>): Env {
 }
 
 describe("GET /api/runtime/capabilities", () => {
-  test("reports the full mode when the index and executor are bound", async () => {
+  test("reports vectorize and in-process JS agent execution when the index is bound", async () => {
     const response = await runtime.request(
       "/capabilities",
       {},
@@ -20,10 +20,6 @@ describe("GET /api/runtime/capabilities", () => {
           upsert: async () => undefined,
           deleteByIds: async () => undefined,
         },
-        EXECUTOR_CONTAINER: {
-          idFromName: () => ({}),
-          get: () => ({ fetch: async () => new Response("ok") }),
-        },
       } as Partial<Env>),
     );
 
@@ -31,19 +27,17 @@ describe("GET /api/runtime/capabilities", () => {
     expect(await response.json()).toEqual({
       capabilities: {
         vectorSearch: "vectorize",
-        agentContainers: "cloudflare-containers",
+        agentContainers: "in-process",
       },
     });
   });
 
-  test("reports the reduced mode an ordinary production apply leaves behind", async () => {
-    // No Vectorize index and no Container application: exactly what the
-    // Cloudflare provider can express today.
+  test("reports disabled vectorSearch and in-process agent execution without extra bindings", async () => {
     const response = await runtime.request("/capabilities", {}, envWith({}));
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      capabilities: { vectorSearch: "disabled", agentContainers: "disabled" },
+      capabilities: { vectorSearch: "disabled", agentContainers: "in-process" },
     });
   });
 });

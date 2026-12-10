@@ -11,7 +11,6 @@ const expectedLayoutPaths = [
   "src/worker/server/routes",
   "src/contracts",
   "web",
-  "containers/agent",
 ];
 const legacySourceRoots = ["agent", "app", "git"];
 const expectedServices = [
@@ -20,18 +19,15 @@ const expectedServices = [
   "redis",
   "takos-worker",
   "takosumi",
-  "takos-agent",
 ];
 const expectedPortMarkers = [
   "${TAKOS_WORKER_PORT:-8787}",
   "${TAKOSUMI_PORT:-8788}",
-  "${TAKOS_AGENT_PORT:-8789}",
   "${TAKOS_POSTGRES_PORT:-15432}",
   "${TAKOS_REDIS_PORT:-16379}",
 ];
 const expectedInternalUrlMarkers = [
   "TAKOSUMI_INTERNAL_URL",
-  "TAKOS_AGENT_INTERNAL_URL",
   "TAKOS_INTERNAL_SERVICE_SECRET",
   "TAKOS_INTERNAL_API_SECRET",
   "TAKOSUMI_INTERNAL_API_SECRET",

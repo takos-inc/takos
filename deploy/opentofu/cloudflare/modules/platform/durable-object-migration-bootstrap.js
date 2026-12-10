@@ -15,9 +15,6 @@ export class RunNotifierDO extends MigrationBootstrapDurableObject {}
 export class NotificationNotifierDO extends MigrationBootstrapDurableObject {}
 export class RateLimiterDO extends MigrationBootstrapDurableObject {}
 export class RoutingDO extends MigrationBootstrapDurableObject {}
-export class ExecutorContainerTier1 extends MigrationBootstrapDurableObject {}
-export class ExecutorContainerTier2 extends MigrationBootstrapDurableObject {}
-export class ExecutorContainerTier3 extends MigrationBootstrapDurableObject {}
 
 export default {
   async fetch() {

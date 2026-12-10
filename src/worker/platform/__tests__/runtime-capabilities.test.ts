@@ -29,7 +29,6 @@ function vectorIndex(
 }
 
 const workersAi = { run: async () => undefined };
-const containerNamespace = { idFromName: () => ({}), get: () => ({}) };
 const externalHost = { fetch: async () => new Response("ok") };
 
 describe("vector search capability", () => {
@@ -75,41 +74,17 @@ describe("vector search capability", () => {
 });
 
 describe("agent container capability", () => {
-  test("is cloudflare-containers when the executor namespace is bound", () => {
-    const env: RuntimeCapabilityEnv = {
-      EXECUTOR_CONTAINER: containerNamespace,
-    };
-    expect(resolveRuntimeCapabilities(env).agentContainers).toBe(
-      "cloudflare-containers",
-    );
-    expect(areAgentContainersAvailable(env)).toBe(true);
+  test("is in-process by default without any container or external host binding", () => {
+    expect(resolveRuntimeCapabilities({}).agentContainers).toBe("in-process");
+    expect(areAgentContainersAvailable({})).toBe(true);
   });
 
-  test("prefers the container namespace over the synthesized executor host", () => {
-    // `platform/adapters/workers.ts` builds EXECUTOR_HOST from
-    // EXECUTOR_CONTAINER, so both being present is the normal Cloudflare shape.
-    const env: RuntimeCapabilityEnv = {
-      EXECUTOR_CONTAINER: containerNamespace,
-      EXECUTOR_HOST: externalHost,
-    };
-    expect(resolveRuntimeCapabilities(env).agentContainers).toBe(
-      "cloudflare-containers",
-    );
-  });
-
-  test("is external-host when only a forwarding host is configured", () => {
+  test("is external-host when an explicit forwarding host is configured", () => {
     const env: RuntimeCapabilityEnv = { EXECUTOR_HOST: externalHost };
     expect(resolveRuntimeCapabilities(env).agentContainers).toBe(
       "external-host",
     );
-  });
-
-  test("is disabled when nothing can run an agent", () => {
-    expect(resolveRuntimeCapabilities({}).agentContainers).toBe("disabled");
-    expect(areAgentContainersAvailable({})).toBe(false);
-    expect(describeMissingCapability("agentContainers", {})).toBe(
-      "no agent executor binding (EXECUTOR_CONTAINER or EXECUTOR_HOST)",
-    );
+    expect(areAgentContainersAvailable(env)).toBe(true);
   });
 });
 
@@ -154,33 +129,10 @@ describe("guards", () => {
     });
   });
 
-  test("requireAgentContainers returns the mode when available", () => {
-    expect(
-      requireAgentContainers({ EXECUTOR_CONTAINER: containerNamespace }),
-    ).toBe("cloudflare-containers");
-  });
-
-  test("requireAgentContainers throws a 501 with a stable code and details", () => {
-    let thrown: unknown;
-    try {
-      requireAgentContainers({});
-    } catch (error) {
-      thrown = error;
-    }
-    const error = thrown as AppError;
-    expect(error.statusCode).toBe(501);
-    expect(error.code).toBe("CAPABILITY_UNAVAILABLE");
-    expect(error.toResponse()).toEqual({
-      error: {
-        code: "CAPABILITY_UNAVAILABLE",
-        message: "Agent execution is not available in this deployment",
-        details: {
-          capability: "agentContainers",
-          reason:
-            "no agent executor binding (EXECUTOR_CONTAINER or EXECUTOR_HOST)",
-          mode: "disabled",
-        },
-      },
-    });
+  test("requireAgentContainers returns in-process by default and external-host when configured", () => {
+    expect(requireAgentContainers({})).toBe("in-process");
+    expect(requireAgentContainers({ EXECUTOR_HOST: externalHost })).toBe(
+      "external-host",
+    );
   });
 });

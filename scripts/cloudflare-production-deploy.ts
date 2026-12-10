@@ -2105,7 +2105,7 @@ function assertReleaseOwnerDescriptorIdentity(
   sourceCommit: string,
 ): void {
   const releaseBase =
-    `https://github.com/tako0614/takos/releases/download/${descriptor.releaseTag}`;
+    `https://github.com/takos-inc/takos/releases/download/${descriptor.releaseTag}`;
   if (
     descriptor.commit !== sourceCommit ||
     descriptor.ref !== descriptor.releaseTag ||

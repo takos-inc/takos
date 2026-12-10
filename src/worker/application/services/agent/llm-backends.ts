@@ -44,6 +44,19 @@ export interface LLMBackend {
   ): Promise<LLMResponse>;
 }
 
+/** Structured HTTP failure from an LLM provider, preserving status & retry hint. */
+export class LLMHttpError extends Error {
+  readonly status: number;
+  readonly retryAfterMs?: number;
+
+  constructor(message: string, status: number, retryAfterMs?: number) {
+    super(message);
+    this.name = "LLMHttpError";
+    this.status = status;
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
 // ---- Shared helpers --------------------------------------------------------
 
 /** Truncate and redact LLM API error bodies to prevent secret leakage. */
@@ -52,7 +65,23 @@ function sanitize(body: string, max = 500): string {
     .slice(0, max)
     .replace(/sk-[A-Za-z0-9_-]{10,}/g, "sk-***")
     .replace(/key-[A-Za-z0-9_-]{10,}/g, "key-***")
-    .replace(/Bearer\s+[A-Za-z0-9_-]+/gi, "Bearer ***");
+    .replace(/AIza[A-Za-z0-9_-]{10,}/g, "AIza***")
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer ***");
+}
+
+function parseRetryAfterMs(header: string | null): number | undefined {
+  if (!header) return undefined;
+  const trimmed = header.trim();
+  if (!trimmed) return undefined;
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.round(seconds * 1000);
+  }
+  const timestamp = Date.parse(trimmed);
+  if (Number.isFinite(timestamp)) {
+    return Math.max(0, timestamp - Date.now());
+  }
+  return undefined;
 }
 
 function openAiChatCompletionsUrl(baseUrl?: string): string {
@@ -137,27 +166,42 @@ async function llmFetch<T>(
     signal,
   });
   if (!res.ok) {
-    throw new Error(
+    const retryAfterMs = parseRetryAfterMs(res.headers.get("retry-after"));
+    throw new LLMHttpError(
       `${label} API error: ${res.status} - ${sanitize(await res.text())}`,
+      res.status,
+      retryAfterMs,
     );
   }
   return res.json() as Promise<T>;
 }
 
-/** Parse raw tool-call data and log malformed tool calls. */
+/** Parse raw tool-call data and normalize arguments into a plain object. */
 function parseToolCalls(
   raw: { id: string; name: string; arguments: unknown }[],
 ): ToolCall[] {
   const out: ToolCall[] = [];
   for (const tc of raw) {
     try {
+      let parsedArgs: unknown;
+      if (typeof tc.arguments === "string") {
+        const trimmed = tc.arguments.trim();
+        parsedArgs = trimmed.length === 0 ? {} : JSON.parse(trimmed);
+      } else if (tc.arguments === undefined || tc.arguments === null) {
+        parsedArgs = {};
+      } else {
+        parsedArgs = tc.arguments;
+      }
+      const normalizedArgs: Record<string, unknown> =
+        parsedArgs !== null &&
+        typeof parsedArgs === "object" &&
+        !Array.isArray(parsedArgs)
+          ? (parsedArgs as Record<string, unknown>)
+          : { _raw: parsedArgs };
       out.push({
         id: tc.id,
         name: tc.name,
-        arguments:
-          typeof tc.arguments === "string"
-            ? JSON.parse(tc.arguments)
-            : tc.arguments,
+        arguments: normalizedArgs,
       });
     } catch (e) {
       logError("Failed to parse tool call", e, {
@@ -268,15 +312,15 @@ class OpenAIBackend implements LLMBackend {
         message: {
           content: string | null;
           tool_calls?: {
-            id: string;
-            function: { name: string; arguments: string };
+            id?: string;
+            function: { name: string; arguments?: string };
           }[];
         };
-        finish_reason: string;
+        finish_reason?: string | null;
       }[];
-      usage: {
-        prompt_tokens: number;
-        completion_tokens: number;
+      usage?: {
+        prompt_tokens?: number;
+        completion_tokens?: number;
         // Some OpenAI-compatible upstreams report the cached subset here.
         prompt_tokens_details?: { cached_tokens?: number };
       };
@@ -295,21 +339,28 @@ class OpenAIBackend implements LLMBackend {
     }
 
     const c = d.choices[0];
+    const parsedCalls = parseToolCalls(
+      (c.message.tool_calls ?? []).map((tc, index) => ({
+        id: tc.id?.trim() || `call_${index + 1}_${crypto.randomUUID().slice(0, 8)}`,
+        name: tc.function.name,
+        arguments: tc.function.arguments ?? "",
+      })),
+    );
+    const stopReason =
+      c.finish_reason === "tool_calls" || parsedCalls.length > 0
+        ? "tool_calls"
+        : c.finish_reason === "length"
+          ? "length"
+          : "stop";
     // `prompt_tokens` is the TOTAL (cached + uncached); when the upstream
     // reports `cached_tokens`, it is the discounted subset.
     return respond(
       c.message.content || "",
-      parseToolCalls(
-        (c.message.tool_calls ?? []).map((tc) => ({
-          id: tc.id,
-          name: tc.function.name,
-          arguments: tc.function.arguments,
-        })),
-      ),
-      c.finish_reason,
-      d.usage.prompt_tokens,
-      d.usage.completion_tokens,
-      d.usage.prompt_tokens_details?.cached_tokens ?? 0,
+      parsedCalls,
+      stopReason,
+      d.usage?.prompt_tokens ?? 0,
+      d.usage?.completion_tokens ?? 0,
+      d.usage?.prompt_tokens_details?.cached_tokens ?? 0,
       0,
     );
   }
@@ -458,14 +509,18 @@ class AnthropicBackend implements LLMBackend {
         });
       }
     }
-    const cacheRead = d.usage.cache_read_input_tokens ?? 0;
-    const cacheWrite = d.usage.cache_creation_input_tokens ?? 0;
+    const cacheRead = d.usage?.cache_read_input_tokens ?? 0;
+    const cacheWrite = d.usage?.cache_creation_input_tokens ?? 0;
     return respond(
       text,
       tc,
-      d.stop_reason === "tool_use" ? "tool_calls" : d.stop_reason,
-      d.usage.input_tokens + cacheRead + cacheWrite,
-      d.usage.output_tokens,
+      d.stop_reason === "tool_use"
+        ? "tool_calls"
+        : d.stop_reason === "max_tokens"
+          ? "length"
+          : "stop",
+      (d.usage?.input_tokens ?? 0) + cacheRead + cacheWrite,
+      d.usage?.output_tokens ?? 0,
       cacheRead,
       cacheWrite,
     );
@@ -484,6 +539,8 @@ class GoogleBackend implements LLMBackend {
   ): Promise<LLMResponse> {
     const { system, rest } = extractSystem(messages);
     const contents: { role: string; parts: Record<string, unknown>[] }[] = [];
+    const toolCallNamesById = new Map<string, string>();
+    let lastAssistantToolName = "unknown";
 
     for (const m of rest) {
       if (m.role === "user") {
@@ -493,22 +550,29 @@ class GoogleBackend implements LLMBackend {
         if (m.content) parts.push({ text: m.content });
         if (m.tool_calls?.length) {
           for (const tc of m.tool_calls) {
+            if (tc.id) toolCallNamesById.set(tc.id, tc.name);
+            lastAssistantToolName = tc.name;
             parts.push({ functionCall: { name: tc.name, args: tc.arguments } });
           }
         }
         if (parts.length) contents.push({ role: "model", parts });
       } else if (m.role === "tool") {
-        const prev = contents[contents.length - 1];
-        const fn = prev?.parts.find((p) => p.functionCall);
-        const name = (fn?.functionCall as { name?: string })?.name || "unknown";
-        contents.push({
-          role: "user",
-          parts: [
-            {
-              functionResponse: { name, response: { result: m.content } },
-            },
-          ],
-        });
+        const name =
+          (m.tool_call_id ? toolCallNamesById.get(m.tool_call_id) : undefined) ??
+          lastAssistantToolName;
+        const part: Record<string, unknown> = {
+          functionResponse: { name, response: { result: m.content } },
+        };
+        const last = contents[contents.length - 1];
+        if (
+          last?.role === "user" &&
+          last.parts.length > 0 &&
+          "functionResponse" in last.parts[0]
+        ) {
+          last.parts.push(part);
+        } else {
+          contents.push({ role: "user", parts: [part] });
+        }
       }
     }
 

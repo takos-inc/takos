@@ -23,9 +23,6 @@
     { "name": "notification-notifier", "shape": "StatefulEntity" },
     { "name": "rate-limiter", "shape": "StatefulEntity" },
     { "name": "routing", "shape": "StatefulEntity" },
-    { "name": "agent-tier-1", "shape": "ContainerService" },
-    { "name": "agent-tier-2", "shape": "ContainerService" },
-    { "name": "agent-tier-3", "shape": "ContainerService" },
     { "name": "maintenance-quarter-hour", "shape": "Schedule" },
     { "name": "maintenance-hourly", "shape": "Schedule" }
   ],
@@ -105,21 +102,6 @@
       "name": "ROUTING_DO",
       "resource": "routing",
       "projection": "stateful.binding.v1"
-    },
-    {
-      "name": "EXECUTOR_CONTAINER",
-      "resource": "agent-tier-1",
-      "projection": "service.binding.v1"
-    },
-    {
-      "name": "EXECUTOR_CONTAINER_TIER2",
-      "resource": "agent-tier-2",
-      "projection": "service.binding.v1"
-    },
-    {
-      "name": "EXECUTOR_CONTAINER_TIER3",
-      "resource": "agent-tier-3",
-      "projection": "service.binding.v1"
     }
   ],
   "outputs": [{ "name": "launch_url", "interface": "http.request@1" }]

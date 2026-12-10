@@ -10,6 +10,7 @@ import { createSignal } from "solid-js";
  */
 export type VectorSearchCapability = "vectorize" | "pgvector" | "disabled";
 export type AgentContainerCapability =
+  | "in-process"
   | "cloudflare-containers"
   | "external-host"
   | "disabled";
@@ -25,6 +26,7 @@ const VECTOR_SEARCH_VALUES: readonly string[] = [
   "disabled",
 ];
 const AGENT_CONTAINER_VALUES: readonly string[] = [
+  "in-process",
   "cloudflare-containers",
   "external-host",
   "disabled",

@@ -49,7 +49,7 @@ export const TAKOS_FIRST_INSTALL_RELEASE_EVIDENCE = {
     executorImagePattern:
       "^registry\\.cloudflare\\.com/[0-9a-f]{32}/takos-agent@sha256:[0-9a-f]{64}$",
     publicAgentImagePattern:
-      "^ghcr\\.io/tako0614/takos-agent@sha256:[0-9a-f]{64}$",
+      "^ghcr\\.io/takos-inc/takos-agent@sha256:[0-9a-f]{64}$",
   },
   archive: {
     digest: "sha256",
@@ -154,8 +154,8 @@ export type FirstInstallReleaseApplyResult = Readonly<{
     containerApplications:
       typeof TAKOS_FIRST_INSTALL_RELEASE_EVIDENCE.containerApplications & Readonly<{
         inventory: Readonly<{ status: "complete"; scans: 2 }>;
-        exactApplicationNames: 3;
-        healthyApplicationDetails: 3;
+        exactApplicationNames: 0;
+        healthyApplicationDetails: 0;
         activeRollouts: 0;
       }>;
   }>;
@@ -185,8 +185,8 @@ export type FirstInstallReleaseStatusResult = Readonly<{
     containerApplications:
       typeof TAKOS_FIRST_INSTALL_RELEASE_EVIDENCE.containerApplications & Readonly<{
         inventory: Readonly<{ status: "complete"; scans: 2 }>;
-        exactApplicationNames: 3;
-        healthyApplicationDetails: 3;
+        exactApplicationNames: 0;
+        healthyApplicationDetails: 0;
         activeRollouts: 0;
       }>;
   }>;

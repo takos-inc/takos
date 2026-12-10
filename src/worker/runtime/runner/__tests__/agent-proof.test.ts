@@ -5,7 +5,7 @@ import {
   handleCompleteRun,
   handleRunEvent,
 } from "../../container-hosts/executor-control-rpc.ts";
-import { handleQueue } from "../queue-handler.ts";
+import { handleQueue, queueHandlerDeps } from "../queue-handler.ts";
 import {
   RUN_QUEUE_MESSAGE_VERSION,
   type RunQueueMessage,
@@ -639,6 +639,85 @@ test("run queue terminalizes a legacy Run without an explicit requester before d
     state.run.error,
     "Run requester no longer has access to this Workspace",
   );
+});
+
+test("run queue runs the pure JS/TS agent loop in-process when no EXECUTOR_HOST or container is bound", async () => {
+  const state = createQueuedAgentProofState(
+    "run_in_process_js",
+    "verify pure js execution",
+  );
+  const baseEnv = createAgentProofEnv(state, []);
+  const { EXECUTOR_HOST: _omitted, ...inProcessEnv } = baseEnv;
+  const originalExec = queueHandlerDeps.executeAgentRun;
+  const executed: Array<{ runId: string; model: string; leaseVersion: number }> = [];
+
+  try {
+    queueHandlerDeps.executeAgentRun = async (input) => {
+      executed.push({
+        runId: input.runId,
+        model: input.model,
+        leaseVersion: input.leaseVersion,
+      });
+      assertResponseOk(
+        await handleRunEvent(
+          {
+            runId: input.runId,
+            serviceId: input.serviceId,
+            leaseVersion: input.leaseVersion,
+            type: "started",
+            sequence: 1,
+            data: { runtime: "js-in-process", model: input.model },
+          },
+          inProcessEnv as never,
+        ),
+      );
+      assertResponseOk(
+        await handleCompleteRun(
+          {
+            runId: input.runId,
+            serviceId: input.serviceId,
+            leaseVersion: input.leaseVersion,
+            status: "completed",
+            usage: { inputTokens: 15, outputTokens: 6 },
+            output: "Pure JS agent complete",
+            messages: [{ role: "assistant", content: "Pure JS agent complete" }],
+          },
+          inProcessEnv as never,
+        ),
+      );
+      return {
+        outcome: "completed",
+        output: "Pure JS agent complete",
+        usage: { inputTokens: 15, outputTokens: 6 },
+      };
+    };
+
+    const message = createQueueMessage({
+      version: RUN_QUEUE_MESSAGE_VERSION,
+      runId: state.run.id,
+      timestamp: Date.now(),
+      model: "gpt-5.5",
+    });
+
+    await handleQueue(
+      { queue: "takos-runs", messages: [message] } as never,
+      inProcessEnv as never,
+    );
+
+    assertEquals(message.acks, 1);
+    assertEquals(message.retries, 0);
+    assertEquals(executed, [
+      { runId: state.run.id, model: "gpt-5.5", leaseVersion: 1 },
+    ]);
+    assertEquals(state.run.status, "completed");
+    assertEquals(state.run.output, "Pure JS agent complete");
+    assertEquals(
+      state.messages.filter((m) => m.role === "assistant").map((m) => m.content),
+      ["Pure JS agent complete"],
+    );
+  } finally {
+    queueHandlerDeps.executeAgentRun = originalExec;
+  }
 });
 
 function createQueuedAgentProofState(

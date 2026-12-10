@@ -10,7 +10,6 @@ const privatePatchRunbookPath =
 
 const dockerfiles = [
   'deploy/docker/takos-worker.Dockerfile',
-  'containers/agent/Dockerfile',
 ];
 
 const failures: string[] = [];
@@ -23,8 +22,6 @@ validateTextIncludes('.github/dependabot.yml', [
   'package-ecosystem: "github-actions"',
   'package-ecosystem: "docker"',
   'directory: "/deploy/docker"',
-  'directory: "/containers/agent"',
-  'package-ecosystem: "cargo"',
 ]);
 validateTextIncludes('.github/workflows/patch-management.yml', [
   'aquasecurity/trivy-action@',

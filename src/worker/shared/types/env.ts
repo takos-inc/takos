@@ -54,6 +54,12 @@ export interface AgentConfigEnv {
   TAKOS_AGENT_MAX_GRAPH_STEPS?: string;
   TAKOS_AGENT_MAX_TOOL_ROUNDS?: string;
   AGENT_TEMPERATURE?: string;
+  /** Optional comma-separated tool allowlist (`*` or unset allows all policy-filtered tools). */
+  TAKOS_AGENT_TOOL_ALLOWLIST?: string;
+  /** Heartbeat renewal interval in milliseconds for in-process agent execution. */
+  TAKOS_AGENT_HEARTBEAT_INTERVAL_MS?: string;
+  /** Explicit dev/test opt-in for non-concrete `local-smoke` model runs. */
+  TAKOS_AGENT_ALLOW_LOCAL_SMOKE?: string;
   /** Cross-isolate run-lease poll cadence for in-flight tools (max 5000ms). */
   TAKOS_AGENT_RUN_LEASE_POLL_INTERVAL_MS?: string;
   APP_DEPLOY_REMOTE_MAX_PACKFILE_BYTES?: string;

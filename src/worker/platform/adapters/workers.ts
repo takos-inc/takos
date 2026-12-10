@@ -1,13 +1,12 @@
 import type { Env } from "../../shared/types/index.ts";
 import type { WorkerEnv } from "../../runtime/worker/env.ts";
 import type { DispatchEnv } from "../../dispatch-core.ts";
-import { buildPlatformFromEnv, getString } from "./shared.ts";
+import { buildPlatformFromEnv } from "./shared.ts";
 import type { PlatformEnvIndex } from "./shared.ts";
 import type {
   ControlPlatform,
   PlatformServiceBinding,
 } from "../platform-config.ts";
-import { resolveContainerHostBaseUrl } from "../../platform-utils/container-host.ts";
 
 function serviceBindingFromEnv(
   env: PlatformEnvIndex,
@@ -25,51 +24,22 @@ function serviceBindingFromEnv(
   return undefined;
 }
 
-function defaultContainerHostBaseUrl(env: PlatformEnvIndex): string {
-  return resolveContainerHostBaseUrl({
-    proxyBaseUrl: getString(env, "PROXY_BASE_URL"),
-    authPublicBaseUrl: getString(env, "AUTH_PUBLIC_BASE_URL"),
-    adminDomain: getString(env, "ADMIN_DOMAIN"),
-  });
-}
-
-function createInProcessExecutorHostBinding(
-  env: PlatformEnvIndex,
-): PlatformServiceBinding | undefined {
-  if (!env.EXECUTOR_CONTAINER) return undefined;
-  return {
-    async fetch(input: RequestInfo | URL, init?: RequestInit) {
-      const { default: executorHost } =
-        await import("../../runtime/container-hosts/executor-host-handler.ts");
-      // TAKOS_AGENT_CONTROL_RPC_BASE_URL keeps its dedicated env first, then
-      // falls back to the shared container-host base URL.
-      return executorHost.fetch(new Request(input, init), {
-        ...env,
-        TAKOS_AGENT_CONTROL_RPC_BASE_URL:
-          getString(env, "TAKOS_AGENT_CONTROL_RPC_BASE_URL") ??
-          defaultContainerHostBaseUrl(env),
-      } as never);
-    },
-  };
-}
-
 function buildWorkersPlatform<TBindings extends object>(
   env: TBindings & PlatformEnvIndex,
 ): ControlPlatform<TBindings> {
   const runtimeHost =
     serviceBindingFromEnv(env, "RUNTIME_HOST");
-  const executorHost =
-    serviceBindingFromEnv(env, "EXECUTOR_HOST") ??
-    createInProcessExecutorHostBinding(env);
+  const executorHost = serviceBindingFromEnv(env, "EXECUTOR_HOST");
   const bindings = {
     ...env,
     ...(runtimeHost ? { RUNTIME_HOST: runtimeHost } : {}),
     ...(executorHost ? { EXECUTOR_HOST: executorHost } : {}),
   } as TBindings & PlatformEnvIndex;
 
-  // The only workers-specific wiring is the in-process agent host fallback.
-  // An optional general-purpose RUNTIME_HOST must be supplied explicitly by
-  // an installed capability or operator adapter.
+  // Agent runs execute natively in-process in pure JS/TS when no external
+  // EXECUTOR_HOST service binding is supplied. An optional general-purpose
+  // RUNTIME_HOST must be supplied explicitly by an installed capability or
+  // operator adapter.
   return buildPlatformFromEnv(bindings, {
     source: "workers",
     runtimeHost,

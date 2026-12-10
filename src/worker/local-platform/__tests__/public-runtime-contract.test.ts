@@ -172,9 +172,8 @@ test("Cloudflare entrypoint preserves Worker exports without loading the compati
     loadCompatibilityEntry = true;
     const compatibility = await import("./src/worker/index.ts");
     const bindingClasses = [
-      "ExecutorContainerTier1", "ExecutorContainerTier2", "ExecutorContainerTier3",
       "NotificationNotifierDO", "RateLimiterDO", "RoutingDO", "RunNotifierDO",
-      "SessionDO", "TakosAgentExecutorContainer",
+      "SessionDO",
     ];
     const expected = [
       ...bindingClasses, "createTakosWorker", "default", "TakosEgressEntrypoint",
@@ -187,8 +186,7 @@ test("Cloudflare entrypoint preserves Worker exports without loading the compati
         throw new Error("Changed binding class " + name);
       }
     }
-    if (cloudflare.TakosAgentExecutorContainer !== cloudflare.ExecutorContainerTier1 ||
-        cloudflare.createTakosWorker !== compatibility.createTakosWorker ||
+    if (cloudflare.createTakosWorker !== compatibility.createTakosWorker ||
         cloudflare.default === compatibility.default) {
       throw new Error("Changed Worker export identity");
     }
@@ -205,7 +203,7 @@ test("Cloudflare entrypoint preserves Worker exports without loading the compati
       "ExecutorContainerTier1", "ExecutorContainerTier2", "ExecutorContainerTier3",
       "TakosAgentExecutorContainer",
     ]) {
-      if (facade[name] !== cloudflare[name] || owner[name] !== cloudflare[name]) {
+      if (facade[name] !== owner[name]) {
         throw new Error("Changed executor class identity " + name);
       }
     }
@@ -484,10 +482,7 @@ test("local public runtime contract - routes compose and canonical scripts throu
     "bun",
     "core/index.ts",
   ]);
-  assertEquals(composeConfig.services?.["takos-agent"]?.build, {
-    context: "..",
-    dockerfile: "takos/containers/agent/Dockerfile",
-  });
+  assertEquals(composeConfig.services?.["takos-agent"], undefined);
   assert(!compose.includes("dev:local:web"));
   assert(!compose.includes("dev:local:dispatch"));
   assert(!compose.includes("dev:local:runtime-host"));

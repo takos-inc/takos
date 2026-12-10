@@ -55,12 +55,8 @@ export const PRODUCT_VECTOR_INDEX = {
   metric: "cosine",
 } as const;
 
-/** Container classes that must be backed by a Container application. */
-export const CONTAINER_CLASS_NAMES = [
-  "ExecutorContainerTier1",
-  "ExecutorContainerTier2",
-  "ExecutorContainerTier3",
-] as const;
+/** Container classes that must be backed by a Container application (empty: pure JS/TS agent loop). */
+export const CONTAINER_CLASS_NAMES = [] as const;
 
 export type ModuleOutputs = Readonly<{
   accountId: string;
@@ -87,7 +83,7 @@ export type WorkerBundle = Readonly<{
 export type ProjectionInput = Readonly<{
   template: string;
   outputs: ModuleOutputs;
-  containerImage: string;
+  containerImage?: string;
   workerBundle?: WorkerBundle;
 }>;
 
@@ -368,9 +364,11 @@ function templateVars(lines: readonly string[]): {
 }
 
 export function renderWranglerConfig(input: ProjectionInput): Projection {
-  const { outputs, containerImage } = input;
+  const { outputs, containerImage = "" } = input;
   assertProductVectorIndex(outputs);
-  assertPinnedContainerImage(containerImage, outputs.accountId);
+  if (containerImage || CONTAINER_CLASS_NAMES.length > 0) {
+    assertPinnedContainerImage(containerImage, outputs.accountId);
+  }
 
   // One realized config describes exactly one environment. The template's
   // `[env.staging]` block is a second, placeholder-bearing environment, so it
@@ -518,11 +516,13 @@ function assertRealized(
       `the realized Wrangler configuration still carries unresolved template material: ${residue.join(", ")}`,
     );
   }
-  const pinned = text.split(`image = ${quote(containerImage)}`).length - 1;
-  if (pinned !== CONTAINER_CLASS_NAMES.length) {
-    fail(
-      `the realized Wrangler configuration pins ${pinned} container images; ${CONTAINER_CLASS_NAMES.length} classes need one`,
-    );
+  if (CONTAINER_CLASS_NAMES.length > 0) {
+    const pinned = text.split(`image = ${quote(containerImage)}`).length - 1;
+    if (pinned !== CONTAINER_CLASS_NAMES.length) {
+      fail(
+        `the realized Wrangler configuration pins ${pinned} container images; ${CONTAINER_CLASS_NAMES.length} classes need one`,
+      );
+    }
   }
   if (!text.includes(`name = ${quote(outputs.serviceRuntimeName)}`)) {
     fail("the realized Wrangler configuration does not name the module's Worker");

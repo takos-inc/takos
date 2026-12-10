@@ -58,14 +58,16 @@ run "provider_gap_bridge_off_omits_executor_runtime_bindings" {
   }
 
   assert {
-    condition = cloudflare_worker_version.durable_object_migrations[0].migrations.new_tag == "v7" && length(cloudflare_worker_version.durable_object_migrations[0].migrations.steps[5].new_sqlite_classes) == 4 && alltrue([
+    condition = cloudflare_worker_version.durable_object_migrations[0].migrations.new_tag == "v8" && length(cloudflare_worker_version.durable_object_migrations[0].migrations.steps[5].new_sqlite_classes) == 4 && alltrue([
       for class_name in ["ExecutorContainerTier1", "ExecutorContainerTier2", "ExecutorContainerTier3", "TakosRuntimeContainer"] : contains(cloudflare_worker_version.durable_object_migrations[0].migrations.steps[5].new_sqlite_classes, class_name)
+    ]) && alltrue([
+      for class_name in ["ExecutorContainerTier1", "ExecutorContainerTier2", "ExecutorContainerTier3"] : contains(cloudflare_worker_version.durable_object_migrations[0].migrations.steps[7].deleted_classes, class_name)
     ])
-    error_message = "omitting Container metadata must retain the existing Durable Object migration history"
+    error_message = "omitting Container metadata must retain the Durable Object migration history through v8 deletion"
   }
 }
 
-run "provider_gap_bridge_enabled_keeps_executor_runtime_bindings" {
+run "provider_gap_bridge_enabled_omits_retired_executor_container_bindings" {
   command = plan
 
   module {
@@ -90,17 +92,13 @@ run "provider_gap_bridge_enabled_keeps_executor_runtime_bindings" {
   }
 
   assert {
-    condition = length([for binding in cloudflare_worker_version.app.bindings : binding.name if startswith(binding.name, "EXECUTOR_CONTAINER")]) == 3 && alltrue([
-      for name in ["EXECUTOR_CONTAINER", "EXECUTOR_CONTAINER_TIER2", "EXECUTOR_CONTAINER_TIER3"] : contains([for binding in cloudflare_worker_version.app.bindings : binding.name], name)
-    ])
-    error_message = "an enabled provider-gap bridge must keep all three executor Container bindings"
+    condition     = length([for binding in cloudflare_worker_version.app.bindings : binding.name if startswith(binding.name, "EXECUTOR_CONTAINER")]) == 0
+    error_message = "pure JS/TS agent Worker Versions must not bind retired executor Containers"
   }
 
   assert {
-    condition = length(cloudflare_worker_version.app.containers) == 3 && alltrue([
-      for class_name in ["ExecutorContainerTier1", "ExecutorContainerTier2", "ExecutorContainerTier3"] : contains([for container in cloudflare_worker_version.app.containers : container.class_name], class_name)
-    ])
-    error_message = "an enabled provider-gap bridge must keep all three executor Container metadata entries"
+    condition     = length(cloudflare_worker_version.app.containers) == 0
+    error_message = "pure JS/TS agent Worker Versions must not carry retired Container metadata"
   }
 }
 

@@ -65,7 +65,6 @@ services:
       PORT: "${TAKOS_WORKER_PORT:-8787}"
       TAKOS_WORKER_URL: "${TAKOS_WORKER_URL:-http://localhost:8787}"
       TAKOSUMI_INTERNAL_URL: "http://takosumi:${TAKOSUMI_PORT:-8788}"
-      TAKOS_AGENT_INTERNAL_URL: "http://takos-agent:${TAKOS_AGENT_PORT:-8789}"
       TAKOS_AGENT_START_TOKEN: "${TAKOS_AGENT_START_TOKEN:-local-agent-start-token}"
       TAKOS_INTERNAL_SERVICE_SECRET: "${TAKOS_INTERNAL_SERVICE_SECRET:-local-dev-secret}"
       TAKOS_INTERNAL_API_SECRET: "${TAKOS_INTERNAL_SERVICE_SECRET:-local-dev-secret}"
@@ -107,31 +106,6 @@ services:
       - "127.0.0.1:${TAKOSUMI_HOST_PORT:-${TAKOSUMI_PORT:-8788}}:${TAKOSUMI_PORT:-8788}"
     volumes:
       - "${TAKOSUMI_SOURCE_DIR:-../takosumi}:/workspace:ro"
-
-  takos-agent:
-    build:
-      context: ..
-      dockerfile: takos/containers/agent/Dockerfile
-    depends_on:
-      takosumi:
-        condition: service_healthy
-    environment:
-      PORT: "${TAKOS_AGENT_PORT:-8789}"
-      TAKOSUMI_INTERNAL_URL: "http://takosumi:${TAKOSUMI_PORT:-8788}"
-      TAKOS_INTERNAL_SERVICE_SECRET: "${TAKOS_INTERNAL_SERVICE_SECRET:-local-dev-secret}"
-      TAKOS_AGENT_START_TOKEN: "${TAKOS_AGENT_START_TOKEN:-local-agent-start-token}"
-    ports:
-      - "127.0.0.1:${TAKOS_AGENT_HOST_PORT:-${TAKOS_AGENT_PORT:-8789}}:${TAKOS_AGENT_PORT:-8789}"
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "curl -fsS http://localhost:$${PORT:-8789}/health || exit 1",
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 30s
 
 volumes:
   takos-postgres:

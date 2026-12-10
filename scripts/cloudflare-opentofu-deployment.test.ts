@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 const repositoryRoot = resolve(import.meta.dir, "..");
 
-test("migration bootstrap exports real Durable Object classes for container namespaces", async () => {
+test("migration bootstrap exports active Durable Object classes and omits retired container classes", async () => {
   const source = await readFile(
     resolve(
       repositoryRoot,
@@ -21,12 +21,21 @@ test("migration bootstrap exports real Durable Object classes for container name
   );
 
   for (const className of [
-    "ExecutorContainerTier1",
-    "ExecutorContainerTier2",
-    "ExecutorContainerTier3",
+    "SessionDO",
+    "RunNotifierDO",
+    "NotificationNotifierDO",
+    "RateLimiterDO",
+    "RoutingDO",
   ]) {
     expect(source).toContain(
       `export class ${className} extends MigrationBootstrapDurableObject`,
     );
+  }
+  for (const retiredClass of [
+    "ExecutorContainerTier1",
+    "ExecutorContainerTier2",
+    "ExecutorContainerTier3",
+  ]) {
+    expect(source).not.toContain(`export class ${retiredClass}`);
   }
 });

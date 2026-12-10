@@ -52,6 +52,15 @@ export {
   createLLMClientFromEnv,
   getBackendFromModel,
   LLMClient,
+  LLMHttpError,
   type LLMConfig,
   VALID_MODEL_BACKENDS,
 } from "./llm.ts";
+export {
+  AgentFinalizationError,
+  executeAgentRun,
+  UNCERTAIN_SIDE_EFFECT_FATAL_ERROR,
+  type AgentLoopDependencies,
+  type ExecuteAgentRunInput,
+  type ExecuteAgentRunResult,
+} from "./agent-loop.ts";

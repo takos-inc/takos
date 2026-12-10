@@ -89,7 +89,7 @@ test("authorized runtime status preserves failed-schema fallback", async () => {
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
     status: "failed",
-    capabilities: { vectorSearch: "disabled", agentContainers: "disabled" },
+    capabilities: { vectorSearch: "disabled", agentContainers: "in-process" },
     schema: {
       state: "failed",
       total: 0,

@@ -4,9 +4,14 @@ import type {
   MessageQueueMessage,
 } from "../../shared/types/bindings.ts";
 import type {
+  Env as FullEnv,
   RunnerEnv as Env,
   RunQueueMessage,
 } from "../../shared/types/index.ts";
+import {
+  AgentFinalizationError,
+  executeAgentRun,
+} from "../../application/services/agent/agent-loop.ts";
 import { isValidRunQueueMessage } from "../../shared/types/index.ts";
 import { dlqEntries, getDb, runs } from "../../infra/db/index.ts";
 import { and, eq, isNull, lt, sql } from "drizzle-orm";
@@ -41,6 +46,11 @@ import {
 } from "../container-hosts/executor-dispatch.ts";
 
 const EXECUTOR_CONTAINER_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
+
+/** Injectable deps for deterministic queue-handler testing. */
+export const queueHandlerDeps = {
+  executeAgentRun,
+};
 
 async function deliverCommittedRunFailure(
   env: Env,
@@ -214,19 +224,6 @@ export async function handleQueue(
   }
 
   const serviceId = crypto.randomUUID();
-
-  // Fail fast if required bindings are missing — before claiming any run
-  if (!env.EXECUTOR_HOST) {
-    logError(
-      "EXECUTOR_HOST binding is missing; cannot dispatch runs",
-      undefined,
-      { module: "run_queue" },
-    );
-    for (const message of batch.messages) {
-      retryRunQueueMessage(message);
-    }
-    return;
-  }
 
   if (queueKind === "runs_dlq") {
     for (const message of batch.messages) {
@@ -479,12 +476,43 @@ export async function handleQueue(
       }
 
       // ---------------------------------------------------------------
-      // Dispatch mode: fire-and-forget to the bounded agent container.
-      // Service binding provides implicit auth — no JWT needed.
+      // Default execution mode: self-contained pure JS/TS agent loop
+      // running directly in-process (no Rust binary, no Docker container,
+      // no Cloudflare Container binding required).
       // ---------------------------------------------------------------
-      // API keys are NOT sent in the dispatch payload. The host generates
-      // per-run proxy tokens, and the container fetches keys via the
-      // authenticated /proxy/api-keys endpoint.
+      if (!env.EXECUTOR_HOST) {
+        try {
+          const execution = await queueHandlerDeps.executeAgentRun({
+            env: env as unknown as FullEnv,
+            runId,
+            serviceId,
+            leaseVersion,
+            model: dispatchModel,
+          });
+          logInfo(
+            `Run ${runId} finished in-process (${execution.outcome}) for service lease ${serviceId}`,
+            { module: "run_queue" },
+          );
+          message.ack();
+          continue;
+        } catch (execErr) {
+          if (execErr instanceof AgentFinalizationError) {
+            logError(
+              `In-process run ${runId} finalization remained unconfirmed; retrying without resetting`,
+              execErr,
+              { module: "run_queue" },
+            );
+            retryRunQueueMessage(message);
+            continue;
+          }
+          throw execErr;
+        }
+      }
+
+      // ---------------------------------------------------------------
+      // Optional external-host dispatch mode: when an explicit
+      // EXECUTOR_HOST service binding is supplied.
+      // ---------------------------------------------------------------
       let res: Response;
       try {
         res = await env.EXECUTOR_HOST.fetch(

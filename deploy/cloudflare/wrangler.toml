@@ -125,22 +125,10 @@ class_name = "RateLimiterDO"
 name = "ROUTING_DO"
 class_name = "RoutingDO"
 
-[[durable_objects.bindings]]
-name = "EXECUTOR_CONTAINER"
-class_name = "ExecutorContainerTier1"
-
-[[durable_objects.bindings]]
-name = "EXECUTOR_CONTAINER_TIER2"
-class_name = "ExecutorContainerTier2"
-
-[[durable_objects.bindings]]
-name = "EXECUTOR_CONTAINER_TIER3"
-class_name = "ExecutorContainerTier3"
-
 # Durable Object lifecycle. Existing app/session/notifier classes are
 # KV-backed Durable Objects and must keep their historical migration shape.
-# Container-backed Durable Objects are the only SQLite classes here; Cloudflare
-# cannot convert an already-deployed class from KV-backed storage to SQLite.
+# v8 retires the legacy Rust agent container DO classes now that the agent
+# loop runs natively in pure JS/TS inside the Worker.
 [[migrations]]
 tag = "v1"
 new_classes = ["SessionDO"]
@@ -174,33 +162,13 @@ new_sqlite_classes = [
 tag = "v7"
 deleted_classes = ["TakosRuntimeContainer"]
 
-# Agent images build from the ecosystem source checkout. image /
-# image_build_context are wrangler-config-relative (resolved from
-# takos/deploy/cloudflare). Release installs replace these paths with reviewed
-# Cloudflare registry refs; source builds require sibling takos-agent-engine.
-[[containers]]
-class_name = "ExecutorContainerTier1"
-image = "../../containers/agent/Dockerfile"
-image_build_context = "../../../"
-instance_type = "lite"
-max_instances = 1
-rollout_active_grace_period = 900
-
-[[containers]]
-class_name = "ExecutorContainerTier2"
-image = "../../containers/agent/Dockerfile"
-image_build_context = "../../../"
-instance_type = "basic"
-max_instances = 1
-rollout_active_grace_period = 900
-
-[[containers]]
-class_name = "ExecutorContainerTier3"
-image = "../../containers/agent/Dockerfile"
-image_build_context = "../../../"
-instance_type = { vcpu = 1, memory_mib = 12288, disk_mb = 4000 }
-max_instances = 1
-rollout_active_grace_period = 900
+[[migrations]]
+tag = "v8"
+deleted_classes = [
+  "ExecutorContainerTier1",
+  "ExecutorContainerTier2",
+  "ExecutorContainerTier3",
+]
 
 # R2 Bucket for worker bundles (optional - for production)
 [[r2_buckets]]
@@ -402,44 +370,6 @@ class_name = "RateLimiterDO"
 [[env.staging.durable_objects.bindings]]
 name = "ROUTING_DO"
 class_name = "RoutingDO"
-
-[[env.staging.durable_objects.bindings]]
-name = "EXECUTOR_CONTAINER"
-class_name = "ExecutorContainerTier1"
-
-[[env.staging.durable_objects.bindings]]
-name = "EXECUTOR_CONTAINER_TIER2"
-class_name = "ExecutorContainerTier2"
-
-[[env.staging.durable_objects.bindings]]
-name = "EXECUTOR_CONTAINER_TIER3"
-class_name = "ExecutorContainerTier3"
-
-# Agent images (staging) use the same source/release contract as
-# production.
-[[env.staging.containers]]
-class_name = "ExecutorContainerTier1"
-image = "../../containers/agent/Dockerfile"
-image_build_context = "../../../"
-instance_type = "lite"
-max_instances = 1
-rollout_active_grace_period = 900
-
-[[env.staging.containers]]
-class_name = "ExecutorContainerTier2"
-image = "../../containers/agent/Dockerfile"
-image_build_context = "../../../"
-instance_type = "basic"
-max_instances = 1
-rollout_active_grace_period = 900
-
-[[env.staging.containers]]
-class_name = "ExecutorContainerTier3"
-image = "../../containers/agent/Dockerfile"
-image_build_context = "../../../"
-instance_type = { vcpu = 1, memory_mib = 12288, disk_mb = 4000 }
-max_instances = 1
-rollout_active_grace_period = 900
 
 [[env.staging.r2_buckets]]
 binding = "WORKER_BUNDLES"

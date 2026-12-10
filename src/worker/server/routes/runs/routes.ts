@@ -30,8 +30,6 @@ import { getDb } from "../../../infra/db/index.ts";
 import { checkRunAccess } from "./access.ts";
 import { loadRunObservation } from "../../../application/services/execution/run-observation.ts";
 import { buildSanitizedDOHeaders } from "../../../runtime/durable-objects/do-header-utils.ts";
-import { logWarn } from "../../../shared/utils/logger.ts";
-import type { AgentExecutorEnv } from "../../../runtime/container-hosts/executor-utils.ts";
 
 type RunRouteEnv = { Bindings: Env; Variables: BaseVariables };
 type RunRouteApp = Hono<RunRouteEnv>;
@@ -198,26 +196,6 @@ function registerRunDetailRoutes(app: RunRouteApp): void {
 
     if (!cancellation) {
       throw new ConflictError("Run state changed while cancelling; retry");
-    }
-
-    // The DB compare-and-set is the authority revocation. Remove every known
-    // pooled/container credential immediately afterwards so a cancelled agent
-    // does not retain a usable bearer token until its next heartbeat or the
-    // 15-minute token TTL. This is best-effort availability cleanup: the
-    // central lease fence still denies every RPC if a container DO is
-    // temporarily unavailable.
-    if (c.env.EXECUTOR_CONTAINER) {
-      try {
-        const { revokeRunProxyTokens } =
-          await import("../../../runtime/container-hosts/executor-proxy-token-revocation.ts");
-        await revokeRunProxyTokens(c.env as unknown as AgentExecutorEnv, runId);
-      } catch (error) {
-        logWarn("Cancelled run proxy-token revoke failed", {
-          module: "run_routes",
-          runId,
-          error: String(error),
-        });
-      }
     }
 
     await emitCommittedRunEvent(

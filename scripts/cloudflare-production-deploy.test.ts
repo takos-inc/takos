@@ -52,7 +52,7 @@ const RELEASE_EVIDENCE_V2 = {
     executorImagePattern:
       "^registry\\.cloudflare\\.com/[0-9a-f]{32}/takos-agent@sha256:[0-9a-f]{64}$",
     publicAgentImagePattern:
-      "^ghcr\\.io/tako0614/takos-agent@sha256:[0-9a-f]{64}$",
+      "^ghcr\\.io/takos-inc/takos-agent@sha256:[0-9a-f]{64}$",
   },
   archive: {
     digest: "sha256",
@@ -83,8 +83,8 @@ const RELEASE_EVIDENCE_V2 = {
 const COMPLETE_CONTAINER_EVIDENCE = {
   ...RELEASE_EVIDENCE_V2.containerApplications,
   inventory: { status: "complete", scans: 2 },
-  exactApplicationNames: 3,
-  healthyApplicationDetails: 3,
+  exactApplicationNames: 0,
+  healthyApplicationDetails: 0,
   activeRollouts: 0,
 } as const;
 
@@ -169,7 +169,7 @@ function versionJson(
         ? {}
         : { "workers/message": annotations.message }),
     },
-    metadata: { migration_tag: "v7" },
+    metadata: { migration_tag: "v8" },
     resources: {
       bindings: [
         { name: "DB", type: "d1", id: "d1-0000" },
@@ -196,21 +196,6 @@ function versionJson(
         },
         { name: "RATE_LIMITER_DO", type: "durable_object_namespace", class_name: "RateLimiterDO" },
         { name: "ROUTING_DO", type: "durable_object_namespace", class_name: "RoutingDO" },
-        {
-          name: "EXECUTOR_CONTAINER",
-          type: "durable_object_namespace",
-          class_name: "ExecutorContainerTier1",
-        },
-        {
-          name: "EXECUTOR_CONTAINER_TIER2",
-          type: "durable_object_namespace",
-          class_name: "ExecutorContainerTier2",
-        },
-        {
-          name: "EXECUTOR_CONTAINER_TIER3",
-          type: "durable_object_namespace",
-          class_name: "ExecutorContainerTier3",
-        },
         ...Object.entries(
           (JSON.parse(outputs()) as {
             worker_env: { value: Record<string, string> };
@@ -310,19 +295,8 @@ function secretListJson(names: readonly string[] = RUNTIME_SECRET_BINDING_NAMES)
   return JSON.stringify(names.map((name) => ({ name, type: "secret_text" })));
 }
 
-function containerListJson(image = IMAGE): string {
-  return JSON.stringify(
-    ["ExecutorContainerTier1", "ExecutorContainerTier2", "ExecutorContainerTier3"].map(
-      (className, index) => ({
-        id: `00000000-0000-4000-8000-00000000000${index}`,
-        name: `takos-live-${className}`.toLowerCase(),
-        state: "ready",
-        instances: 0,
-        image,
-        version: index + 1,
-      }),
-    ),
-  );
+function containerListJson(_image = IMAGE): string {
+  return JSON.stringify([]);
 }
 
 function containerApiRows(image = IMAGE): Array<Record<string, unknown>> {
@@ -378,11 +352,7 @@ function containerInfoJson(index: number, image = IMAGE): string {
   });
 }
 
-const CONTAINER_CLASSES = [
-  "ExecutorContainerTier1",
-  "ExecutorContainerTier2",
-  "ExecutorContainerTier3",
-] as const;
+const CONTAINER_CLASSES: readonly string[] = [];
 
 type Reply = Partial<CommandResult> | undefined;
 
@@ -606,7 +576,6 @@ test("--status names every drift an operator has to close before deploying", asy
   const drift = report.drift as string[];
   expect(drift.join("\n")).toContain("runtime_secrets_provisioned is false");
   expect(drift.join("\n")).toContain("does not exist; run --vectorize");
-  expect(drift.join("\n")).toContain("0 of 3 Container applications");
   expect(drift.join("\n")).toContain("worker-absent");
   expect((report.runtimeSecrets as { missing: string[] }).missing).toEqual([
     ...RUNTIME_SECRET_BINDING_NAMES,
@@ -842,7 +811,7 @@ test("production deploys the published archive and refuses a drifted digest", as
     releaseTag: "v0.12.7",
     artifact: {
       filename: "takos-worker-release.tar.gz",
-      url: "https://github.com/tako0614/takos/releases/download/v0.12.7/takos-worker-release.tar.gz",
+      url: "https://github.com/takos-inc/takos/releases/download/v0.12.7/takos-worker-release.tar.gz",
       sha256: digest,
       sha256Prefixed: `sha256:${digest}`,
       size: archive.byteLength,
@@ -851,10 +820,10 @@ test("production deploys the published archive and refuses a drifted digest", as
     assetManifest: "asset-manifest.json",
     containerImages: {
       executor: IMAGE,
-      publicAgent: `ghcr.io/tako0614/takos-agent@sha256:${"b".repeat(64)}`,
+      publicAgent: `ghcr.io/takos-inc/takos-agent@sha256:${"b".repeat(64)}`,
     },
     manifestUrl:
-      "https://github.com/tako0614/takos/releases/download/v0.12.7/takos-artifact.json",
+      "https://github.com/takos-inc/takos/releases/download/v0.12.7/takos-artifact.json",
   });
 
   const write = async (digest: string) => {
@@ -961,19 +930,19 @@ test("the desired Durable Object tag comes from the checked-in template", async 
     resolve(repositoryRoot, "deploy/cloudflare/wrangler.toml"),
     "utf8",
   );
-  expect(latestMigrationTag(template)).toBe("v7");
-  expect(pendingDurableObjectWork(null, "v7")).toEqual([
+  expect(latestMigrationTag(template)).toBe("v8");
+  expect(pendingDurableObjectWork(null, "v8")).toEqual([
     "worker-absent: the whole Durable Object migration chain",
   ]);
-  expect(pendingDurableObjectWork(JSON.parse(versionJson(SERVED)), "v7")).toEqual(
+  expect(pendingDurableObjectWork(JSON.parse(versionJson(SERVED)), "v8")).toEqual(
     [],
   );
   expect(
     pendingDurableObjectWork(
-      { ...JSON.parse(versionJson(NEXT)), metadata: { migration_tag: "v6" } },
-      "v7",
+      { ...JSON.parse(versionJson(NEXT)), metadata: { migration_tag: "v7" } },
+      "v8",
     ),
-  ).toEqual(["migration tag v6 -> v7"]);
+  ).toEqual(["migration tag v7 -> v8"]);
 });
 
 test("the entrypoint contract probe lists every surface and is side-effect free", async () => {
@@ -1064,7 +1033,7 @@ async function publishedReleaseFixture(commit: string = HEAD): Promise<{
   const archive = new Uint8Array(await readFile(archivePath));
   const digest = createHash("sha256").update(archive).digest("hex");
   const publicAgentImage =
-    `ghcr.io/tako0614/takos-agent@sha256:${"b".repeat(64)}`;
+    `ghcr.io/takos-inc/takos-agent@sha256:${"b".repeat(64)}`;
   const descriptor = {
     kind: "takos.worker-artifact@v3",
     app: "takos",
@@ -1074,7 +1043,7 @@ async function publishedReleaseFixture(commit: string = HEAD): Promise<{
     releaseTag: "v0.12.7",
     artifact: {
       filename: "takos-worker-release.tar.gz",
-      url: "https://github.com/tako0614/takos/releases/download/v0.12.7/takos-worker-release.tar.gz",
+      url: "https://github.com/takos-inc/takos/releases/download/v0.12.7/takos-worker-release.tar.gz",
       sha256: digest,
       sha256Prefixed: `sha256:${digest}`,
       size: archive.byteLength,
@@ -1086,7 +1055,7 @@ async function publishedReleaseFixture(commit: string = HEAD): Promise<{
       publicAgent: publicAgentImage,
     },
     manifestUrl:
-      "https://github.com/tako0614/takos/releases/download/v0.12.7/takos-artifact.json",
+      "https://github.com/takos-inc/takos/releases/download/v0.12.7/takos-artifact.json",
   };
   const descriptorPath = join(root, "takos-artifact.json");
   const descriptorBytes = `${JSON.stringify(descriptor, null, 2)}\n`;
@@ -1642,7 +1611,7 @@ test("release-apply rejects a descriptor path swap against the caller-selected d
     await readFile(release.descriptorPath, "utf8"),
   ) as { containerImages: { publicAgent: string } };
   changed.containerImages.publicAgent =
-    `ghcr.io/tako0614/takos-agent@sha256:${"c".repeat(64)}`;
+    `ghcr.io/takos-inc/takos-agent@sha256:${"c".repeat(64)}`;
   await writeFile(
     release.descriptorPath,
     `${JSON.stringify(changed, null, 2)}\n`,
@@ -2960,20 +2929,16 @@ test("release-status rejects every non-overlay structural drift without parsing 
   db.id = "another-d1";
   const oldMigration = JSON.parse(versionJson(NEXT)) as Record<string, unknown>;
   oldMigration.metadata = { migration_tag: "v6" };
-  const wrongContainers = JSON.parse(containerListJson()) as Array<{
-    name: string;
-    image: string;
-    state: string;
-  }>;
-  wrongContainers[0]!.name = "unrelated-container";
-  const provisioningContainers = JSON.parse(containerListJson()) as Array<{
-    state: string;
-  }>;
-  provisioningContainers[0]!.state = "provisioning";
-  const duplicateContainers = JSON.parse(containerListJson()) as Array<{
-    name: string;
-  }>;
-  duplicateContainers.push({ ...duplicateContainers[0]! });
+  const unexpectedContainer = {
+    id: "00000000-0000-4000-8000-000000000000",
+    name: "unrelated-container",
+    state: "ready",
+    instances: 0,
+    image: IMAGE,
+    version: 1,
+  };
+  const wrongContainers = [unexpectedContainer];
+  const duplicateContainers = [unexpectedContainer, { ...unexpectedContainer }];
   const wrongPlain = JSON.parse(versionJson(NEXT)) as {
     resources: { bindings: Array<Record<string, unknown>> };
   };
@@ -3019,24 +2984,7 @@ test("release-status rejects every non-overlay structural drift without parsing 
     }),
     releaseStatusReplies({ vectorDimensions: 1 }),
     releaseStatusReplies({ containers: JSON.stringify(wrongContainers) }),
-    releaseStatusReplies({ containers: JSON.stringify(provisioningContainers) }),
-    releaseStatusReplies({
-      containerInfo: (index) => {
-        const info = JSON.parse(containerInfoJson(index)) as {
-          health: { instances: { failed: number } };
-        };
-        if (index === 0) info.health.instances.failed = 1;
-        return JSON.stringify(info);
-      },
-    }),
     releaseStatusReplies({ detail: JSON.stringify(oldMigration) }),
-    releaseStatusReplies({
-      containerInfo: (index) => {
-        const info = JSON.parse(containerInfoJson(index)) as Record<string, unknown>;
-        if (index === 0) info.active_rollout_id = "rollout-still-progressing";
-        return JSON.stringify(info);
-      },
-    }),
   ];
   try {
     for (const replies of cases) {
@@ -3111,14 +3059,9 @@ test("release-status rejects an unexpected Container application on a later API 
     new Response("ok", { status: 200 })
   );
   let applicationApiCalls = 0;
-  const expected = containerApiRows();
   const unexpected = unrelatedContainerRows(101);
-  const firstPage = [
-    expected[0]!,
-    expected[1]!,
-    ...unexpected.slice(0, 98),
-  ];
-  const laterPage = [expected[2]!, ...unexpected.slice(98)];
+  const firstPage = unexpected.slice(0, 98);
+  const laterPage = unexpected.slice(98);
   const runtime: SurfaceRuntime = {
     ...base,
     async cloudflareApi(request) {
@@ -3189,7 +3132,7 @@ test("release-status treats Container page drift and non-adjacent token cycles a
           }
           calls += 1;
           if (scenario === "stable-scan-drift") {
-            const rows = containerApiRows();
+            const rows = unrelatedContainerRows(1);
             if (calls === 2) rows[0] = { ...rows[0]!, version: 2 };
             return cloudflareEnvelope(rows, {});
           }
@@ -3918,7 +3861,7 @@ test("absence proof inventories the complete retained Takos Cloudflare closure a
       name: string;
       status: string;
     }>;
-    expect(resources).toHaveLength(22);
+    expect(resources).toHaveLength(19);
     expect(Object.keys(report.target as Record<string, unknown>).sort()).toEqual([
       "accountId",
       "workerName",
@@ -3952,7 +3895,6 @@ test("absence proof inventories the complete retained Takos Cloudflare closure a
       r2: 5,
       queue: 6,
       vectorize: 1,
-      "container-application": 3,
     });
     expect(resources.filter((resource) => resource.resourceType === "queue").map((resource) => resource.name).sort()).toEqual([
       "takos-live-index-jobs",

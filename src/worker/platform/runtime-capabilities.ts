@@ -19,10 +19,11 @@ import type {
 /** Backing store for semantic search, or `disabled` when there is none. */
 export type VectorSearchCapability = "vectorize" | "pgvector" | "disabled";
 
-/** Where agent runs execute, or `disabled` when nothing can run them. */
+/** Where agent runs execute (pure JS/TS in-process by default). */
 export type AgentContainerCapability =
-  | "cloudflare-containers"
+  | "in-process"
   | "external-host"
+  | "cloudflare-containers"
   | "disabled";
 
 export type RuntimeCapabilities = {
@@ -70,12 +71,8 @@ export function resolveVectorSearchCapability(
 export function resolveAgentContainerCapability(
   env: RuntimeCapabilityEnv,
 ): AgentContainerCapability {
-  // Order matters: `platform/adapters/workers.ts` synthesizes EXECUTOR_HOST
-  // from EXECUTOR_CONTAINER, so the container namespace is the more specific
-  // signal and has to be tested first.
-  if (env.EXECUTOR_CONTAINER) return "cloudflare-containers";
   if (env.EXECUTOR_HOST) return "external-host";
-  return "disabled";
+  return "in-process";
 }
 
 /** Resolve once per environment object; the answer cannot change under one env. */

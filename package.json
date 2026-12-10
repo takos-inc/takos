@@ -70,8 +70,6 @@
     "check:queue-topology": "bun scripts/generate-queue-topology.ts --check",
     "generate:runtime-secret-names": "bun scripts/generate-runtime-secret-names.ts",
     "check:runtime-secret-names": "bun scripts/generate-runtime-secret-names.ts --check",
-    "containers:build:agent": "docker build -f containers/agent/Dockerfile ..",
-    "containers:build": "bun run containers:build:agent",
     "release-worker-artifact:build": "bun scripts/build-worker-release-artifact.ts"
   },
   "dependencies": {
