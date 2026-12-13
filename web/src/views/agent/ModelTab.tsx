@@ -101,8 +101,8 @@ export function ModelTab(props: { spaceId: string }) {
     const model = data.ai_model || data.model || "";
     const backendModels = nextByBackend[backend];
     if (model) {
-      setSelectedModel(model);
       const isPreset = backendModels.some((opt) => opt.id === model);
+      setSelectedModel(isPreset ? model : "");
       setCustomModelId(isPreset ? "" : model);
     } else {
       const fallback =
@@ -174,10 +174,6 @@ export function ModelTab(props: { spaceId: string }) {
 
   const handleCustomModelInput = (value: string) => {
     setCustomModelId(value);
-    const trimmed = value.trim();
-    if (trimmed) {
-      setSelectedModel(trimmed);
-    }
   };
 
   const handleSave = async () => {
@@ -230,7 +226,13 @@ export function ModelTab(props: { spaceId: string }) {
         </div>
       }
     >
-      <div class="flex flex-col gap-6">
+      <form
+        class="flex flex-col gap-6"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (canSave()) void handleSave();
+        }}
+      >
         <Show when={loadError()}>
           {(err) => (
             <div
@@ -377,9 +379,8 @@ export function ModelTab(props: { spaceId: string }) {
         </div>
 
         <button
-          type="button"
+          type="submit"
           class="min-h-[44px] w-full py-3 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 rounded-lg hover:bg-zinc-700 dark:hover:bg-zinc-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-          onClick={handleSave}
           disabled={!canSave()}
         >
           {saving()
@@ -391,7 +392,7 @@ export function ModelTab(props: { spaceId: string }) {
             )
             : <span>{t("saveModelSettings")}</span>}
         </button>
-      </div>
+      </form>
     </Show>
   );
 }

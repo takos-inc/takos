@@ -180,3 +180,53 @@ export function flattenAvailableModels(
   }
   return out;
 }
+
+export function ensureSelectedModelOption(
+  options: readonly ModelSelectOption[],
+  selectedModel: string,
+): ModelSelectOption[] {
+  const trimmed = selectedModel.trim();
+  if (!trimmed || options.some((opt) => opt.id === trimmed)) {
+    return [...options];
+  }
+  return [
+    {
+      id: trimmed,
+      label: getModelLabel(trimmed),
+      backend: inferModelBackend(trimmed),
+    },
+    ...options,
+  ];
+}
+
+export function groupModelOptionsByBackend(
+  options: readonly ModelSelectOption[],
+): Array<{ key: string; label: string; options: ModelSelectOption[] }> | null {
+  const byBackend = new Map<ModelBackend, ModelSelectOption[]>();
+  const ungrouped: ModelSelectOption[] = [];
+  for (const opt of options) {
+    if (!opt.backend) {
+      ungrouped.push(opt);
+      continue;
+    }
+    const group = byBackend.get(opt.backend) ?? [];
+    group.push(opt);
+    byBackend.set(opt.backend, group);
+  }
+  if (byBackend.size <= 1) return null;
+  const groups: Array<{
+    key: string;
+    label: string;
+    options: ModelSelectOption[];
+  }> = MODEL_BACKENDS
+    .filter((backend) => (byBackend.get(backend)?.length ?? 0) > 0)
+    .map((backend) => ({
+      key: backend,
+      label: MODEL_BACKEND_LABELS[backend],
+      options: byBackend.get(backend) ?? [],
+    }));
+  if (ungrouped.length > 0) {
+    groups.push({ key: "custom", label: "Custom", options: ungrouped });
+  }
+  return groups;
+}

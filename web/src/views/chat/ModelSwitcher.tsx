@@ -1,10 +1,9 @@
 import { createMemo, For, Show } from "solid-js";
 import {
+  ensureSelectedModelOption,
   getModelLabel,
-  MODEL_BACKEND_LABELS,
-  MODEL_BACKENDS,
+  groupModelOptionsByBackend,
   MODEL_OPTIONS,
-  type ModelBackend,
   type ModelSelectOption,
 } from "../../lib/modelCatalog.ts";
 import { Icons } from "../../lib/Icons.tsx";
@@ -19,26 +18,14 @@ interface ModelSwitcherProps {
 
 export function ModelSwitcher(props: ModelSwitcherProps) {
   const { t } = useI18n();
-  const models = () => (props.models?.length ? props.models : MODEL_OPTIONS);
+  const models = createMemo(() =>
+    ensureSelectedModelOption(
+      props.models?.length ? props.models : MODEL_OPTIONS,
+      props.selectedModel,
+    )
+  );
 
-  const groupedModels = createMemo(() => {
-    const list = models();
-    const byBackend = new Map<ModelBackend, ModelSelectOption[]>();
-    for (const opt of list) {
-      if (!opt.backend) continue;
-      const group = byBackend.get(opt.backend) ?? [];
-      group.push(opt);
-      byBackend.set(opt.backend, group);
-    }
-    if (byBackend.size <= 1) return null;
-    return MODEL_BACKENDS
-      .filter((backend) => (byBackend.get(backend)?.length ?? 0) > 0)
-      .map((backend) => ({
-        backend,
-        label: MODEL_BACKEND_LABELS[backend],
-        options: byBackend.get(backend) ?? [],
-      }));
-  });
+  const groupedModels = createMemo(() => groupModelOptionsByBackend(models()));
 
   return (
     <Show
