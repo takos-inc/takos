@@ -1,6 +1,6 @@
 # Takos on Takoform Edge v1 (`takos-inc/edge` `1.0.1`)
 
-This OpenTofu module deploys Takos onto any Takoform v1 (`takoform.com/v1`) Host implementing Edge Forms `1.0.0` using provider `registry.opentofu.org/takos-inc/edge` `~> 1.0` (locked at `1.0.1`), including managed Takoserver.
+This OpenTofu module projects Takos for a Takoform v1 (`takoform.com/v1`) Host using Edge Forms `1.0.0` and provider `registry.opentofu.org/takos-inc/edge` `~> 1.0` (locked at `1.0.1`). The current pins have known SQLite and queue incompatibilities. This projection is under qualification. Check the selected Host's support for each required Form and version before planning an installation.
 
 Because the Takos agent loop runs in pure JavaScript/TypeScript inside the Worker runtime, no separate agent container is required.
 
@@ -62,3 +62,24 @@ populated databases and divergent histories are outside this recovery path.
 Keep the released artifacts and Terraform defaults unchanged. A separately
 reviewed release needs immutable URLs and a fresh digest for the exact bytes
 published there.
+
+## Local Edge Worker candidate
+
+The pinned Worker still expects a Cloudflare RunNotifier for background
+maintenance and a different queue interface. Build a separate candidate
+from the current entrypoint in a new directory outside the repository.
+
+```sh
+bun scripts/edge-worker-candidate.ts "$NEW_ABSOLUTE_DIRECTORY" https://test.invalid/takos-next/worker.js
+bun test src/worker/runtime/worker/__tests__/edge-queue.test.ts src/worker/shared/utils/__tests__/validate-env.test.ts
+```
+
+The generated manifest names a fixture URL. Review its digest and the
+actual module bytes separately from the SQLite bootstrap. Nothing is
+uploaded or changed in the default module. In the `edge-v1` lane the Worker
+encodes JSON as UTF-8 queue bodies and waits for message acknowledgements
+and retries. Runner maintenance requires SQL, RUN_QUEUE and INDEX_QUEUE.
+The direct Cloudflare runner still requires RUN_NOTIFIER. The local Edge
+exercise covers scheduled maintenance and an opted-out notification.
+Real Run execution, authenticated streaming, and end-to-end delivery to
+devices need separate verification.
