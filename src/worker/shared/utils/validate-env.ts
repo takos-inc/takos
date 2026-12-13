@@ -114,6 +114,16 @@ export function validateDispatchEnv(env: object): string | null {
 }
 
 export function validateRunnerEnv(env: object): string | null {
+  if (Reflect.get(env, "TAKOS_RUNTIME_LANE") === "edge-v1") {
+    // This Edge WorkerVersion has no RunNotifier. Events commit to SQL before
+    // optional live notification; the authenticated SSE route polls that SQL
+    // ledger. Index work also needs its durable queue to drain the outbox.
+    return validateEnv("takos-worker", env, [
+      "DB",
+      "RUN_QUEUE",
+      "INDEX_QUEUE",
+    ]);
+  }
   return validateEnv("takos-worker", env, REQUIRED_KEYS["takos-worker"]);
 }
 

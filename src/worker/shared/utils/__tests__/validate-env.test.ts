@@ -1,7 +1,7 @@
 import { test } from "bun:test";
 import { assertEquals } from "@takos/test/assert";
 
-import { validateWebEnv } from "../validate-env.ts";
+import { validateRunnerEnv, validateWebEnv } from "../validate-env.ts";
 
 function completeWebEnv(): Record<string, unknown> {
   return {
@@ -50,5 +50,23 @@ test("edge-v1 runtime lane validates portable Edge bindings without Cloudflare D
   assertEquals(
     validateWebEnv(missingEncryption),
     "[takos] Missing required environment bindings: ENCRYPTION_KEY",
+  );
+});
+
+test("Edge runner requires durable SQL and both work queues without requiring a Cloudflare DO", () => {
+  const env = {
+    TAKOS_RUNTIME_LANE: "edge-v1",
+    DB: {},
+    RUN_QUEUE: {},
+    INDEX_QUEUE: {},
+  };
+  assertEquals(validateRunnerEnv(env), null);
+  assertEquals(
+    validateRunnerEnv({ ...env, INDEX_QUEUE: undefined }),
+    "[takos-worker] Missing required environment bindings: INDEX_QUEUE",
+  );
+  assertEquals(
+    validateRunnerEnv({ ...env, TAKOS_RUNTIME_LANE: "cloudflare" }),
+    "[takos-worker] Missing required environment bindings: RUN_NOTIFIER",
   );
 });

@@ -6,6 +6,11 @@ import type {
 } from "./shared/types/bindings.ts";
 import { createWebWorker } from "./web.ts";
 import { createWorkerRuntime } from "./runtime/worker/index.ts";
+import {
+  adaptEdgeQueueBatch,
+  adaptEdgeQueueEnv,
+  type EdgeQueueBatch,
+} from "./runtime/worker/edge-queue.ts";
 
 export function createTakosWorker() {
   const web = createWebWorker();
@@ -17,7 +22,7 @@ export function createTakosWorker() {
       env: Parameters<typeof web.fetch>[1] & Parameters<typeof background.fetch>[1],
       ctx: PlatformExecutionContext,
     ): Promise<Response> {
-      return await web.fetch(request, env, ctx);
+      return await web.fetch(request, adaptEdgeQueueEnv(env), ctx);
     },
 
     async queue(
@@ -25,7 +30,17 @@ export function createTakosWorker() {
       env: Parameters<typeof background.queue>[1],
       _ctx: PlatformExecutionContext,
     ): Promise<void> {
-      await background.queue(batch, env);
+      const adaptedEnv = adaptEdgeQueueEnv(env);
+      if (Reflect.get(env, "TAKOS_RUNTIME_LANE") !== "edge-v1") {
+        await background.queue(batch, adaptedEnv);
+        return;
+      }
+      const edge = adaptEdgeQueueBatch(batch as unknown as EdgeQueueBatch);
+      try {
+        await background.queue(edge.batch, adaptedEnv);
+      } finally {
+        await edge.flush();
+      }
     },
 
     // Both delegates take (event, env): the Workers `ctx` is deliberately not
@@ -36,8 +51,9 @@ export function createTakosWorker() {
       env: Parameters<typeof web.scheduled>[1] & Parameters<typeof background.scheduled>[1],
       _ctx: PlatformExecutionContext,
     ): Promise<void> {
-      await web.scheduled(controller, env);
-      await background.scheduled(controller, env);
+      const adaptedEnv = adaptEdgeQueueEnv(env);
+      await web.scheduled(controller, adaptedEnv);
+      await background.scheduled(controller, adaptedEnv);
     },
   };
 }
