@@ -33,3 +33,32 @@ tofu -chdir=deploy/takoform-edge-v1 init -backend=false
 tofu -chdir=deploy/takoform-edge-v1 validate
 tofu -chdir=deploy/takoform-edge-v1 test
 ```
+
+## Local Edge SQLite bootstrap candidate
+
+The currently pinned schema remains unsuitable for a new Takoform SQLite
+installation. Five historical control migrations use D1-specific PRAGMAs.
+The first failure is `0015_deployments_service_id.sql`. The separate
+[bootstrap generator](../../scripts/edge-bootstrap.ts) reads the canonical
+migration set and projects the five reviewed digests for a **new, empty**
+Edge database. It refuses changed sources and populated rewrite targets.
+Foreign-key checks remain enabled. Replacing the settings parent in place
+also preserves its three child references.
+
+Run from the repository root. Use a new output directory and a reserved
+fixture origin for offline checks.
+
+```sh
+bun test scripts/edge-bootstrap.test.ts
+bun scripts/edge-bootstrap.ts "$NEW_ABSOLUTE_DIRECTORY" https://test.invalid/takos-next/
+```
+
+The command creates `schema-manifest.json` and `migrations/`, and prints
+the new manifest digest. It performs no upload or install. The first 14
+entries retain the original paths and digests, so a disposable bootstrap
+interrupted before entry 15 can resume through a new Migration Set and
+Application against that database. Existing D1 installations, arbitrary
+populated databases and divergent histories are outside this recovery path.
+Keep the released artifacts and Terraform defaults unchanged. A separately
+reviewed release needs immutable URLs and a fresh digest for the exact bytes
+published there.
