@@ -2,10 +2,12 @@ import { deepStrictEqual as assertEquals } from "node:assert/strict";
 import {
   ANTHROPIC_MODEL_OPTIONS,
   DEFAULT_MODEL_ID,
+  ensureSelectedModelOption,
   FALLBACK_MODELS,
   flattenAvailableModels,
   getModelLabel,
   GOOGLE_MODEL_OPTIONS,
+  groupModelOptionsByBackend,
   inferModelBackend,
   MODEL_OPTIONS,
   OPENAI_MODEL_OPTIONS,
@@ -68,6 +70,35 @@ test("frontend model catalog - flattens models across configured backends", () =
       { id: "gpt-5.4", backend: "openai" },
       { id: "claude-sonnet-4-6", backend: "anthropic" },
       { id: "gemini-2.5-pro", backend: "google" },
+    ],
+  );
+});
+
+test("frontend model catalog - preserves custom selectedModel and ungrouped options when grouping", () => {
+  const withCustom = ensureSelectedModelOption(
+    [
+      { id: "gpt-5.4", label: "GPT-5.4", backend: "openai" },
+      { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6", backend: "anthropic" },
+    ],
+    "qwen2.5-coder:32b",
+  );
+  assertEquals(withCustom[0], {
+    id: "qwen2.5-coder:32b",
+    label: "qwen2.5-coder:32b",
+    backend: "openai",
+  });
+
+  const groups = groupModelOptionsByBackend([
+    { id: "gpt-5.4", label: "GPT-5.4", backend: "openai" },
+    { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6", backend: "anthropic" },
+    { id: "local-custom", label: "Local Custom" },
+  ]);
+  assertEquals(
+    groups?.map((g) => ({ key: g.key, ids: g.options.map((o) => o.id) })),
+    [
+      { key: "openai", ids: ["gpt-5.4"] },
+      { key: "anthropic", ids: ["claude-sonnet-4-6"] },
+      { key: "custom", ids: ["local-custom"] },
     ],
   );
 });
