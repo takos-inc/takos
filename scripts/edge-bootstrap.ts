@@ -130,7 +130,7 @@ export function edgeBootstrapSql(entry: MigrationSetEntry): string {
   sql = replaceOnce(sql, "PRAGMA foreign_keys=ON;", "");
   if (entry.name === "0055_repair_service_fk_rename_artifacts.sql")
     sql = preserveSettingsParent(sql);
-  return sql;
+  return sql.trimEnd() + "\n";
 }
 
 export async function buildEdgeBootstrap(baseUrl: string) {
