@@ -62,7 +62,7 @@ variable "tenant_base_domain" {
 variable "worker_manifest_url" {
   description = "Direct HTTP 200 (no redirects) HTTPS URL to the Takos WorkerBundle/1.0.0 JSON manifest."
   type        = string
-  default     = "https://raw.githubusercontent.com/takos-inc/takos/c53e656fdd2d91a338173269668cee92bb9cda67/deploy/takoform-edge-v1/artifacts/worker-manifest.json"
+  default     = "https://raw.githubusercontent.com/takos-inc/takos/126a469a635e0ae17a105107b3594afd2f4b0096/deploy/takoform-edge-v1/artifacts/rehearsal/worker-manifest.json"
   nullable    = false
 
   validation {
@@ -77,7 +77,7 @@ variable "worker_manifest_url" {
 variable "worker_manifest_sha256" {
   description = "64-character lowercase SHA-256 hex digest of the WorkerBundle/1.0.0 manifest."
   type        = string
-  default     = "3de13b301dced5f66d06d9aee29a4dc95d3b3926775d6ec5e7bbea47712ac806"
+  default     = "fb036fa6045cfcfb3557122a7b59b65ae1bef199e976af25c93940212f3654ba"
   nullable    = false
 
   validation {
@@ -89,7 +89,7 @@ variable "worker_manifest_sha256" {
 variable "schema_manifest_url" {
   description = "Direct HTTP 200 (no redirects) HTTPS URL to the Takos SQLiteMigrationSet/1.0.0 JSON manifest."
   type        = string
-  default     = "https://raw.githubusercontent.com/takos-inc/takos/c53e656fdd2d91a338173269668cee92bb9cda67/deploy/takoform-edge-v1/artifacts/schema-manifest.json"
+  default     = "https://raw.githubusercontent.com/takos-inc/takos/126a469a635e0ae17a105107b3594afd2f4b0096/deploy/takoform-edge-v1/artifacts/rehearsal/schema-manifest.json"
   nullable    = false
 
   validation {
@@ -104,7 +104,7 @@ variable "schema_manifest_url" {
 variable "schema_manifest_sha256" {
   description = "64-character lowercase SHA-256 hex digest of the SQLiteMigrationSet/1.0.0 manifest."
   type        = string
-  default     = "0064ebf4a941fe966348f1d76fc8e26b88ae542ef821b0fccf46a22cfffa6761"
+  default     = "6d902dffaccf75c4f22bf30d76ee3eb3da31d2ef0af0a28a0875000dfb1eb917"
   nullable    = false
 
   validation {
