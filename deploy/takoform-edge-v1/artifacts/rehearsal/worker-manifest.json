@@ -1,0 +1,11 @@
+{
+  "entrypoint": "worker.js",
+  "files": [
+    {
+      "path": "worker.js",
+      "url": "https://raw.githubusercontent.com/takos-inc/takos/f9d3e97c492899ce667811d0e78e0062ba6950ab/deploy/takoform-edge-v1/artifacts/rehearsal/worker.js",
+      "sha256": "e140f0aa73be9c8709ba14cf06bcd5e7206d698e9f8112e0fe2a7f49630fac9b",
+      "mediaType": "application/javascript+module"
+    }
+  ]
+}
