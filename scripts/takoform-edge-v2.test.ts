@@ -224,7 +224,6 @@ describe("Takos Takoform Edge v2 module", () => {
   });
 
   test("APP_ORIGIN_SOURCE=worker_endpoint derives canonical HTTPS domains and skips external schema gate", async () => {
-    const worker = createWebWorker(buildWorkersWebPlatform);
     const noopCtx: PlatformExecutionContext = {
       waitUntil() {},
       passThroughOnException() {},
@@ -256,38 +255,54 @@ describe("Takos Takoform Edge v2 module", () => {
       TAKOS_SCHEMA_MANAGED_EXTERNALLY: "1",
     } as unknown as Env;
 
-    const okRes = await worker.fetch(
+    // (a) Same isolate: invalid http:// first must return 503 WITHOUT permanently
+    // poisoning subsequent valid https:// requests (no cross-request cache DoS).
+    const poisonOrderWorker = createWebWorker(buildWorkersWebPlatform);
+    const firstHttpRes = await poisonOrderWorker.fetch(
+      new Request("http://takos-demo.apps.takoserver.com/.well-known/takos"),
+      baseEnv,
+      noopCtx,
+    );
+    expect(firstHttpRes.status).toBe(503);
+    const recoveredHttpsRes = await poisonOrderWorker.fetch(
       new Request("https://takos-demo.apps.takoserver.com/.well-known/takos", {
         headers: { "X-Forwarded-Host": "evil.attacker.invalid" },
       }),
       baseEnv,
       noopCtx,
     );
-    expect(okRes.status).toBe(200);
+    expect(recoveredHttpsRes.status).toBe(200);
     expect(dbTouched).toBe(false);
-    const wellKnown = (await okRes.json()) as Record<string, unknown>;
+    const wellKnown = (await recoveredHttpsRes.json()) as Record<string, unknown>;
     expect(JSON.stringify(wellKnown)).toContain(
       "https://takos-demo.apps.takoserver.com",
     );
     expect(JSON.stringify(wellKnown)).not.toContain("evil.attacker.invalid");
 
-    // Non-HTTPS or explicit port must NOT satisfy worker_endpoint origin derivation.
-    const badWorker = createWebWorker(buildWorkersWebPlatform);
-    const httpRes = await badWorker.fetch(
-      new Request("http://takos-demo.apps.takoserver.com/.well-known/takos"),
+    // (b) Same isolate: valid https:// first must NOT cache away validation for
+    // subsequent http://, explicit-port https://...:8443, or *.workers.dev requests.
+    const bypassOrderWorker = createWebWorker(buildWorkersWebPlatform);
+    const warmOkRes = await bypassOrderWorker.fetch(
+      new Request("https://takos-demo.apps.takoserver.com/.well-known/takos"),
       baseEnv,
       noopCtx,
     );
-    expect(httpRes.status).toBe(503);
+    expect(warmOkRes.status).toBe(200);
 
-    const portWorker = createWebWorker(buildWorkersWebPlatform);
-    const portRes = await portWorker.fetch(
-      new Request(
-        "https://takos-demo.apps.takoserver.com:8443/.well-known/takos",
-      ),
-      baseEnv,
-      noopCtx,
-    );
-    expect(portRes.status).toBe(503);
+    for (const badUrl of [
+      "http://takos-demo.apps.takoserver.com/.well-known/takos",
+      "https://takos-demo.apps.takoserver.com:8443/.well-known/takos",
+      "http://takos-demo.workers.dev/.well-known/takos",
+      "https://takos-demo.workers.dev/.well-known/takos",
+      "https://takos-demo.workers.dev:8443/.well-known/takos",
+    ]) {
+      const badRes = await bypassOrderWorker.fetch(
+        new Request(badUrl),
+        baseEnv,
+        noopCtx,
+      );
+      expect(badRes.status).toBe(503);
+    }
+    expect(dbTouched).toBe(false);
   });
 });

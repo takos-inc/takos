@@ -494,7 +494,11 @@ function resolveWorkerEndpointOrigin(
   ) {
     return null;
   }
-  return { origin: url.origin, hostname: url.hostname.toLowerCase() };
+  const hostname = url.hostname.toLowerCase();
+  if (hostname === "workers.dev" || hostname.endsWith(".workers.dev")) {
+    return null;
+  }
+  return { origin: url.origin, hostname };
 }
 
 function withWorkerEndpointOriginEnv(env: Env, url: URL): Env {
@@ -573,8 +577,13 @@ export function createWebWorker(
         PLATFORM?: ControlPlatform<Env>;
       };
 
-      // Validate environment on first request (cached for subsequent requests)
-      const envValidationError = envGuard(bindings);
+      // Validate environment. When APP_ORIGIN_SOURCE === "worker_endpoint",
+      // derived domain bindings depend on the incoming request URL, so never
+      // memoize validation outcomes across requests.
+      const envValidationError =
+        env.APP_ORIGIN_SOURCE === "worker_endpoint"
+          ? validateWebEnv(bindings)
+          : envGuard(bindings);
 
       // Return error for critical config issues (except health check)
       if (envValidationError && url.pathname !== "/health") {

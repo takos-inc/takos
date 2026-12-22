@@ -29,7 +29,6 @@ export function splitSqlStatements(sql: string): string[] {
 
   for (let index = 0; index < sql.length; index += 1) {
     const char = sql[index]!;
-    const previous = index > 0 ? sql[index - 1] : "";
     const next = index + 1 < sql.length ? sql[index + 1] : "";
 
     if (dollarQuoteTag) {
@@ -50,8 +49,13 @@ export function splitSqlStatements(sql: string): string[] {
     }
 
     if (inBlockComment) {
-      current += char;
-      if (previous === "*" && char === "/") inBlockComment = false;
+      if (char === "*" && next === "/") {
+        current += "*/";
+        index += 1;
+        inBlockComment = false;
+      } else {
+        current += char;
+      }
       continue;
     }
 
@@ -102,7 +106,8 @@ export function splitSqlStatements(sql: string): string[] {
 
     if (char === "/" && next === "*") {
       inBlockComment = true;
-      current += char;
+      current += "/*";
+      index += 1;
       continue;
     }
 
@@ -170,8 +175,8 @@ export function splitSqlStatements(sql: string): string[] {
             seenCreate = false;
           }
         } else if (inCreateTrigger) {
-          if (word === "BEGIN") {
-            triggerDepth += 1;
+          if (word === "BEGIN" && triggerDepth === 0) {
+            triggerDepth = 1;
           } else if (word === "CASE" && triggerDepth > 0) {
             caseDepth += 1;
           } else if (word === "END") {

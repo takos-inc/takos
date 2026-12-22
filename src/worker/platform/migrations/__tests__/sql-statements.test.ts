@@ -78,3 +78,24 @@ test("splitSqlStatements preserves CREATE TEMP/TEMPORARY TRIGGER with nested CAS
   assertEquals(statements[1]!.endsWith("END;"), true);
   assertEquals(statements[2], "SELECT 42");
 });
+
+test("splitSqlStatements handles 3-char /*/ inside block comments and ignores extra BEGIN inside trigger bodies", () => {
+  const blockSql = "/*/; SELECT 1; */ SELECT 2; /**/ SELECT 3;";
+  assertEquals(splitSqlStatements(blockSql), [
+    "/*/; SELECT 1; */ SELECT 2",
+    "/**/ SELECT 3",
+  ]);
+
+  const triggerSql = `
+    CREATE TRIGGER trg_begin AFTER INSERT ON items
+    BEGIN
+      UPDATE items SET note = begin WHERE id = NEW.id;
+    END;
+    SELECT 99;
+  `;
+  const statements = splitSqlStatements(triggerSql);
+  assertEquals(statements.length, 2);
+  assertEquals(statements[0]!.startsWith("CREATE TRIGGER trg_begin"), true);
+  assertEquals(statements[0]!.endsWith("END;"), true);
+  assertEquals(statements[1], "SELECT 99");
+});
