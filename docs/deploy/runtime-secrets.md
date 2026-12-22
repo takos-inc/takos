@@ -26,7 +26,7 @@ bun run generate:keys
 
 - **Local / Docker**: Place values in `.env` (gitignored; never commit real keys).
 - **Cloudflare Direct (`deploy/opentofu/cloudflare/`)**: Upload via `wrangler secret put <NAME>`. The OpenTofu module declares only value-free `inherit` bindings so plaintext secrets never enter OpenTofu state or outputs.
-- **Takoform Edge v1 (`deploy/takoform-edge-v1/`)**: Pass values via `TF_VAR_*` into write-only `private_inputs_wo` + `private_inputs_wo_version`. Bump `private_inputs_version` when rotating any secret.
+- **Takoform Edge v2 (`deploy/takoform-edge-v2/`)**: Pass values via `TF_VAR_*` into write-only `private_inputs_wo` + `private_inputs_wo_version`. Bump `private_inputs_version` when rotating any secret.
 
 ## Optional Provider & Integration Secrets
 

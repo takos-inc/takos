@@ -7,8 +7,11 @@ import {
 } from "@takos/test/assert";
 import { getTableName } from "drizzle-orm";
 
-import { adaptEdgeSqlBinding } from "../../../../platform/adapters/edge-sql.ts";
-import type { EdgeSqlStatement } from "../../../../shared/types/bindings.ts";
+import type {
+  SqlDatabaseBinding,
+  SqlPreparedStatementBinding,
+  SqlResultBinding,
+} from "../../../../shared/types/bindings.ts";
 import type { Env } from "../../../../shared/types/index.ts";
 import {
   enqueueFeaturedAppPreinstallJob,
@@ -884,29 +887,99 @@ test("saveFeaturedAppCatalogEntries rejects duplicate names before mutating the 
   }
 });
 
-test("catalog save and clear use one edge.sql transaction without transaction-control SQL", async () => {
-  clearFeaturedAppCatalogCache();
-  const executeCalls: string[] = [];
-  const queryCalls: string[] = [];
-  const transactions: Array<readonly EdgeSqlStatement[]> = [];
-  const binding = adaptEdgeSqlBinding({
-    async execute(statement) {
-      executeCalls.push(statement);
-      const error = new Error(
-        `edge.sql runtime rejects transaction-control SQL: ${statement}`,
+type CapturedSqlStatement = {
+  readonly sql: string;
+  readonly params: readonly unknown[];
+};
+
+function createBatchOnlySqlBinding(options: {
+  readonly maxBatchStatements?: number;
+  readonly onBatch?: (statements: readonly CapturedSqlStatement[]) => void;
+  readonly onSingleRun?: (sql: string) => void;
+}): SqlDatabaseBinding {
+  const capturedByStatement = new WeakMap<
+    SqlPreparedStatementBinding,
+    CapturedSqlStatement
+  >();
+
+  const makeStatement = (
+    sql: string,
+    params: readonly unknown[],
+  ): SqlPreparedStatementBinding => {
+    const stmt: SqlPreparedStatementBinding = {
+      bind(...values: unknown[]) {
+        return makeStatement(sql, values);
+      },
+      async first<T = Record<string, unknown>>() {
+        options.onSingleRun?.(sql);
+        return null as T | null;
+      },
+      async run<T = Record<string, unknown>>(): Promise<SqlResultBinding<T>> {
+        options.onSingleRun?.(sql);
+        return { results: [], success: true, meta: { changes: 0 } };
+      },
+      async all<T = Record<string, unknown>>(): Promise<SqlResultBinding<T>> {
+        options.onSingleRun?.(sql);
+        return { results: [], success: true, meta: { changes: 0 } };
+      },
+      async raw(opts?: { columnNames?: boolean }) {
+        options.onSingleRun?.(sql);
+        return (opts?.columnNames ? [[]] : []) as never;
+      },
+    };
+    capturedByStatement.set(stmt, { sql, params });
+    return stmt;
+  };
+
+  return {
+    prepare(query: string) {
+      return makeStatement(query, []);
+    },
+    async batch<T = Record<string, unknown>>(
+      statements: SqlPreparedStatementBinding[],
+    ): Promise<SqlResultBinding<T>[]> {
+      if (
+        options.maxBatchStatements !== undefined &&
+        statements.length > options.maxBatchStatements
+      ) {
+        throw new Error(
+          `${statements.length} statements exceed the SQLite batch limit of ${options.maxBatchStatements}`,
+        );
+      }
+      const captured = statements.map(
+        (statement) => capturedByStatement.get(statement) ?? { sql: "", params: [] },
       );
-      error.name = "sql_error";
-      throw error;
+      options.onBatch?.(captured);
+      return statements.map(() => ({
+        results: [],
+        success: true,
+        meta: { changes: 0 },
+      }));
     },
-    async query(statement) {
-      queryCalls.push(statement);
-      return { rows: [], rowsWritten: 0 };
+    async exec() {
+      throw new Error("exec should not be called by atomic catalog updates");
     },
-    async transaction(statements) {
-      transactions.push(statements);
-      return {
-        results: statements.map(() => ({ rows: [], rowsWritten: 0 })),
-      };
+    withSession() {
+      throw new Error("withSession not implemented in test stub");
+    },
+    async dump() {
+      return new ArrayBuffer(0);
+    },
+  };
+}
+
+test("catalog save and clear use one atomic SQLite batch without transaction-control SQL", async () => {
+  clearFeaturedAppCatalogCache();
+  const singleRuns: string[] = [];
+  const batches: Array<readonly CapturedSqlStatement[]> = [];
+  const binding = createBatchOnlySqlBinding({
+    maxBatchStatements: 100,
+    onSingleRun(sql) {
+      singleRuns.push(sql);
+      throw new Error(`unexpected single statement outside batch: ${sql}`);
+    },
+    onBatch(statements) {
+      batches.push(statements);
     },
   });
   const env = makeEnv({
@@ -926,41 +999,33 @@ test("catalog save and clear use one edge.sql transaction without transaction-co
     timestamp: "2026-09-05T00:01:00.000Z",
   });
 
-  assertEquals(executeCalls, []);
-  assertEquals(queryCalls, []);
+  assertEquals(singleRuns, []);
   assertEquals(
-    transactions.map((statements) => statements.length),
+    batches.map((statements) => statements.length),
     [6, 4],
   );
   assertEquals(
     [
-      transactions[0]?.[3]?.params?.length,
-      transactions[0]?.[4]?.params?.length,
+      batches[0]?.[3]?.params.length,
+      batches[0]?.[4]?.params.length,
     ],
     [98, 14],
   );
   assert(
-    transactions.flat().every((statement) =>
-      (statement.params?.length ?? 0) <= 100
-    ),
+    batches.flat().every((statement) => statement.params.length <= 100),
   );
 });
 
-test("an oversized edge.sql catalog fails before Host mutation and keeps the prior cache", async () => {
+test("an oversized SQLite batch catalog fails before mutation and keeps the prior cache", async () => {
   clearFeaturedAppCatalogCache();
-  const transactions: Array<readonly EdgeSqlStatement[]> = [];
-  const binding = adaptEdgeSqlBinding({
-    async execute(statement) {
-      throw new Error(`unexpected execute: ${statement}`);
+  const batches: Array<readonly CapturedSqlStatement[]> = [];
+  const binding = createBatchOnlySqlBinding({
+    maxBatchStatements: 100,
+    onSingleRun(sql) {
+      throw new Error(`unexpected single statement: ${sql}`);
     },
-    async query(statement) {
-      throw new Error(`cache miss after failed save: ${statement}`);
-    },
-    async transaction(statements) {
-      transactions.push(statements);
-      return {
-        results: statements.map(() => ({ rows: [], rowsWritten: 0 })),
-      };
+    onBatch(statements) {
+      batches.push(statements);
     },
   });
   const env = makeEnv({
@@ -976,8 +1041,8 @@ test("an oversized edge.sql catalog fails before Host mutation and keeps the pri
     }],
     { timestamp: "2026-09-05T00:00:00.000Z" },
   );
-  assertEquals(transactions.length, 1);
-  transactions.length = 0;
+  assertEquals(batches.length, 1);
+  batches.length = 0;
 
   const oversized = Array.from({ length: 673 }, (_, index) => ({
     name: `oversized-app-${index}`,
@@ -993,11 +1058,11 @@ test("an oversized edge.sql catalog fails before Host mutation and keeps the pri
   assert(failure instanceof Error);
   assert(
     failure.message.includes(
-      "101 statements exceed the edge.sql limit of 100",
+      "101 statements exceed the SQLite batch limit of 100",
     ),
     failure.message,
   );
-  assertEquals(transactions, []);
+  assertEquals(batches, []);
   const cached = await resolveFeaturedAppCatalogForBootstrap(env);
   assertEquals(cached.map((entry) => entry.name), ["prior-app"]);
 });

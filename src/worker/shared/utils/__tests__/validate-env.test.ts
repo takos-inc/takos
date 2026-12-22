@@ -32,20 +32,15 @@ test("confidential OIDC clients remain valid when a client secret is present", (
   assertEquals(validateWebEnv(env), null);
 });
 
-test("edge-v1 runtime lane validates portable Edge bindings without Cloudflare Durable Objects", () => {
-  const edgeEnv: Record<string, unknown> = {
-    TAKOS_RUNTIME_LANE: "edge-v1",
-    DB: {},
-    HOSTNAME_ROUTING: {},
-    RUN_QUEUE: {},
-    PLATFORM_PRIVATE_KEY: "private-key",
-    PLATFORM_PUBLIC_KEY: "public-key",
-    TAKOS_AGENT_START_TOKEN: "agent-start-token",
-    ENCRYPTION_KEY: "encryption-key",
-  };
-  assertEquals(validateWebEnv(edgeEnv), null);
+test("web validation requires all portable Edge and Actor bindings", () => {
+  const missingSession = completeWebEnv();
+  delete missingSession.SESSION_DO;
+  assertEquals(
+    validateWebEnv(missingSession),
+    "[takos] Missing required environment bindings: SESSION_DO",
+  );
 
-  const missingEncryption = { ...edgeEnv };
+  const missingEncryption = completeWebEnv();
   delete missingEncryption.ENCRYPTION_KEY;
   assertEquals(
     validateWebEnv(missingEncryption),
@@ -53,20 +48,15 @@ test("edge-v1 runtime lane validates portable Edge bindings without Cloudflare D
   );
 });
 
-test("Edge runner requires durable SQL and both work queues without requiring a Cloudflare DO", () => {
+test("runner validation requires DB, RUN_QUEUE, and RUN_NOTIFIER", () => {
   const env = {
-    TAKOS_RUNTIME_LANE: "edge-v1",
     DB: {},
     RUN_QUEUE: {},
-    INDEX_QUEUE: {},
+    RUN_NOTIFIER: {},
   };
   assertEquals(validateRunnerEnv(env), null);
   assertEquals(
-    validateRunnerEnv({ ...env, INDEX_QUEUE: undefined }),
-    "[takos-worker] Missing required environment bindings: INDEX_QUEUE",
-  );
-  assertEquals(
-    validateRunnerEnv({ ...env, TAKOS_RUNTIME_LANE: "cloudflare" }),
+    validateRunnerEnv({ ...env, RUN_NOTIFIER: undefined }),
     "[takos-worker] Missing required environment bindings: RUN_NOTIFIER",
   );
 });

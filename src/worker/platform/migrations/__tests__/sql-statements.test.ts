@@ -47,3 +47,34 @@ test("splitSqlStatements handles doubled double-quote in identifiers", () => {
     ['SELECT "weird""col" FROM t', "SELECT 3"],
   );
 });
+
+test("splitSqlStatements preserves CREATE TEMP/TEMPORARY TRIGGER with nested CASE..END and qualified NEW.end/OLD.begin", () => {
+  const sql = `
+    CREATE TEMPORARY TRIGGER trg_audit AFTER UPDATE ON items
+    BEGIN
+      INSERT INTO audit(val, flag, prev_begin)
+      VALUES (
+        CASE WHEN NEW.end > 0 THEN NEW.end ELSE 0 END,
+        CASE WHEN OLD.case IS NOT NULL THEN 1 ELSE 0 END,
+        OLD.begin
+      );
+      UPDATE items SET touched = 1 WHERE id = NEW.id;
+    END;
+    CREATE TEMP TRIGGER trg_del AFTER DELETE ON items
+    BEGIN
+      DELETE FROM audit WHERE val = OLD.end;
+    END;
+    SELECT 42;
+  `;
+
+  const statements = splitSqlStatements(sql);
+  assertEquals(statements.length, 3);
+  assertEquals(
+    statements[0]!.startsWith("CREATE TEMPORARY TRIGGER trg_audit"),
+    true,
+  );
+  assertEquals(statements[0]!.endsWith("END;"), true);
+  assertEquals(statements[1]!.startsWith("CREATE TEMP TRIGGER trg_del"), true);
+  assertEquals(statements[1]!.endsWith("END;"), true);
+  assertEquals(statements[2], "SELECT 42");
+});

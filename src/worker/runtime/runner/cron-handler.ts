@@ -53,11 +53,6 @@ export async function handleScheduled(
   // Validate environment on first invocation (cached).
   const envError = envGuard(env);
   if (envError) {
-    if (Reflect.get(env, "TAKOS_RUNTIME_LANE") === "edge-v1") {
-      // A failed cron must be visible to Edge host diagnostics, not reported as
-      // successful maintenance when required delivery bindings are absent.
-      throw new Error(envError);
-    }
     return;
   }
 

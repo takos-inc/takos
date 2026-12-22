@@ -22,4 +22,4 @@ All infrastructure dependencies are abstracted behind binding interfaces (`SqlDa
 
 - **Cloudflare Workers**: Native D1, KV, R2, Queues, Durable Objects, Vectorize, and Assets bindings (`src/worker/cloudflare-entrypoint.ts`).
 - **Node / Bun Local & Docker**: Composable adapters (`src/worker/node-platform/env-builder.ts`) auto-selecting PostgreSQL/SQLite, Redis/local queues, S3/GCS/local buckets, and filesystem static assets (`src/worker/local-platform/unified-entrypoint.ts`).
-- **Takoform Edge v1**: Portable Edge Worker module (`deploy/takoform-edge-v1/`) targeting `takos-inc/edge` `1.0.1`.
+- **Takoform Edge v2**: Portable Edge Worker module (`deploy/takoform-edge-v2/`) targeting `takos-inc/edge` `~> 2.0`.

@@ -7,7 +7,7 @@ Takos runs its full API, browser UI, and pure JavaScript/TypeScript agent loop i
 | **Local Dev** | `bun run dev` + `.env.example` | Local SQLite & filesystem | Fast local development and testing |
 | **Docker Compose** | `compose.yml` / `compose.local.yml` | PostgreSQL 16 + local data volume (process-local `SessionDO`) | Single-node local/development Docker stack |
 | **Cloudflare Direct** | `deploy/opentofu/cloudflare/` + `deploy/cloudflare/wrangler.toml` | D1, R2, KV, Queues, Durable Objects, Vectorize | Production Cloudflare Workers BYOC |
-| **Takoform Edge v1** | `deploy/takoform-edge-v1/` (`takos-inc/edge` `1.0.1`) | Portable Edge SQLite, KV, Object Buckets, Queues | Managed Takoserver or any Takoform v1 host |
+| **Takoform Edge v2** | `deploy/takoform-edge-v2/` (`takos-inc/edge` `~> 2.0`) | Portable Edge SQLite, KV, Object Buckets, Queues, Actor Namespaces | Managed Takoserver or any Takoform v1 host |
 
 ## Runtime Secrets Overview
 

@@ -63,19 +63,18 @@ bun run build
 bun run deploy -- --contract
 ```
 
-## 4. Takoform Edge v1 (`takos-inc/edge` `1.0.1`)
+## 4. Takoform Edge v2 (`takos-inc/edge` `~> 2.0`)
 
-`deploy/takoform-edge-v1/` deploys Takos onto any Takoform v1 host implementing Edge Forms `1.0.0` (including managed Takoserver) using provider `registry.opentofu.org/takos-inc/edge` `1.0.1`, with pinned `v0.12.8` `WorkerBundle`, `SQLiteMigrationSet`, and `StaticAssetBundle` manifest defaults in `variables.tf`. For Takosumi v2.6 1-tap installs, use `https://app.takosumi.com/install?git=https%3A%2F%2Fgithub.com%2Ftakos-inc%2Ftakos.git&path=deploy%2Ftakoform-edge-v1`. When applying against managed Takoserver via the Takoform CLI, supply the host endpoint, credentials, and `TAKOFORM_ALLOWANCE_ID` required by your host.
+`deploy/takoform-edge-v2/` deploys Takos onto any Takoform v1 host implementing Edge Forms `2.0.0` (including managed Takoserver) using provider `registry.opentofu.org/takos-inc/edge` `~> 2.0`, with pinned `Worker/2.0.0` code, `Worker/2.0.0` static assets, and `SQLiteMigration/2.0.0` manifest defaults in `variables.tf`. For Takosumi v2.6 1-tap installs, use `https://app.takosumi.com/install?git=https%3A%2F%2Fgithub.com%2Ftakos-inc%2Ftakos.git&path=deploy%2Ftakoform-edge-v2`. When applying against managed Takoserver via the Takoform CLI, supply the host endpoint, credentials, and `TAKOFORM_ALLOWANCE_ID` required by your host.
 
-Edge Forms `1.0.0` provisions portable SQLite, KV, Object Buckets, Queues, Static Assets, and Cron Triggers; Cloudflare Durable Objects (`SessionDO`, `RunNotifierDO`, `NotificationNotifierDO`, `RateLimiterDO`, `RoutingDO`) and Vectorize remain specific to the Cloudflare Direct target (`deploy/opentofu/cloudflare/`).
+Edge Forms `2.0.0` provisions portable SQLite, KV, Object Buckets, Queues, Actor Namespaces (`SessionDO`, `RunNotifierDO`, `NotificationNotifierDO`, `RateLimiterDO`, `RoutingDO`), Static Assets, and Cron Triggers; Vectorize remains specific to the Cloudflare Direct target (`deploy/opentofu/cloudflare/`).
 
 Validate formatting, schema, and the module test suite:
 
 ```bash
-tofu fmt -check -recursive deploy/takoform-edge-v1
-tofu -chdir=deploy/takoform-edge-v1 init -backend=false -lockfile=readonly
-tofu -chdir=deploy/takoform-edge-v1 validate
-tofu -chdir=deploy/takoform-edge-v1 test
+tofu fmt -check -recursive deploy/takoform-edge-v2
+tofu -chdir=deploy/takoform-edge-v2 validate
+tofu -chdir=deploy/takoform-edge-v2 test
 ```
 
-All five required runtime secrets (`encryption_key`, `internal_api_secret`, `agent_start_token`, `platform_private_key`, `platform_public_key`) plus optional provider/integration secrets (`oidc_client_secret`, `takosumi_accounts_token`, `openai_api_key`, `anthropic_api_key`, `google_api_key`, `notification_push_gateway_token`) are passed exclusively through write-only `private_inputs_wo` + `private_inputs_wo_version` (never persisted on `edge_worker_version`). Supply the five core secrets explicitly via `TF_VAR_*` to keep zero secret bytes in OpenTofu state; omitting them generates defaults once via `random_bytes`/`tls_private_key` for 1-tap installs. Increment `private_inputs_version` whenever rotating secrets.
+All five required runtime secrets (`encryption_key`, `internal_api_secret`, `agent_start_token`, `platform_private_key`, `platform_public_key`) plus optional provider/integration secrets (`oidc_client_secret`, `takosumi_accounts_token`, `openai_api_key`, `anthropic_api_key`, `google_api_key`, `notification_push_gateway_token`) are passed exclusively through write-only `private_inputs_wo` + `private_inputs_wo_version` (never persisted on `edge_worker` state). Supply the five core secrets explicitly via `TF_VAR_*` to keep zero secret bytes in OpenTofu state; omitting them generates defaults once via `random_bytes`/`tls_private_key` for 1-tap installs. Increment `private_inputs_version` whenever rotating secrets.

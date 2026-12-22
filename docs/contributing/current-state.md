@@ -6,7 +6,7 @@
 - `src/contracts` — Public TypeScript API and RPC contracts
 - `web` — SolidJS + Vite frontend application
 - `db` — Canonical SQL migrations (`db/migrations-control/migrations/`)
-- `deploy` — Launch templates: `deploy/cloudflare/`, `deploy/opentofu/cloudflare/`, `deploy/takoform-edge-v1/`, and `deploy/docker/`
+- `deploy` — Launch templates: `deploy/cloudflare/`, `deploy/opentofu/cloudflare/`, `deploy/takoform-edge-v2/`, and `deploy/docker/`
 - `docs` — VitePress documentation source
 
 ## Runtime Architecture Highlights
