@@ -185,6 +185,18 @@ export interface Env
   TAKOS_NOTIFICATION_PUSH_QUEUE?: MessageQueueBinding<NotificationPushQueueMessage>;
   // Platform config
   APP_CAPSULE_ID?: string;
+  /**
+   * When set to `"worker_endpoint"`, the Worker derives missing `ADMIN_DOMAIN`,
+   * `TENANT_BASE_DOMAIN`, and public base URLs from the canonical HTTPS request
+   * origin assigned to the Edge Worker endpoint (never trusting X-Forwarded-*).
+   */
+  APP_ORIGIN_SOURCE?: string;
+  /**
+   * When set to `"1"`, schema migrations are owned by an external control-plane
+   * migration resource (such as Edge Forms 2.0.0 `SQLiteMigration`), so the
+   * Worker skips in-isolate runtime D1 self-migration.
+   */
+  TAKOS_SCHEMA_MANAGED_EXTERNALLY?: string;
   OIDC_ISSUER_URL?: string;
   OIDC_DISCOVERY_URL?: string;
   OIDC_CLIENT_ID?: string;

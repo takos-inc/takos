@@ -26,8 +26,8 @@ const modules = {
     new URL("deploy/opentofu/cloudflare/variables.tf", root),
     "utf8",
   ),
-  "deploy/takoform-edge-v1": await readFile(
-    new URL("deploy/takoform-edge-v1/variables.tf", root),
+  "deploy/takoform-edge-v2": await readFile(
+    new URL("deploy/takoform-edge-v2/variables.tf", root),
     "utf8",
   ),
 };
@@ -56,7 +56,7 @@ test("Takos publishes repository install hints and service declarations", () => 
   expect(Object.keys(manifest.install)).toEqual(["modules"]);
   expect(Object.keys(manifest.install.modules)).toEqual([
     "deploy/opentofu/cloudflare",
-    "deploy/takoform-edge-v1",
+    "deploy/takoform-edge-v2",
   ]);
   const module = manifest.install.modules["deploy/opentofu/cloudflare"];
   expect(Object.keys(module).sort()).toEqual([
@@ -274,7 +274,7 @@ test("the Repository manifest requires explicit operator-owned OIDC client metad
   ).toEqual(cloudflareExpected);
   expect(cloudflareModule.inputs.find((input) => input.name === "public_url")?.required).toBe(true);
 
-  const edgeModule = manifest.install.modules["deploy/takoform-edge-v1"];
+  const edgeModule = manifest.install.modules["deploy/takoform-edge-v2"];
   expect(
     edgeModule.inputs.some((input) => input.name.startsWith("takosumi_accounts_")),
   ).toBe(false);

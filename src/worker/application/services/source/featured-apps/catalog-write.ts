@@ -23,7 +23,7 @@ import {
 import { refreshCatalogCacheAfterWrite } from "./catalog-store.ts";
 
 // One catalog row binds all 14 persisted fields. Seven rows keep each INSERT
-// at 98 parameters, below D1 and edge.sql's shared 100-parameter ceiling.
+// at 98 parameters, below D1 and Edge SQLite's shared 100-parameter ceiling.
 const FEATURED_APP_CATALOG_ROWS_PER_INSERT = 7;
 
 async function replacePersistedCatalog(

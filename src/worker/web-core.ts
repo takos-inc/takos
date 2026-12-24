@@ -43,7 +43,6 @@ import {
 } from "@takos/worker-platform-utils/errors";
 import { resolveContainerHostBaseUrl } from "@takos/worker-platform-utils/container-host";
 import { PRODUCTION_DOMAIN } from "./shared/constants/app.ts";
-import { isExternallyManagedSqlBinding } from "./platform/adapters/edge-sql.ts";
 import type { ControlPlatform } from "./platform/platform-config.ts";
 import { getPlatformContext, setPlatformContext } from "./platform/context.ts";
 import {
@@ -55,9 +54,6 @@ import {
   convergeSchemaInBackground,
   guardRequestSchema,
 } from "./platform/migrations/schema-gate.ts";
-
-// Cached environment validation guard.
-const envGuard = createEnvGuard(validateWebEnv);
 
 type Variables = {
   user?: User;
@@ -486,6 +482,71 @@ app.onError((err, c) => {
 // Export
 // ============================================================================
 
+function resolveWorkerEndpointOrigin(
+  url: URL,
+): { origin: string; hostname: string } | null {
+  if (
+    url.protocol !== "https:" ||
+    url.username !== "" ||
+    url.password !== "" ||
+    url.port !== "" ||
+    !url.hostname
+  ) {
+    return null;
+  }
+  const hostname = url.hostname.toLowerCase();
+  if (hostname === "workers.dev" || hostname.endsWith(".workers.dev")) {
+    return null;
+  }
+  return { origin: url.origin, hostname };
+}
+
+function withWorkerEndpointOriginEnv(env: Env, url: URL): Env {
+  if (env.APP_ORIGIN_SOURCE !== "worker_endpoint") return env;
+  const endpoint = resolveWorkerEndpointOrigin(url);
+  if (!endpoint) return env;
+
+  const hasAdminDomain =
+    typeof env.ADMIN_DOMAIN === "string" && env.ADMIN_DOMAIN.trim().length > 0;
+  const hasTenantBaseDomain =
+    typeof env.TENANT_BASE_DOMAIN === "string" &&
+    env.TENANT_BASE_DOMAIN.trim().length > 0;
+  const hasAuthPublicBaseUrl =
+    typeof env.AUTH_PUBLIC_BASE_URL === "string" &&
+    env.AUTH_PUBLIC_BASE_URL.trim().length > 0;
+  const hasProxyBaseUrl =
+    typeof env.PROXY_BASE_URL === "string" &&
+    env.PROXY_BASE_URL.trim().length > 0;
+  const hasRpcBaseUrl =
+    typeof env.TAKOS_AGENT_CONTROL_RPC_BASE_URL === "string" &&
+    env.TAKOS_AGENT_CONTROL_RPC_BASE_URL.trim().length > 0;
+
+  if (
+    hasAdminDomain &&
+    hasTenantBaseDomain &&
+    hasAuthPublicBaseUrl &&
+    hasProxyBaseUrl &&
+    hasRpcBaseUrl
+  ) {
+    return env;
+  }
+
+  return {
+    ...env,
+    ...(hasAdminDomain ? {} : { ADMIN_DOMAIN: endpoint.hostname }),
+    ...(hasTenantBaseDomain ? {} : { TENANT_BASE_DOMAIN: endpoint.hostname }),
+    ...(hasAuthPublicBaseUrl ? {} : { AUTH_PUBLIC_BASE_URL: endpoint.origin }),
+    ...(hasProxyBaseUrl ? {} : { PROXY_BASE_URL: endpoint.origin }),
+    ...(hasRpcBaseUrl
+      ? {}
+      : { TAKOS_AGENT_CONTROL_RPC_BASE_URL: endpoint.origin }),
+  };
+}
+
+function isExternallyManagedSchema(env: Env): boolean {
+  return env.TAKOS_SCHEMA_MANAGED_EXTERNALLY === "1";
+}
+
 export function createWebWorker(
   buildPlatform: (
     env: Env,
@@ -493,6 +554,9 @@ export function createWebWorker(
     | ControlPlatform<Env>
     | Promise<ControlPlatform<Env>>,
 ) {
+  // Cached environment validation guard per worker instance.
+  const envGuard = createEnvGuard(validateWebEnv);
+
   return {
     async fetch(
       request: Request,
@@ -502,20 +566,7 @@ export function createWebWorker(
       const url = new URL(request.url);
       if (isLegacyGitPath(url.pathname)) return legacyGitQuarantineResponse();
 
-      const runtimeLane = (env as unknown as Record<string, unknown>)
-        .TAKOS_RUNTIME_LANE;
-      const effectiveEnv: Env =
-        runtimeLane === "edge-v1" &&
-        !(typeof env.ADMIN_DOMAIN === "string" && env.ADMIN_DOMAIN.trim()) &&
-        url.hostname
-          ? {
-              ...env,
-              ADMIN_DOMAIN: url.hostname,
-              ...(env.AUTH_PUBLIC_BASE_URL
-                ? {}
-                : { AUTH_PUBLIC_BASE_URL: url.origin }),
-            }
-          : env;
+      const effectiveEnv = withWorkerEndpointOriginEnv(env, url);
 
       const platform = await buildPlatform(effectiveEnv);
       const bindings = platform.bindings;
@@ -526,8 +577,13 @@ export function createWebWorker(
         PLATFORM?: ControlPlatform<Env>;
       };
 
-      // Validate environment on first request (cached for subsequent requests)
-      const envValidationError = envGuard(bindings);
+      // Validate environment. When APP_ORIGIN_SOURCE === "worker_endpoint",
+      // derived domain bindings depend on the incoming request URL, so never
+      // memoize validation outcomes across requests.
+      const envValidationError =
+        env.APP_ORIGIN_SOURCE === "worker_endpoint"
+          ? validateWebEnv(bindings)
+          : envGuard(bindings);
 
       // Return error for critical config issues (except health check)
       if (envValidationError && url.pathname !== "/health") {
@@ -557,7 +613,7 @@ export function createWebWorker(
       // to fail.
       if (
         platform.source !== "node" &&
-        !isExternallyManagedSqlBinding(bindings.DB)
+        !isExternallyManagedSchema(bindings)
       ) {
         const schemaBlock = await guardRequestSchema(bindings.DB, url.pathname);
         if (schemaBlock) return schemaBlock;
@@ -595,7 +651,7 @@ export function createWebWorker(
       // instead — see the note in fetch().
       if (
         platform.source !== "node" &&
-        !isExternallyManagedSqlBinding(bindings.DB)
+        !isExternallyManagedSchema(bindings)
       ) {
         const schema = await convergeSchemaInBackground(bindings.DB);
         if (schema.state !== "ready") {

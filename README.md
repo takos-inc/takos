@@ -10,19 +10,19 @@ Repository: <https://github.com/takos-inc/takos> · Documentation: <https://docs
 - **Multi-Provider & Custom AI Models**: Native support for **OpenAI / OpenAI-compatible gateways** (OpenRouter, Ollama, LiteLLM, Takosumi AI Gateway), **Anthropic Claude**, and **Google Gemini**, with per-workspace provider switching and custom model IDs.
 - **Workspaces, Memory & Files**: Organize conversations, durable notes/reminders, artifacts, and uploaded files per workspace.
 - **Apps & MCP Connections**: Connect external MCP servers (with OAuth PKCE and human-in-the-loop tool confirmation policies) or install Takosumi apps via Git URL.
-- **Multiple Launch Targets**: Deploy via 1-tap Takosumi v2.6 / Takoform Edge v1 (`deploy/takoform-edge-v1/`), run locally with Bun + SQLite, run single-node local PostgreSQL Docker Compose (`compose.yml`), or deploy directly to Cloudflare Workers (`deploy/cloudflare/wrangler.toml` + `deploy/opentofu/cloudflare/`).
+- **Multiple Launch Targets**: Deploy via 1-tap Takosumi v2.6 / Takoform Edge v2 (`deploy/takoform-edge-v2/`), run locally with Bun + SQLite, run single-node local PostgreSQL Docker Compose (`compose.yml`), or deploy directly to Cloudflare Workers (`deploy/cloudflare/wrangler.toml` + `deploy/opentofu/cloudflare/`).
 
 ## Quickstart
 
-### 1. Takosumi v2.6 1-Tap Install / Takoform Edge v1 (Recommended)
+### 1. Takosumi v2.6 1-Tap Install / Takoform Edge v2 (Recommended)
 
-Install directly into Takosumi using the canonical repository URL and Edge v1 module path (matching [`.well-known/tcs.json`](.well-known/tcs.json)):
+Install directly into Takosumi using the canonical repository URL and Edge v2 module path (matching [`.well-known/tcs.json`](.well-known/tcs.json)):
 
 ```text
-https://app.takosumi.com/install?git=https%3A%2F%2Fgithub.com%2Ftakos-inc%2Ftakos.git&path=deploy%2Ftakoform-edge-v1
+https://app.takosumi.com/install?git=https%3A%2F%2Fgithub.com%2Ftakos-inc%2Ftakos.git&path=deploy%2Ftakoform-edge-v2
 ```
 
-`deploy/takoform-edge-v1/` targets any Takoform v1 Host implementing Edge Forms `1.0.0` (`registry.opentofu.org/takos-inc/edge` `1.0.1`, including managed Takoserver) and pins the immutable `v0.12.8` `WorkerBundle`, `SQLiteMigrationSet`, and `StaticAssetBundle` manifests in `deploy/takoform-edge-v1/variables.tf`. See [`deploy/takoform-edge-v1/README.md`](deploy/takoform-edge-v1/README.md) for CLI apply and secret handling.
+`deploy/takoform-edge-v2/` targets any Takoform v1 Host implementing Edge Forms `2.0.0` (`registry.opentofu.org/takos-inc/edge` `~> 2.0`, including managed Takoserver) and pins the `Worker/2.0.0` code, `Worker/2.0.0` static assets, and `SQLiteMigration/2.0.0` manifests in `deploy/takoform-edge-v2/variables.tf`. See [`deploy/takoform-edge-v2/README.md`](deploy/takoform-edge-v2/README.md) for CLI apply and secret handling.
 
 ### 2. Local Development (Bun + SQLite)
 
@@ -97,7 +97,7 @@ web/                       SolidJS + Vite browser UI
 db/                        SQLite / D1 schema migrations
 deploy/cloudflare/         Cloudflare Wrangler Worker configuration
 deploy/opentofu/cloudflare Cloudflare OpenTofu module
-deploy/takoform-edge-v1/   Takoform Edge v1 OpenTofu module (takos-inc/edge 1.0.1)
+deploy/takoform-edge-v2/   Takoform Edge v2 OpenTofu module (takos-inc/edge ~> 2.0)
 deploy/docker/             Dockerfile for unified Worker + built SPA
 docs/                      VitePress documentation source
 ```
@@ -115,5 +115,5 @@ docs/                      VitePress documentation source
 
 ## Security & License
 
-- **Security**: Takos Workers act as OIDC clients/resource servers (never issuers), isolate each principal's workspaces, redact secrets from logs/errors, and deliver Edge v1 secrets via write-only `private_inputs_wo`. See [`SECURITY.md`](SECURITY.md) for vulnerability reporting.
+- **Security**: Takos Workers act as OIDC clients/resource servers (never issuers), isolate each principal's workspaces, redact secrets from logs/errors, and deliver Edge v2 secrets via write-only `private_inputs_wo`. See [`SECURITY.md`](SECURITY.md) for vulnerability reporting.
 - **License**: AGPL-3.0-only. See [`LICENSE`](LICENSE).

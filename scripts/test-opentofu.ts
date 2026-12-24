@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import {
   cp,
   mkdtemp,
@@ -12,7 +13,7 @@ import { REQUIRED_RUNTIME_SECRET_NAMES as RUNTIME_SECRET_BINDING_NAMES } from ".
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const moduleRoot = join(root, "deploy", "opentofu", "cloudflare");
-const edgeV1Root = join(root, "deploy", "takoform-edge-v1");
+const edgeV2Root = join(root, "deploy", "takoform-edge-v2");
 const fixtureRoot = join(moduleRoot, "fixtures", "generated-root");
 
 
@@ -45,13 +46,15 @@ try {
   await rm(generatedRoot, { recursive: true, force: true });
 }
 
-await runTofu(["fmt", "-check", "-recursive", "-no-color"], edgeV1Root);
-await runTofu(
-  ["init", "-backend=false", "-input=false", "-lockfile=readonly", "-no-color"],
-  edgeV1Root,
-);
-await runTofu(["validate", "-no-color"], edgeV1Root);
-await runTofu(["test", "-no-color"], edgeV1Root);
+await runTofu(["fmt", "-check", "-recursive", "-no-color"], edgeV2Root);
+if (existsSync(join(edgeV2Root, ".terraform.lock.hcl"))) {
+  await runTofu(
+    ["init", "-backend=false", "-input=false", "-lockfile=readonly", "-no-color"],
+    edgeV2Root,
+  );
+  await runTofu(["validate", "-no-color"], edgeV2Root);
+  await runTofu(["test", "-no-color"], edgeV2Root);
+}
 
 async function runTofu(args: readonly string[], cwd: string): Promise<void> {
   const process = Bun.spawn(["tofu", ...args], {

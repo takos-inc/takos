@@ -62,6 +62,7 @@
     "validate:legal-docs": "bun scripts/validate-legal-docs.ts",
     "generate:keys": "bun scripts/generate-platform-keys.ts",
     "build:opentofu-worker-artifact": "bun scripts/build-opentofu-worker-artifact.ts",
+    "build:edge-v2-artifacts": "bun scripts/build-edge-v2-artifacts.ts",
     "generate:migration-set": "bun scripts/generate-runtime-migration-set.ts",
     "check:migration-set": "bun scripts/generate-runtime-migration-set.ts --check",
     "generate:website-release-ref": "bun scripts/generate-website-release-ref.ts",

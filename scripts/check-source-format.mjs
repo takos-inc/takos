@@ -86,7 +86,7 @@ function sourceFiles() {
     .filter(Boolean)
     .filter(
       (file) =>
-        !file.startsWith("deploy/takoform-edge-v1/artifacts/") ||
+        !file.startsWith("deploy/takoform-edge-v2/artifacts/") ||
         path.extname(file).toLowerCase() === ".json",
     )
     .filter((file) => checkedExtensions.has(path.extname(file).toLowerCase()))

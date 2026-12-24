@@ -16,8 +16,6 @@ import type {
   PlatformServices,
   PlatformSource,
 } from "../platform-config.ts";
-import { resolveSqlDatabaseBinding } from "./edge-sql.ts";
-import { createEdgeKvSessionStoreNamespace } from "./edge-kv-session.ts";
 
 /**
  * The adapters read wrangler-style bindings by string key (e.g., `env.DB`,
@@ -198,15 +196,8 @@ export function buildPlatformFromEnv<TBindings extends object>(
     sseNotifier?: PlatformServices["sseNotifier"];
   },
 ): ControlPlatform<TBindings> {
-  // `DB` is the one decisive cross-host binding.  Keep native D1 identity and
-  // project only the exact external edge.sql surface into the D1-shaped port
-  // consumed by Takos' existing services.  A partial or hybrid value throws
-  // here, before a request can enter a misleading migration or query path.
-  const originalSqlBinding = Reflect.get(bindings, "DB");
-  const sqlBinding = resolveSqlDatabaseBinding(originalSqlBinding);
-  const platformBindings = sqlBinding === originalSqlBinding
-    ? bindings
-    : ({ ...bindings, DB: sqlBinding } as TBindings & PlatformEnvIndex);
+  const sqlBinding = bindings.DB as Env["DB"] | undefined;
+  const platformBindings = bindings;
 
   const config = createPlatformConfig({
     adminDomain: getString(bindings, "ADMIN_DOMAIN"),
@@ -251,19 +242,7 @@ export function buildPlatformFromEnv<TBindings extends object>(
     },
     notifications: {
       runNotifier: bindings.RUN_NOTIFIER as Env["RUN_NOTIFIER"] | undefined,
-      sessionStore:
-        (bindings.SESSION_DO as Env["SESSION_DO"] | undefined) ??
-        (bindings.TAKOS_RUNTIME_LANE === "edge-v1" &&
-        bindings.HOSTNAME_ROUTING &&
-        typeof (bindings.HOSTNAME_ROUTING as { get?: unknown }).get === "function" &&
-        typeof (bindings.HOSTNAME_ROUTING as { put?: unknown }).put === "function" &&
-        typeof (bindings.HOSTNAME_ROUTING as { delete?: unknown }).delete === "function"
-          ? createEdgeKvSessionStoreNamespace(
-              bindings.HOSTNAME_ROUTING as Parameters<
-                typeof createEdgeKvSessionStoreNamespace
-              >[0],
-            )
-          : undefined),
+      sessionStore: bindings.SESSION_DO as Env["SESSION_DO"] | undefined,
       notificationNotifier: bindings.NOTIFICATION_NOTIFIER as
         | Env["NOTIFICATION_NOTIFIER"]
         | undefined,
