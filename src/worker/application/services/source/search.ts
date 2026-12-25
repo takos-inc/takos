@@ -10,7 +10,8 @@ import {
   resolveDb,
   type SqlDatabaseLike,
 } from "../../../infra/db/index.ts";
-import { and, desc, eq, like, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { selectInChunks } from "../../../shared/utils/in-clause.ts";
 import { textDate } from "../../../shared/utils/db-guards.ts";
 import { logError, logWarn } from "../../../shared/utils/logger.ts";
 import {
@@ -133,16 +134,15 @@ export async function searchWorkspace(params: {
 
         if (semanticResultsTyped.length > 0) {
           const fileIds = semanticResultsTyped.map((sr) => sr.fileId);
-          const fileRows = await db.select().from(files)
-            .where(
-              and(
-                eq(files.accountId, spaceId),
-                sql`${files.id} IN (${
-                  sql.join(fileIds.map((id) => sql`${id}`), sql`, `)
-                })`,
-              ),
-            )
-            .all();
+          const fileRows = await selectInChunks(fileIds, (chunk) =>
+            db.select().from(files)
+              .where(
+                and(
+                  eq(files.accountId, spaceId),
+                  inArray(files.id, chunk),
+                ),
+              )
+              .all());
 
           const fileMap = new Map(fileRows.map((f) => [f.id, f]));
 
@@ -248,7 +248,13 @@ export async function searchFilenames(
   if (fileTypes && fileTypes.length > 0) {
     conditions.push(
       sql`(${
-        sql.join(fileTypes.map((t) => like(files.path, `%.${t}`)), sql` OR `)
+        sql.join(
+          fileTypes.map((t) => {
+            const suffix = `.${t.toLowerCase()}`;
+            return sql`substr(lower(${files.path}), -${suffix.length}) = ${suffix}`;
+          }),
+          sql` OR `,
+        )
       })`,
     );
   }

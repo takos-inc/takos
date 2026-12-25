@@ -898,6 +898,86 @@ test("stale notification pusher retention is bounded and keeps recent registrati
   expect(remaining).toEqual([{ id: "recent" }]);
 });
 
+test("stale notification pusher retention chunks deletes below D1's 100-parameter cap", async () => {
+  const client = createClient({ url: ":memory:" });
+  let maxBoundParams = 0;
+  try {
+    await client.executeMultiple(`
+      CREATE TABLE notification_pushers (
+        id TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL,
+        product TEXT,
+        scope TEXT,
+        kind TEXT NOT NULL,
+        app_id TEXT NOT NULL,
+        pushkey TEXT NOT NULL,
+        pushkey_hash TEXT NOT NULL,
+        app_display_name TEXT,
+        device_display_name TEXT,
+        profile_tag TEXT,
+        lang TEXT,
+        gateway_url TEXT NOT NULL,
+        data TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        last_seen_at TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX idx_notification_pushers_app_pushkey
+        ON notification_pushers(app_id, pushkey_hash);
+    `);
+    const guardedClient = new Proxy(client, {
+      get(target, prop, receiver) {
+        if (prop === "execute") {
+          return (stmt: unknown) => {
+            const args =
+              typeof stmt === "object" &&
+              stmt !== null &&
+              "args" in stmt &&
+              Array.isArray((stmt as { args: unknown[] }).args)
+                ? (stmt as { args: unknown[] }).args
+                : [];
+            maxBoundParams = Math.max(maxBoundParams, args.length);
+            if (args.length > 100) {
+              throw new Error(`D1_ERROR: too many SQL variables (${args.length})`);
+            }
+            return target.execute(stmt as Parameters<typeof target.execute>[0]);
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    const db = drizzle(guardedClient, { schema }) as unknown as Database;
+    for (let i = 0; i < 120; i += 1) {
+      await insertPusher(db, {
+        id: `stale-${i}`,
+        pushkey: `stale-token-${i}`,
+        lastSeenAt: "2026-01-01T00:00:00.000Z",
+      });
+    }
+    await insertPusher(db, {
+      id: "recent",
+      pushkey: "recent-token",
+      lastSeenAt: "2026-07-01T00:00:00.000Z",
+    });
+
+    const result = await pruneStaleNotificationPushers(
+      {
+        DB: db,
+        TAKOS_NOTIFICATION_PUSH_RETENTION_DAYS: "90",
+      } as unknown as Pick<Env, "DB" | "TAKOS_NOTIFICATION_PUSH_RETENTION_DAYS">,
+      { now: new Date("2026-07-14T00:00:00.000Z"), batchSize: 500 },
+    );
+    expect(result).toMatchObject({ selected: 120, deleted: 120, hasMore: false });
+    expect(maxBoundParams).toBeLessThanOrEqual(100);
+    const remaining = await db
+      .select({ id: schema.notificationPushers.id })
+      .from(schema.notificationPushers);
+    expect(remaining).toEqual([{ id: "recent" }]);
+  } finally {
+    client.close();
+  }
+});
+
 test("gateway status classification keeps transient and permanent failures distinct", () => {
   expect(classifyNotificationPushGatewayStatus(408)).toBe("retryable");
   expect(classifyNotificationPushGatewayStatus(429)).toBe("retryable");

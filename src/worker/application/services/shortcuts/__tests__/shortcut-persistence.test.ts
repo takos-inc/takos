@@ -126,3 +126,70 @@ test("shortcut groups retain item order and reject managed group mutation", asyn
     client.close();
   }
 });
+
+test("shortcut group create and update chunk item inserts below D1's 100-parameter cap", async () => {
+  const client = createClient({ url: ":memory:" });
+  let maxBoundParams = 0;
+  try {
+    await client.executeMultiple(`
+      CREATE TABLE shortcut_groups (
+        id TEXT PRIMARY KEY, account_id TEXT NOT NULL,
+        name TEXT NOT NULL, icon TEXT, bundle_deployment_id TEXT,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+      );
+      CREATE TABLE shortcut_group_items (
+        id TEXT PRIMARY KEY, group_id TEXT NOT NULL,
+        type TEXT NOT NULL, label TEXT NOT NULL, icon TEXT,
+        position INTEGER NOT NULL DEFAULT 0, service_id TEXT,
+        ui_path TEXT, resource_id TEXT, url TEXT
+      );
+    `);
+    const guardedClient = new Proxy(client, {
+      get(target, prop, receiver) {
+        if (prop === "execute") {
+          return (stmt: unknown) => {
+            const args =
+              typeof stmt === "object" &&
+              stmt !== null &&
+              "args" in stmt &&
+              Array.isArray((stmt as { args: unknown[] }).args)
+                ? (stmt as { args: unknown[] }).args
+                : [];
+            maxBoundParams = Math.max(maxBoundParams, args.length);
+            if (args.length > 100) {
+              throw new Error(`D1_ERROR: too many SQL variables (${args.length})`);
+            }
+            return target.execute(stmt as Parameters<typeof target.execute>[0]);
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    const db = drizzle(guardedClient) as unknown as SqlDatabaseBinding;
+    const makeItems = (count: number, prefix: string) =>
+      Array.from({ length: count }, (_, i) => ({
+        id: `${prefix}-${i}`,
+        type: "link" as const,
+        label: `Item ${i}`,
+        url: `https://example.test/${i}`,
+      }));
+
+    const created = await createShortcutGroup(db, "space-1", {
+      name: "Large",
+      items: makeItems(12, "create"),
+    });
+    expect(created.items.map((item) => item.id)).toEqual(
+      makeItems(12, "create").map((item) => item.id),
+    );
+
+    const updated = await updateShortcutGroup(db, "space-1", created.id, {
+      items: makeItems(15, "update"),
+    });
+    expect(updated?.items.map((item) => item.id)).toEqual(
+      makeItems(15, "update").map((item) => item.id),
+    );
+    expect(maxBoundParams).toBeLessThanOrEqual(100);
+  } finally {
+    client.close();
+  }
+});

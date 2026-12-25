@@ -24,6 +24,11 @@ import {
 } from "../../../../infra/db/index.ts";
 import { eq } from "drizzle-orm";
 import { generateId } from "../../../../shared/utils/index.ts";
+import { chunkForInClause } from "../../../../shared/utils/in-clause.ts";
+
+// branches and tags rows bind 8 columns each; 11 rows keep inserts at 88
+// parameters, below D1's 100-parameter ceiling.
+const GIT_REF_ROWS_PER_INSERT = 11;
 
 function makeSignature(sig?: GitSignature): GitSignature {
   const ts = new Date().toISOString();
@@ -79,8 +84,8 @@ export async function forkRepository(
     eq(tags.repoId, sourceRepoId),
   ).all();
 
-  if (sourceBranches.length > 0) {
-    await db.insert(branches).values(
+  for (
+    const chunk of chunkForInClause(
       sourceBranches.map((branch) => ({
         id: generateId(),
         repoId: targetRepoId,
@@ -91,11 +96,14 @@ export async function forkRepository(
         createdAt: timestamp,
         updatedAt: timestamp,
       })),
-    );
+      GIT_REF_ROWS_PER_INSERT,
+    )
+  ) {
+    await db.insert(branches).values(chunk);
   }
 
-  if (sourceTags.length > 0) {
-    await db.insert(tags).values(
+  for (
+    const chunk of chunkForInClause(
       sourceTags.map((tag) => ({
         id: generateId(),
         repoId: targetRepoId,
@@ -106,7 +114,10 @@ export async function forkRepository(
         taggerEmail: tag.taggerEmail,
         createdAt: tag.createdAt,
       })),
-    );
+      GIT_REF_ROWS_PER_INSERT,
+    )
+  ) {
+    await db.insert(tags).values(chunk);
   }
 
   await db.insert(repoForks).values({

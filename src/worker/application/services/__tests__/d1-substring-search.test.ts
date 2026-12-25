@@ -173,6 +173,16 @@ test("D1 substring searches accept long input and keep LIKE metacharacters liter
         (result) => result.file.id,
       ),
     ).toEqual(["file_exact"]);
+    expect(
+      (await searchFilenames(binding, "space_a", LONG_LITERAL_QUERY, ["TS"])).map(
+        (result) => result.file.id,
+      ),
+    ).toEqual(["file_exact"]);
+    expect(
+      (await searchFilenames(binding, "space_a", LONG_LITERAL_QUERY, ["%s"])).map(
+        (result) => result.file.id,
+      ),
+    ).toEqual([]);
 
     const repoRows = await db.select({ id: repositories.id })
       .from(repositories)

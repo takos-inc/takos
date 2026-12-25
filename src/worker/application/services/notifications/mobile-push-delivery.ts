@@ -8,6 +8,7 @@ import {
 import { getDb, notificationPushers } from "../../../infra/db/index.ts";
 import type { Env } from "../../../shared/types/index.ts";
 import { affectedRowCount } from "../../../shared/utils/affected-row-count.ts";
+import { chunkForInClause } from "../../../shared/utils/in-clause.ts";
 import { MAX_NOTIFICATION_PUSH_RETRY_AFTER_SECONDS } from "../../../shared/constants/notification-push.ts";
 import {
   compareAndDeleteNotificationPushers,
@@ -315,25 +316,23 @@ export async function pruneStaleNotificationPushers(
     .limit(batchSize + 1)
     .all();
   const selected = candidates.slice(0, batchSize);
-  const deleteResult =
-    selected.length > 0
-      ? await db
-          .delete(notificationPushers)
-          .where(
-            and(
-              inArray(
-                notificationPushers.id,
-                selected.map((row) => row.id),
-              ),
-              lt(notificationPushers.lastSeenAt, cutoff),
-            ),
-          )
-          .run()
-      : undefined;
+  let deleted = 0;
+  for (const chunk of chunkForInClause(selected.map((row) => row.id))) {
+    const deleteResult = await db
+      .delete(notificationPushers)
+      .where(
+        and(
+          inArray(notificationPushers.id, chunk),
+          lt(notificationPushers.lastSeenAt, cutoff),
+        ),
+      )
+      .run();
+    deleted += affectedRowCount(deleteResult);
+  }
   return {
     cutoff,
     selected: selected.length,
-    deleted: affectedRowCount(deleteResult),
+    deleted,
     hasMore: candidates.length > batchSize,
   };
 }

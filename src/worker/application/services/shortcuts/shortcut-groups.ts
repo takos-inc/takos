@@ -9,6 +9,11 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 // nanoid so this module matches the rest of control. `generateId` is the
 // documented canonical generator (crypto-random, a-z0-9, unbiased).
 import { generateId } from "../../../shared/utils/index.ts";
+import { chunkForInClause } from "../../../shared/utils/in-clause.ts";
+
+// Each shortcut_group_items row binds 10 columns; 9 rows keep inserts at
+// 90 parameters, below D1's 100-parameter ceiling.
+const SHORTCUT_GROUP_ITEM_ROWS_PER_INSERT = 9;
 
 export interface ShortcutItem {
   type: "service" | "ui" | "d1" | "r2" | "kv" | "link";
@@ -208,8 +213,8 @@ export async function createShortcutGroup(
     updatedAt: timestamp,
   });
 
-  if (itemsWithIds.length > 0) {
-    await db.insert(shortcutGroupItems).values(
+  for (
+    const chunk of chunkForInClause(
       itemsWithIds.map((item, i) => ({
         id: item.id,
         groupId: id,
@@ -222,7 +227,10 @@ export async function createShortcutGroup(
         resourceId: item.resourceId ?? null,
         url: item.url ?? null,
       })),
-    );
+      SHORTCUT_GROUP_ITEM_ROWS_PER_INSERT,
+    )
+  ) {
+    await db.insert(shortcutGroupItems).values(chunk);
   }
 
   const created = await fetchGroupWithItems(db, id);
@@ -284,8 +292,8 @@ export async function updateShortcutGroup(
     await db.delete(shortcutGroupItems).where(
       eq(shortcutGroupItems.groupId, groupId),
     );
-    if (itemsWithIds.length > 0) {
-      await db.insert(shortcutGroupItems).values(
+    for (
+      const chunk of chunkForInClause(
         itemsWithIds.map((item, i) => ({
           id: item.id,
           groupId,
@@ -298,7 +306,10 @@ export async function updateShortcutGroup(
           resourceId: item.resourceId ?? null,
           url: item.url ?? null,
         })),
-      );
+        SHORTCUT_GROUP_ITEM_ROWS_PER_INSERT,
+      )
+    ) {
+      await db.insert(shortcutGroupItems).values(chunk);
     }
   }
 

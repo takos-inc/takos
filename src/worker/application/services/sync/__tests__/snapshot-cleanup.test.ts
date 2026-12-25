@@ -4,7 +4,10 @@ import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
 import * as schema from "../../../../infra/db/schema.ts";
 import type { Env } from "../../../../shared/types/index.ts";
-import { cleanupPendingSnapshots } from "../snapshot-cleanup.ts";
+import {
+  cleanupPendingSnapshots,
+  getReachableSnapshots,
+} from "../snapshot-cleanup.ts";
 
 test("pending snapshot cleanup asks only for failure capability and selects expired rows", async () => {
   const client = createClient({ url: ":memory:" });
@@ -35,6 +38,58 @@ test("pending snapshot cleanup asks only for failure capability and selects expi
 
     assertEquals(count, 2);
     assertEquals(failed.sort(), ["old-failed", "old-pending"]);
+  } finally {
+    client.close();
+  }
+});
+
+test("getReachableSnapshots chunks frontier lookups below D1's 100-parameter cap", async () => {
+  const client = createClient({ url: ":memory:" });
+  let maxBoundParams = 0;
+  try {
+    await client.executeMultiple(`
+      CREATE TABLE snapshots (
+        id TEXT PRIMARY KEY,
+        account_id TEXT NOT NULL,
+        parent_ids TEXT
+      );
+    `);
+    const childIds = Array.from({ length: 120 }, (_, i) => `child-${i}`);
+    await client.execute({
+      sql: "INSERT INTO snapshots (id, account_id, parent_ids) VALUES (?, ?, ?)",
+      args: ["root", "space-a", JSON.stringify(childIds)],
+    });
+    for (const id of childIds) {
+      await client.execute({
+        sql: "INSERT INTO snapshots (id, account_id, parent_ids) VALUES (?, ?, '[]')",
+        args: [id, "space-a"],
+      });
+    }
+    const guardedClient = new Proxy(client, {
+      get(target, prop, receiver) {
+        if (prop === "execute") {
+          return (stmt: unknown) => {
+            const args =
+              typeof stmt === "object" &&
+              stmt !== null &&
+              "args" in stmt &&
+              Array.isArray((stmt as { args: unknown[] }).args)
+                ? (stmt as { args: unknown[] }).args
+                : [];
+            maxBoundParams = Math.max(maxBoundParams, args.length);
+            if (args.length > 100) {
+              throw new Error(`D1_ERROR: too many SQL variables (${args.length})`);
+            }
+            return target.execute(stmt as Parameters<typeof target.execute>[0]);
+          };
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    const env = { DB: drizzle(guardedClient, { schema }) } as unknown as Env;
+    const reachable = await getReachableSnapshots(env, "space-a", "root");
+    assertEquals(reachable.size, 121);
+    assertEquals(maxBoundParams <= 100, true);
   } finally {
     client.close();
   }

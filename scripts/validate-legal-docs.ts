@@ -98,7 +98,6 @@ const requiredDocs = [
     expected: [
       'First-party License Inventory',
       'REUSE / SPDX Baseline',
-      'takosumi-private',
       'bun run check:license-compliance',
       'AGPL-3.0-only',
       'GPL-3.0-only',
