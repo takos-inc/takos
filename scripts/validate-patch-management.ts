@@ -5,8 +5,7 @@ const requiredFiles = [
   '.github/dependabot.yml',
   '.github/workflows/patch-management.yml',
 ];
-const privatePatchRunbookPath =
-  '../takosumi-private/docs/operations/patch-management.md';
+const patchRunbookPath = parseOptionalFlagValue(runtime.args, '--patch-runbook');
 
 const dockerfiles = [
   'deploy/docker/takos-worker.Dockerfile',
@@ -29,18 +28,18 @@ validateTextIncludes('.github/workflows/patch-management.yml', [
   'bun run validate:patch-management',
   'HIGH,CRITICAL',
 ]);
-if (exists(privatePatchRunbookPath)) {
-  validateTextIncludes(privatePatchRunbookPath, [
-    'bun run validate:patch-management',
-    'bun outdated',
-    'Trivy',
-    'Dependabot',
-    'Critical exploited / internet-facing RCE',
-  ]);
-} else {
-  console.warn(
-    `Skipping private patch-management runbook validation: ${privatePatchRunbookPath} not found`,
-  );
+if (patchRunbookPath !== undefined) {
+  if (!exists(patchRunbookPath)) {
+    failures.push(`missing explicitly requested patch-management runbook: ${patchRunbookPath}`);
+  } else {
+    validateTextIncludes(patchRunbookPath, [
+      'bun run validate:patch-management',
+      'bun outdated',
+      'Trivy',
+      'Dependabot',
+      'Critical exploited / internet-facing RCE',
+    ]);
+  }
 }
 
 for (const dockerfile of dockerfiles) {
@@ -53,6 +52,38 @@ if (failures.length > 0) {
 }
 
 console.log(`Validated patch management policy for ${dockerfiles.length} Dockerfile(s)`);
+
+function parseOptionalFlagValue(
+  args: readonly string[],
+  flag: string,
+): string | undefined {
+  let value: string | undefined;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i]!;
+    if (arg === flag) {
+      const next = args[i + 1];
+      if (!next || next.startsWith('-')) {
+        console.error(`${flag} requires a file path`);
+        runtime.exit(1);
+      }
+      value = next;
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith(`${flag}=`)) {
+      const next = arg.slice(flag.length + 1);
+      if (!next) {
+        console.error(`${flag} requires a non-empty file path`);
+        runtime.exit(1);
+      }
+      value = next;
+      continue;
+    }
+    console.error(`unknown argument: ${arg}`);
+    runtime.exit(1);
+  }
+  return value;
+}
 
 function validateDockerfile(path: string): void {
   if (!exists(path)) {

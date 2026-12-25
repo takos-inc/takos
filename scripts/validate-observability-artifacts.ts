@@ -3,7 +3,7 @@ import * as runtime from "./runtime.ts";
 
 const dashboardDir = 'deploy/observability/grafana';
 const costDashboardPath = `${dashboardDir}/takos-cost-attribution.json`;
-const costRunbookPath = '../takosumi-private/docs/operations/cost-monitoring.md';
+const costRunbookPath = parseOptionalFlagValue(runtime.args, '--cost-runbook');
 
 const dashboardFiles: string[] = [];
 for (const entry of runtime.readDirSync(dashboardDir)) {
@@ -20,7 +20,10 @@ for (const path of dashboardFiles.toSorted()) {
   validateDashboard(path);
 }
 
-if (exists(costRunbookPath)) {
+if (costRunbookPath !== undefined) {
+  if (!exists(costRunbookPath)) {
+    fail(`missing explicitly requested cost runbook: ${costRunbookPath}`);
+  }
   const runbook = runtime.readTextFileSync(costRunbookPath);
   for (
     const expected of [
@@ -35,11 +38,39 @@ if (exists(costRunbookPath)) {
       fail(`${costRunbookPath} must mention ${expected}`);
     }
   }
-} else {
-  console.warn(`Skipping private cost runbook validation: ${costRunbookPath} not found`);
+  console.log(`Validated cost runbook: ${costRunbookPath}`);
 }
 
 console.log(`Validated ${dashboardFiles.length} observability dashboard(s)`);
+
+function parseOptionalFlagValue(
+  args: readonly string[],
+  flag: string,
+): string | undefined {
+  let value: string | undefined;
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i]!;
+    if (arg === flag) {
+      const next = args[i + 1];
+      if (!next || next.startsWith('-')) {
+        fail(`${flag} requires a file path`);
+      }
+      value = next;
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith(`${flag}=`)) {
+      const next = arg.slice(flag.length + 1);
+      if (!next) {
+        fail(`${flag} requires a non-empty file path`);
+      }
+      value = next;
+      continue;
+    }
+    fail(`unknown argument: ${arg}`);
+  }
+  return value;
+}
 
 function validateDashboard(path: string): void {
   let parsed: unknown;

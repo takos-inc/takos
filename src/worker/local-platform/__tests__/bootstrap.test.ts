@@ -144,7 +144,7 @@ async function withLocalBootstrapEnv(
   deleteEnv("TAKOS_LOCAL_DISPATCH_TARGETS_JSON");
   deleteEnv("TAKOS_LOCAL_RUNTIME_URL");
   deleteEnv("TAKOS_LOCAL_EXECUTOR_URL");
-  tempDataDir = await mkdtemp(path.join(os.tmpdir(), "takos-local-test-"));
+  const tempDataDir = await mkdtemp(path.join(os.tmpdir(), "takos-local-test-"));
   setEnv("TAKOS_LOCAL_DATA_DIR", tempDataDir);
   deleteEnv("AWS_REGION");
   await disposeNodePlatformState({ clearData: true });
@@ -156,10 +156,7 @@ async function withLocalBootstrapEnv(
     restoreTestHooks();
     restoreOriginalBootstrapEnv();
     await disposeNodePlatformState();
-    if (tempDataDir) {
-      await rm(tempDataDir, { recursive: true, force: true });
-      tempDataDir = null;
-    }
+    await rm(tempDataDir, { recursive: true, force: true });
   }
 }
 
@@ -356,7 +353,6 @@ const originalEnv = {
   TAKOS_LOCAL_RUNTIME_URL: getEnv("TAKOS_LOCAL_RUNTIME_URL"),
   TAKOS_LOCAL_EXECUTOR_URL: getEnv("TAKOS_LOCAL_EXECUTOR_URL"),
 };
-let tempDataDir: string | null = null;
 localBootstrapTest(
   "local bootstrap - serves takos health without ProviderBinding policy",
   async () => {

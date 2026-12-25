@@ -109,18 +109,19 @@ export async function getReachableSnapshots(
     const batchIds = idsToFetch.slice(0, BATCH_SIZE);
     iterations += batchIds.length;
 
-    const snapshotRows = await db.select({
-      id: snapshots.id,
-      parentIds: snapshots.parentIds,
-    })
-      .from(snapshots)
-      .where(
-        and(
-          eq(snapshots.accountId, spaceId),
-          inArray(snapshots.id, batchIds),
-        ),
-      )
-      .all();
+    const snapshotRows = await selectInChunks(batchIds, (chunk) =>
+      db.select({
+        id: snapshots.id,
+        parentIds: snapshots.parentIds,
+      })
+        .from(snapshots)
+        .where(
+          and(
+            eq(snapshots.accountId, spaceId),
+            inArray(snapshots.id, chunk),
+          ),
+        )
+        .all());
 
     const nextToFetch: string[] = [];
 
