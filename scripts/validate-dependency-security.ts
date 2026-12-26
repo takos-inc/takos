@@ -160,7 +160,7 @@ function validateProductionSanitizerBundle(buildFirst: boolean): string[] {
   const javascript = readdirSync(resolve(root, "dist/assets"))
     .filter((name) => name.endsWith(".js"))
     .map((name) => readFileSync(resolve(root, "dist/assets", name), "utf8")).join("\n");
-  const count = javascript.split("takos.monaco-dompurify@3.4.17").length - 1;
+  const count = javascript.split("takos.monaco-dompurify@3.5.2").length - 1;
   const errors = count === 1 ? [] : [`production bundle must contain exactly one secure Monaco sanitizer proof (received ${count})`];
   if (javascript.includes("DOMPurify 3.2.7")) errors.push("production bundle still contains Monaco's vulnerable DOMPurify 3.2.7");
   return errors;
