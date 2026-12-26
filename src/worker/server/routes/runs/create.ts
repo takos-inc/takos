@@ -15,7 +15,7 @@ export function registerRunCreateRoutes(app: RunRouteApp) {
       "json",
       z.object({
         agent_type: z.string().optional(),
-        input: z.record(z.unknown()).optional(),
+        input: z.record(z.string(), z.unknown()).optional(),
         parent_run_id: z.string().optional(),
         model: z.string().optional(),
       }),

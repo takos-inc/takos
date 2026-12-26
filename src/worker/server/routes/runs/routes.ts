@@ -341,7 +341,7 @@ function registerRunArtifactRoutes(app: RunRouteApp): void {
         title: z.string().optional(),
         content: z.string().optional(),
         file_id: z.string().optional(),
-        metadata: z.record(z.unknown()).optional(),
+        metadata: z.record(z.string(), z.unknown()).optional(),
       }),
     ),
     async (c) => {

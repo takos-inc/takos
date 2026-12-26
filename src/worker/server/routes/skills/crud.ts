@@ -31,7 +31,7 @@ const createSkillSchema = z.object({
   description: z.string().optional(),
   instructions: z.string().min(1, "instructions is required"),
   triggers: z.array(z.string()).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 const updateSkillSchema = z.object({
@@ -39,7 +39,7 @@ const updateSkillSchema = z.object({
   description: z.string().optional(),
   instructions: z.string().min(1, "instructions must not be empty").optional(),
   triggers: z.array(z.string()).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   enabled: z.boolean().optional(),
 });
 

@@ -58,7 +58,7 @@ const messageSearchQuerySchema = z.object({
 const createMessageSchema = z.object({
   role: z.literal("user"),
   content: z.string().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 }) satisfies z.ZodType<ThreadMessageCreateRequest>;
 
 export function registerThreadMessageRoutes(app: ThreadsRouter) {
