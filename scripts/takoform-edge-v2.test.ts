@@ -16,6 +16,8 @@ import type { PlatformExecutionContext } from "../src/worker/shared/types/bindin
 const root = new URL("../", import.meta.url);
 const rootPath = fileURLToPath(root);
 const moduleDir = new URL("deploy/takoform-edge-v2/", root);
+const ARTIFACT_MANIFEST_COMMIT =
+  "004813319fdffda68c1d47719d30318a7c346d41";
 
 const [
   mainTf,
@@ -52,6 +54,18 @@ describe("Takos Takoform Edge v2 module", () => {
     );
     expect(() => edgeV2ArtifactBaseUrl("main")).toThrow();
     expect(() => edgeV2ArtifactBaseUrl("e0c791ec16d271d4ccef9cd350a0d483babc97d")).toThrow();
+  });
+
+  test("module defaults pin each top-level manifest to the candidate commit", () => {
+    for (const name of [
+      "worker-manifest.json",
+      "schema-manifest.json",
+      "assets-manifest.json",
+    ]) {
+      expect(variablesTf).toContain(
+        `https://raw.githubusercontent.com/takos-inc/takos/${ARTIFACT_MANIFEST_COMMIT}/deploy/takoform-edge-v2/artifacts/${name}`,
+      );
+    }
   });
 
   test("targets takos-inc/edge ~> 2.0 with native actors and removes v1 resources", () => {
