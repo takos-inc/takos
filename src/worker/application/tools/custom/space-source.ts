@@ -1,6 +1,6 @@
 import { listCatalogItems } from "../../services/source/explore-catalog.ts";
 import {
-  canonicalGitDiscoveryKey,
+  canonicalGitModuleDiscoveryKey,
   listTcsStoreListings,
   type TcsStoreListing,
 } from "../../services/source/tcs-store-client.ts";
@@ -64,7 +64,9 @@ export const storeSearchHandler: ToolHandler = async (args, context) => {
     workspaceSourceToolDeps.listTcsStoreListings(context.env, {
       query,
       category,
-      limit,
+      // Allow for local-source collisions before the final result limit is
+      // applied. A Store module path is a separate coordinate from its Git URL.
+      limit: Math.min(limit * 2, 40),
       certifiedOnly,
     }),
   ]);
@@ -97,21 +99,32 @@ export const storeSearchHandler: ToolHandler = async (args, context) => {
   }));
   const localSourceKeys = new Set(
     result.items.flatMap((item) => {
-      const key = canonicalGitDiscoveryKey(item.source?.repository_url);
+      const key = canonicalGitModuleDiscoveryKey(
+        item.source?.repository_url,
+        item.installable_app?.source_path || ".",
+      );
       return key ? [key] : [];
     }),
   );
   const uniqueTcsItems = tcs.items.filter(
-    (item) => !localSourceKeys.has(item.source.git),
+    (item) => {
+      const key = canonicalGitModuleDiscoveryKey(
+        item.source.git,
+        item.source.path,
+      );
+      return !key || !localSourceKeys.has(key);
+    },
   );
   const remaining = Math.max(0, limit - localItems.length);
   const tcsItems = uniqueTcsItems.slice(0, remaining).map(mapTcsListing);
 
   return JSON.stringify({
     total: result.total + uniqueTcsItems.length,
-    has_more: result.has_more || uniqueTcsItems.length > remaining,
+    has_more: result.has_more || tcs.hasMore || tcs.partial ||
+      uniqueTcsItems.length > remaining,
     items: [...localItems, ...tcsItems],
     ...(tcs.warnings.length > 0 ? { catalog_warnings: tcs.warnings } : {}),
+    ...(tcs.partial ? { catalog_partial: true } : {}),
   }, null, 2);
 };
 
@@ -132,11 +145,12 @@ function mapTcsListing(item: TcsStoreListing) {
       // TCS badges are server-local presentation metadata, not portable trust.
       certified: false,
     },
-    git_address: { url: item.source.git },
+    git_address: { url: item.source.git, path: item.source.path ?? "" },
     install_defaults: {
-      // These are Takosumi API defaults, not TCS listing fields.
+      // `HEAD` is a suggestion only. Takosumi creates and reviews an immutable
+      // Source snapshot before the user confirms a canonical install plan.
       ref: "HEAD",
-      path: ".",
+      path: item.source.path ?? ".",
       suggested_name: item.suggestedName,
     },
     deployment_intent: {
@@ -144,11 +158,12 @@ function mapTcsListing(item: TcsStoreListing) {
       source: {
         url: item.source.git,
         ref: "HEAD",
-        path: ".",
+        path: item.source.path ?? ".",
       },
       capsule: { suggested_name: item.suggestedName },
       lifecycle_authority: "takosumi-api",
       review_required: true,
+      source_snapshot_confirmation_required: true,
     },
     source_catalog: {
       protocol: "tcs.v2",

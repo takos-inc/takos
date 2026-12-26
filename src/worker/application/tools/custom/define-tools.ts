@@ -757,7 +757,7 @@ export const STORE_TYPE_OPTIONS = ["all", "repo", "deployable-app"] as const;
 export const STORE_SEARCH: ToolDefinition = {
   name: "store_search",
   description:
-    "Search configured catalogs for public Git sources and installable OpenTofu Capsules. This is discovery-only and never installs, forks, or deploys a result.",
+    "Search configured catalogs for public Git sources and installable OpenTofu Capsules. A Store module path is a repository-relative hint kept separate from the Git URL. Store refs do not authorize execution: use Takosumi's canonical install plan and review its fixed Source snapshot before applying. This is discovery-only and never installs, forks, or deploys a result; check catalog_partial and catalog_warnings when present.",
   category: "space",
   namespace: "catalog",
   family: "catalog.search",

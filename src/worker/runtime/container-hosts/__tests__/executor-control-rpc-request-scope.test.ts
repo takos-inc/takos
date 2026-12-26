@@ -737,6 +737,8 @@ test("production Run authority refreshes a newly resolved MCP Interface in the s
   });
   workspaceSourceToolDeps.listTcsStoreListings = async () => ({
     warnings: [],
+    partial: false,
+    hasMore: false,
     items: [
       {
         id: "listing-takos-git",

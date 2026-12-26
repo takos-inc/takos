@@ -1,8 +1,8 @@
 {
   "note": "Declared TypeScript debt. `bun run check:types` compiles every file in tsconfig.check.json and web/tsconfig.json and refuses any diagnostic that is not counted here. Counts are a countdown: they may only be lowered, and an entry that reaches zero must be deleted. Every entry is a test file; no production source carries type debt.",
   "totals": {
-    "files": 31,
-    "diagnostics": 85
+    "files": 30,
+    "diagnostics": 81
   },
   "files": {
     "scripts/__tests__/local-agent-proof.test.ts": 1,
@@ -20,7 +20,6 @@
     "src/worker/application/services/source/__tests__/featured-app-catalog.test.ts": 1,
     "src/worker/application/services/source/__tests__/installable-app-install.test.ts": 1,
     "src/worker/application/services/source/__tests__/takosumi-workload-services.test.ts": 1,
-    "src/worker/application/services/source/__tests__/tcs-store-client.test.ts": 4,
     "src/worker/application/tools/__tests__/mcp-runtime-interface-loader.test.ts": 1,
     "src/worker/application/tools/__tests__/mcp-tool-exposure-loader.test.ts": 2,
     "src/worker/application/tools/__tests__/mcp-trust-policy.test.ts": 2,

@@ -2,7 +2,12 @@ import type { Env } from "../../../shared/types/index.ts";
 
 const DEFAULT_TCS_STORE_ORIGINS = ["https://store.takosumi.com"] as const;
 const MAX_STORE_ORIGINS = 4;
-const MAX_LISTINGS_PER_STORE = 100;
+const MAX_LISTINGS_PER_PAGE = 100;
+const MAX_PAGES_PER_STORE = 5;
+const MAX_LISTINGS_PER_STORE = MAX_LISTINGS_PER_PAGE * MAX_PAGES_PER_STORE;
+const MAX_TOTAL_LISTINGS = 500;
+const MAX_CURSOR_LENGTH = 2_048;
+const MAX_MODULE_PATH_LENGTH = 1_024;
 const MAX_RESPONSE_BYTES = 256 * 1024;
 const STORE_TIMEOUT_MS = 2_500;
 const STORE_READ_ATTEMPTS = 2;
@@ -11,7 +16,7 @@ export interface TcsStoreListing {
   readonly id: string;
   readonly scope: string;
   readonly slug: string;
-  readonly source: { readonly git: string };
+  readonly source: { readonly git: string; readonly path?: string };
   readonly suggestedName: string;
   readonly name: { readonly ja: string; readonly en: string };
   readonly description: { readonly ja: string; readonly en: string };
@@ -29,6 +34,10 @@ export interface TcsStoreListing {
 export interface TcsStoreDiscoveryResult {
   readonly items: readonly TcsStoreListing[];
   readonly warnings: readonly string[];
+  /** The store page bound or malformed data may have hidden candidates. */
+  readonly partial: boolean;
+  /** More matching candidates exist after the requested result limit. */
+  readonly hasMore: boolean;
 }
 
 export interface TcsStoreDiscoveryOptions {
@@ -39,58 +48,142 @@ export interface TcsStoreDiscoveryOptions {
 }
 
 type CapsuleStoreEnv = Pick<Env, "TAKOS_CAPSULE_STORE_URLS">;
+type TcsStoreFetch = (
+  input: RequestInfo | URL,
+  init?: RequestInit,
+) => Promise<Response>;
+
+interface TcsStorePage {
+  readonly items: readonly TcsStoreListing[];
+  readonly nextCursor?: string;
+  readonly invalidListings: number;
+  readonly invalidModulePaths: number;
+}
+
+interface TcsStoreOriginRead {
+  readonly available: boolean;
+  readonly items: readonly TcsStoreListing[];
+  readonly warnings: readonly string[];
+  readonly partial: boolean;
+}
 
 export async function listTcsStoreListings(
   env: CapsuleStoreEnv,
   options: TcsStoreDiscoveryOptions,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: TcsStoreFetch = fetch,
 ): Promise<TcsStoreDiscoveryResult> {
   // TCS curation badges are server-local and are not a portable trust claim.
-  if (options.certifiedOnly === true) return { items: [], warnings: [] };
+  if (options.certifiedOnly === true) {
+    return { items: [], warnings: [], partial: false, hasMore: false };
+  }
   const origins = parseStoreOrigins(env.TAKOS_CAPSULE_STORE_URLS);
   const query = options.query?.trim().toLowerCase();
   const category = options.category?.trim().toLowerCase();
-  const settled = await Promise.all(
-    origins.map(async (origin) => {
-      try {
-        return {
-          origin,
-          items: await readStorePageWithRetry(origin, fetchImpl),
-        } as const;
-      } catch {
-        return { origin, items: undefined } as const;
-      }
-    }),
-  );
+  const limit = Number.isSafeInteger(options.limit) && options.limit > 0
+    ? Math.min(options.limit, MAX_TOTAL_LISTINGS)
+    : 1;
+  const settled = await Promise.all(origins.map(async (origin) => ({
+    origin,
+    result: await readStorePages(origin, fetchImpl),
+  })));
 
   const warnings: string[] = [];
-  const bySource = new Map<string, TcsStoreListing>();
+  const bySourceAndModule = new Map<string, TcsStoreListing>();
+  let partial = false;
   for (const result of settled) {
-    if (!result.items) {
-      warnings.push(`capsule store unavailable: ${result.origin}`);
-      continue;
-    }
-    for (const item of result.items) {
+    warnings.push(...result.result.warnings);
+    partial ||= result.result.partial;
+    if (!result.result.available) continue;
+    for (const item of result.result.items) {
       if (category && item.category?.toLowerCase() !== category) continue;
       if (query && !listingMatchesQuery(item, query)) continue;
-      const sourceKey = canonicalGitDiscoveryKey(item.source.git);
-      if (!sourceKey || bySource.has(sourceKey)) continue;
-      bySource.set(sourceKey, item);
-      if (bySource.size >= options.limit) break;
+      const sourceKey = canonicalGitModuleDiscoveryKey(
+        item.source.git,
+        item.source.path,
+      );
+      if (!sourceKey || bySourceAndModule.has(sourceKey)) continue;
+      if (bySourceAndModule.size >= MAX_TOTAL_LISTINGS) {
+        partial = true;
+        warnings.push("capsule store results exceed the total listing limit");
+        break;
+      }
+      bySourceAndModule.set(sourceKey, item);
     }
-    if (bySource.size >= options.limit) break;
   }
-  return { items: [...bySource.values()], warnings };
+  const candidates = [...bySourceAndModule.values()];
+  const hasMore = candidates.length > limit || partial;
+  return {
+    items: candidates.slice(0, limit),
+    warnings: [...new Set(warnings)],
+    partial,
+    hasMore,
+  };
+}
+
+async function readStorePages(
+  origin: string,
+  fetchImpl: TcsStoreFetch,
+): Promise<TcsStoreOriginRead> {
+  const items: TcsStoreListing[] = [];
+  const warnings: string[] = [];
+  const seenCursors = new Set<string>();
+  let cursor: string | undefined;
+  let available = false;
+  let partial = false;
+
+  for (let pageIndex = 0; pageIndex < MAX_PAGES_PER_STORE; pageIndex += 1) {
+    let page: TcsStorePage;
+    try {
+      page = await readStorePageWithRetry(origin, cursor, fetchImpl);
+    } catch {
+      warnings.push(
+        available
+          ? `capsule store results may be partial: ${origin}`
+          : `capsule store unavailable: ${origin}`,
+      );
+      partial = true;
+      break;
+    }
+    available = true;
+    items.push(...page.items);
+    if (page.invalidListings > 0) {
+      warnings.push(`capsule store contained invalid listings: ${origin}`);
+      partial = true;
+    }
+    if (page.invalidModulePaths > 0) {
+      warnings.push(`capsule store contained invalid module paths: ${origin}`);
+      partial = true;
+    }
+
+    if (!page.nextCursor) break;
+    if (seenCursors.has(page.nextCursor)) {
+      warnings.push(`capsule store pagination repeated a cursor: ${origin}`);
+      partial = true;
+      break;
+    }
+    seenCursors.add(page.nextCursor);
+    cursor = page.nextCursor;
+    if (pageIndex + 1 === MAX_PAGES_PER_STORE) {
+      warnings.push(`capsule store results truncated at the page limit: ${origin}`);
+      partial = true;
+    }
+    if (items.length >= MAX_LISTINGS_PER_STORE) {
+      partial = true;
+      break;
+    }
+  }
+  return { available, items, warnings, partial };
 }
 
 async function readStorePageWithRetry(
   origin: string,
-  fetchImpl: typeof fetch,
-): Promise<readonly TcsStoreListing[]> {
+  cursor: string | undefined,
+  fetchImpl: TcsStoreFetch,
+): Promise<TcsStorePage> {
   let lastError: unknown;
   for (let attempt = 0; attempt < STORE_READ_ATTEMPTS; attempt += 1) {
     try {
-      return await readStorePage(origin, fetchImpl);
+      return await readStorePage(origin, cursor, fetchImpl);
     } catch (error) {
       lastError = error;
     }
@@ -143,12 +236,14 @@ function normalizeStoreOrigin(value: unknown): string {
 
 async function readStorePage(
   origin: string,
-  fetchImpl: typeof fetch,
-): Promise<readonly TcsStoreListing[]> {
+  cursor: string | undefined,
+  fetchImpl: TcsStoreFetch,
+): Promise<TcsStorePage> {
   const url = new URL(`${origin}/tcs/v2/listings`);
-  url.searchParams.set("limit", String(MAX_LISTINGS_PER_STORE));
+  url.searchParams.set("limit", String(MAX_LISTINGS_PER_PAGE));
   url.searchParams.set("sort", "updated");
   url.searchParams.set("locale", "en");
+  if (cursor) url.searchParams.set("cursor", cursor);
   const response = await fetchImpl(url, {
     method: "GET",
     headers: { accept: "application/json" },
@@ -172,15 +267,49 @@ async function readStorePage(
   if (!isRecord(value) || !Array.isArray(value.items)) {
     throw new Error("TCS response has an invalid page envelope");
   }
-  if (value.items.length > MAX_LISTINGS_PER_STORE) {
+  if (value.items.length > MAX_LISTINGS_PER_PAGE) {
     throw new Error("TCS response exceeds the listing limit");
   }
-  return value.items.map((item) => parseListing(item, origin));
+  const nextCursor = parseNextCursor(value.nextCursor);
+  const items: TcsStoreListing[] = [];
+  let invalidListings = 0;
+  let invalidModulePaths = 0;
+  for (const item of value.items) {
+    try {
+      const parsed = parseListing(item, origin);
+      items.push(parsed.item);
+      if (parsed.invalidModulePath) invalidModulePaths += 1;
+    } catch {
+      invalidListings += 1;
+    }
+  }
+  return { items, nextCursor, invalidListings, invalidModulePaths };
 }
 
-function parseListing(value: unknown, storeOrigin: string): TcsStoreListing {
+function parseNextCursor(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (
+    typeof value !== "string" ||
+    !value ||
+    value.length > MAX_CURSOR_LENGTH ||
+    containsControlCharacters(value)
+  ) {
+    throw new Error("TCS response has an invalid nextCursor");
+  }
+  return value;
+}
+
+function parseListing(
+  value: unknown,
+  storeOrigin: string,
+): { readonly item: TcsStoreListing; readonly invalidModulePath: boolean } {
   if (!isRecord(value) || !isRecord(value.source)) {
     throw new Error("TCS listing is not an object");
+  }
+  if (
+    Object.keys(value.source).some((key) => key !== "git" && key !== "path")
+  ) {
+    throw new Error("TCS v2 source has fields outside its discovery contract");
   }
   const id = boundedString(value.id, 256);
   const scope = boundedString(value.scope, 128);
@@ -196,6 +325,9 @@ function parseListing(value: unknown, storeOrigin: string): TcsStoreListing {
     !id ||
     !scope ||
     !slug ||
+    scope.includes("/") ||
+    slug.includes("/") ||
+    id !== `${scope}/${slug}` ||
     !suggestedName ||
     !git ||
     !name ||
@@ -206,27 +338,70 @@ function parseListing(value: unknown, storeOrigin: string): TcsStoreListing {
   ) {
     throw new Error("TCS listing has invalid required fields");
   }
+  const pathWasProvided = Object.prototype.hasOwnProperty.call(
+    value.source,
+    "path",
+  );
+  const canonicalPath = pathWasProvided
+    ? canonicalStoreModulePath(value.source.path)
+    : undefined;
+  const invalidModulePath = pathWasProvided && canonicalPath === undefined;
   const category = optionalBoundedString(value.category, 128);
   const iconUrl = optionalHttpsUrl(value.iconUrl);
   const tags = optionalStringArray(value.tags, 32, 64);
   const badges = optionalStringArray(value.badges, 16, 64);
   return {
-    id,
-    scope,
-    slug,
-    source: { git },
-    suggestedName,
-    name,
-    description,
-    badge,
-    ...(iconUrl ? { iconUrl } : {}),
-    ...(category ? { category } : {}),
-    ...(tags ? { tags } : {}),
-    ...(badges ? { badges } : {}),
-    createdAt,
-    updatedAt,
-    storeOrigin,
+    item: {
+      id,
+      scope,
+      slug,
+      source: {
+        git,
+        ...(canonicalPath && canonicalPath !== "."
+          ? { path: canonicalPath }
+          : {}),
+      },
+      suggestedName,
+      name,
+      description,
+      badge,
+      ...(iconUrl ? { iconUrl } : {}),
+      ...(category ? { category } : {}),
+      ...(tags ? { tags } : {}),
+      ...(badges ? { badges } : {}),
+      createdAt,
+      updatedAt,
+      storeOrigin,
+    },
+    invalidModulePath,
   };
+}
+
+/** Mirror the canonical repository-directory guard used by Store-link handoffs. */
+export function canonicalStoreModulePath(value: unknown): string | undefined {
+  if (
+    typeof value !== "string" ||
+    !value ||
+    value.trim() !== value ||
+    value.length > MAX_MODULE_PATH_LENGTH ||
+    value.startsWith("/") ||
+    value.startsWith("./") ||
+    value.endsWith("/") ||
+    value.includes("\\") ||
+    value.includes("?") ||
+    value.includes("#") ||
+    value.includes("\0") ||
+    /^[A-Za-z]:/u.test(value) ||
+    /\p{Cc}/u.test(value)
+  ) {
+    return undefined;
+  }
+  if (value === ".") return value;
+  return value.split("/").some((segment) =>
+    !segment || segment === "." || segment === ".."
+  )
+    ? undefined
+    : value;
 }
 
 function listingMatchesQuery(item: TcsStoreListing, query: string): boolean {
@@ -239,8 +414,21 @@ function listingMatchesQuery(item: TcsStoreListing, query: string): boolean {
     item.description.ja,
     item.description.en,
     item.source.git,
+    item.source.path ?? "",
     ...(item.tags ?? []),
   ].some((candidate) => candidate.toLowerCase().includes(query));
+}
+
+export function canonicalGitModuleDiscoveryKey(
+  git: unknown,
+  path: unknown,
+): string | undefined {
+  const sourceKey = canonicalGitDiscoveryKey(git);
+  if (!sourceKey) return undefined;
+  const modulePath = path === undefined || path === ""
+    ? "."
+    : canonicalStoreModulePath(path);
+  return modulePath ? JSON.stringify([sourceKey, modulePath]) : undefined;
 }
 
 export function canonicalGitDiscoveryKey(value: unknown): string | undefined {
@@ -318,10 +506,21 @@ function optionalBoundedString(
 function boundedString(value: unknown, maxLength: number): string | undefined {
   if (typeof value !== "string") return undefined;
   const normalized = value.trim();
-  if (!normalized || normalized.length > maxLength || /[\u0000-\u001f]/u.test(normalized)) {
+  if (
+    !normalized ||
+    normalized.length > maxLength ||
+    containsControlCharacters(normalized)
+  ) {
     return undefined;
   }
   return normalized;
+}
+
+function containsControlCharacters(value: string): boolean {
+  return Array.from(value).some((character) => {
+    const codePoint = character.codePointAt(0) ?? 0;
+    return codePoint <= 0x1f || codePoint === 0x7f;
+  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
