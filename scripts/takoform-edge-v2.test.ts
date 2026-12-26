@@ -17,7 +17,7 @@ const root = new URL("../", import.meta.url);
 const rootPath = fileURLToPath(root);
 const moduleDir = new URL("deploy/takoform-edge-v2/", root);
 const ARTIFACT_MANIFEST_COMMIT =
-  "004813319fdffda68c1d47719d30318a7c346d41";
+  "270e7ecd9effdc3af175f2c2b2397db65876ef35";
 
 const [
   mainTf,
