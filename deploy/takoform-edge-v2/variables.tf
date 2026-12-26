@@ -62,7 +62,7 @@ variable "tenant_base_domain" {
 variable "worker_manifest_url" {
   description = "Direct HTTP 200 (no redirects, identity encoding) HTTPS URL to the Takos Worker/2.0.0 code JSON manifest."
   type        = string
-  default     = "https://raw.githubusercontent.com/takos-inc/takos/5fd2df3ae501b910373c7e63aed49acd1c36d170/deploy/takoform-edge-v2/artifacts/worker-manifest.json"
+  default     = "https://raw.githubusercontent.com/takos-inc/takos/174152e57edd3e286720e092e5c397b8e996db25/deploy/takoform-edge-v2/artifacts/worker-manifest.json"
   nullable    = false
 
   validation {
@@ -79,7 +79,7 @@ variable "worker_manifest_url" {
 variable "worker_manifest_sha256" {
   description = "64-character lowercase SHA-256 hex digest of the Worker/2.0.0 code manifest JSON."
   type        = string
-  default     = "2007d31e8ff072db0f8648cb947c4b3eb6490ffe75d31cc0e366a9b0ea331d03"
+  default     = "a9ee3d45c9858491fc10cc393d50b34db18abd7b54b5bc94b138d457e5ac593d"
   nullable    = false
 
   validation {
@@ -91,7 +91,7 @@ variable "worker_manifest_sha256" {
 variable "schema_manifest_url" {
   description = "Direct HTTP 200 (no redirects, identity encoding) HTTPS URL to the Takos SQLiteMigration/2.0.0 JSON manifest."
   type        = string
-  default     = "https://raw.githubusercontent.com/takos-inc/takos/5fd2df3ae501b910373c7e63aed49acd1c36d170/deploy/takoform-edge-v2/artifacts/schema-manifest.json"
+  default     = "https://raw.githubusercontent.com/takos-inc/takos/174152e57edd3e286720e092e5c397b8e996db25/deploy/takoform-edge-v2/artifacts/schema-manifest.json"
   nullable    = false
 
   validation {
@@ -108,7 +108,7 @@ variable "schema_manifest_url" {
 variable "schema_manifest_sha256" {
   description = "64-character lowercase SHA-256 hex digest of the SQLiteMigration/2.0.0 manifest JSON."
   type        = string
-  default     = "8eab62c544859ea849f66ccd56465105bd55cbf8c8e7a37134d482bde901771e"
+  default     = "73b221b63bbea8e61f25e647b8e0acc8c8b6a14694c6f73e39ddc4005ec2d232"
   nullable    = false
 
   validation {
@@ -120,7 +120,7 @@ variable "schema_manifest_sha256" {
 variable "assets_manifest_url" {
   description = "Direct HTTP 200 (no redirects, identity encoding) HTTPS URL to the Takos Worker/2.0.0 static assets JSON manifest."
   type        = string
-  default     = "https://raw.githubusercontent.com/takos-inc/takos/5fd2df3ae501b910373c7e63aed49acd1c36d170/deploy/takoform-edge-v2/artifacts/assets-manifest.json"
+  default     = "https://raw.githubusercontent.com/takos-inc/takos/174152e57edd3e286720e092e5c397b8e996db25/deploy/takoform-edge-v2/artifacts/assets-manifest.json"
   nullable    = false
 
   validation {
@@ -137,7 +137,7 @@ variable "assets_manifest_url" {
 variable "assets_manifest_sha256" {
   description = "64-character lowercase SHA-256 hex digest of the Worker/2.0.0 static assets manifest JSON."
   type        = string
-  default     = "11b3d763e621650f45835a18b1ecf3b2a1fa50b900b620ee2cb6b3354235ef48"
+  default     = "d04fd25e51374fad87cc1a544ca4d37818cf12b3c8e7afa4107e669eb74a0fd3"
   nullable    = false
 
   validation {

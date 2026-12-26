@@ -25,8 +25,12 @@ https://app.takosumi.com/install?git=https%3A%2F%2Fgithub.com%2Ftakos-inc%2Ftako
 To rebuild all three Edge v2 artifact bundles and manifests locally, pass the full SHA of a commit that already contains the exact artifact bytes. This keeps every nested URL tied to byte-verified files:
 
 ```bash
-bun scripts/build-edge-v2-artifacts.ts --source-commit <artifact-commit-sha>
+payload=$(git rev-parse --verify 'HEAD^{commit}')
+bun scripts/build-edge-v2-artifacts.ts --source-commit "$payload"
+bun scripts/build-edge-v2-artifacts.ts --source-commit "$payload" --verify-only
 ```
+
+The command resolves the full Git commit before writing. After generation it checks each nested URL, Git blob, and SHA-256 value. If a rebuild changed a payload, review and commit its bytes first, then refresh the manifests against that new commit. `--verify-only` checks existing manifests without rebuilding. Fetch the payload commit first when working from a shallow checkout.
 
 For a release candidate, commit the worker, static assets, and migrations first. Generate and commit the three manifests against that artifact commit, then make a separate commit that pins the module's manifest URLs to the manifest commit and updates their SHA-256 defaults. Consumers can then pin the module source to that second commit without relying on branch movement.
 

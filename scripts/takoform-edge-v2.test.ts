@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { splitSqlStatements } from "../src/worker/platform/migrations/sql-statements.ts";
-import { edgeV2ArtifactBaseUrl } from "./build-edge-v2-artifacts.ts";
+import { edgeV2ArtifactBaseUrl, requireArtifactCommit } from "./build-edge-v2-artifacts.ts";
 import { createWebWorker } from "../src/worker/web-core.ts";
 import { buildWorkersWebPlatform } from "../src/worker/platform/adapters/workers.ts";
 import type { Env } from "../src/worker/shared/types/index.ts";
@@ -17,7 +17,7 @@ const root = new URL("../", import.meta.url);
 const rootPath = fileURLToPath(root);
 const moduleDir = new URL("deploy/takoform-edge-v2/", root);
 const ARTIFACT_MANIFEST_COMMIT =
-  "5fd2df3ae501b910373c7e63aed49acd1c36d170";
+  "174152e57edd3e286720e092e5c397b8e996db25";
 
 const [
   mainTf,
@@ -54,6 +54,11 @@ describe("Takos Takoform Edge v2 module", () => {
     );
     expect(() => edgeV2ArtifactBaseUrl("main")).toThrow();
     expect(() => edgeV2ArtifactBaseUrl("e0c791ec16d271d4ccef9cd350a0d483babc97d")).toThrow();
+  });
+
+  test("a valid-looking but absent Git commit cannot be used to generate artifacts", () => {
+    const absent = "0".repeat(40);
+    expect(() => requireArtifactCommit(rootPath, absent)).toThrow(/existing commit/);
   });
 
   test("module defaults pin each top-level manifest to the candidate commit", () => {
