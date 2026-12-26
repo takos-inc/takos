@@ -16,17 +16,19 @@ Because the Takos agent loop executes in pure JavaScript/TypeScript inside the W
 
 ## Pinned Artifacts & Takosumi v2.6 1-Tap Install
 
-`variables.tf` pins the `Worker/2.0.0` code, `Worker/2.0.0` static assets, and `SQLiteMigration/2.0.0` manifests by SHA-256 digest (direct HTTP 200, zero redirects, `identity` encoding). Release tags pin the immutable commit SHA once published on `main`. Install directly via Takosumi:
+`variables.tf` pins the `Worker/2.0.0` code, `Worker/2.0.0` static assets, and `SQLiteMigration/2.0.0` manifests by SHA-256 digest (direct HTTP 200, zero redirects, `identity` encoding). The top-level manifest URLs and every nested artifact URL use immutable Git commit SHAs; a mutable branch such as `main` is not a valid artifact source. Install directly via Takosumi:
 
 ```text
 https://app.takosumi.com/install?git=https%3A%2F%2Fgithub.com%2Ftakos-inc%2Ftakos.git&path=deploy%2Ftakoform-edge-v2
 ```
 
-To rebuild all three Edge v2 artifact bundles and manifests locally:
+To rebuild all three Edge v2 artifact bundles and manifests locally, pass the full SHA of a commit that already contains the exact artifact bytes. This keeps every nested URL tied to byte-verified files:
 
 ```bash
-bun scripts/build-edge-v2-artifacts.ts
+bun scripts/build-edge-v2-artifacts.ts --source-commit <artifact-commit-sha>
 ```
+
+For a release candidate, commit the worker, static assets, and migrations first. Generate and commit the three manifests against that artifact commit, then make a separate commit that pins the module's manifest URLs to the manifest commit and updates their SHA-256 defaults. Consumers can then pin the module source to that second commit without relying on branch movement.
 
 Override `worker_manifest_url`/`worker_manifest_sha256`, `schema_manifest_url`/`schema_manifest_sha256`, or `assets_manifest_url`/`assets_manifest_sha256` only when deploying a custom build.
 

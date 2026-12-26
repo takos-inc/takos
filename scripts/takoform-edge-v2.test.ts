@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { splitSqlStatements } from "../src/worker/platform/migrations/sql-statements.ts";
+import { edgeV2ArtifactBaseUrl } from "./build-edge-v2-artifacts.ts";
 import { createWebWorker } from "../src/worker/web-core.ts";
 import { buildWorkersWebPlatform } from "../src/worker/platform/adapters/workers.ts";
 import type { Env } from "../src/worker/shared/types/index.ts";
@@ -38,7 +39,21 @@ function sha256(bytes: Uint8Array | string): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
+function expectImmutableArtifactUrl(url: string): void {
+  expect(url).toMatch(
+    /^https:\/\/raw\.githubusercontent\.com\/takos-inc\/takos\/[0-9a-f]{40}\/deploy\/takoform-edge-v2\/artifacts\//,
+  );
+}
+
 describe("Takos Takoform Edge v2 module", () => {
+  test("artifact generation requires an immutable source commit", () => {
+    expect(edgeV2ArtifactBaseUrl("e0c791ec16d271d4ccef9cd350a0d483babc97d1")).toBe(
+      "https://raw.githubusercontent.com/takos-inc/takos/e0c791ec16d271d4ccef9cd350a0d483babc97d1/deploy/takoform-edge-v2/artifacts/",
+    );
+    expect(() => edgeV2ArtifactBaseUrl("main")).toThrow();
+    expect(() => edgeV2ArtifactBaseUrl("e0c791ec16d271d4ccef9cd350a0d483babc97d")).toThrow();
+  });
+
   test("targets takos-inc/edge ~> 2.0 with native actors and removes v1 resources", () => {
     expect(mainTf).toContain(
       'source  = "registry.opentofu.org/takos-inc/edge"',
@@ -128,6 +143,7 @@ describe("Takos Takoform Edge v2 module", () => {
     expect(workerManifest.entrypoint).toBe("worker.js");
     expect(workerManifest.files).toHaveLength(1);
     expect(workerManifest.files[0]?.moduleType).toBe("esm");
+    expectImmutableArtifactUrl(workerManifest.files[0]!.url);
     const workerBytes = await readFile(
       new URL("artifacts/worker.js", moduleDir),
     );
@@ -150,6 +166,7 @@ describe("Takos Takoform Edge v2 module", () => {
     expect(assetsManifest.files.length).toBeGreaterThan(0);
     expect(assetsManifest.files.length).toBeLessThanOrEqual(2048);
     for (const file of assetsManifest.files) {
+      expectImmutableArtifactUrl(file.url);
       const bytes = await readFile(
         new URL(`artifacts/assets/${file.path}`, moduleDir),
       );
@@ -181,6 +198,7 @@ describe("Takos Takoform Edge v2 module", () => {
       db.run("PRAGMA foreign_keys = ON");
       let prevPath = "";
       for (const file of schemaManifest.files) {
+        expectImmutableArtifactUrl(file.url);
         expect(file.path.endsWith(".sql")).toBe(true);
         expect(file.transactional).toBeUndefined();
         if (prevPath) {

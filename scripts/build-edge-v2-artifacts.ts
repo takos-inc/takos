@@ -13,8 +13,7 @@ import { extname, join, relative, resolve, sep } from "node:path";
 import { buildEdgeBootstrap } from "./edge-bootstrap.ts";
 import { splitSqlStatements } from "../src/worker/platform/migrations/sql-statements.ts";
 
-const DEFAULT_BASE_URL =
-  "https://raw.githubusercontent.com/takos-inc/takos/main/deploy/takoform-edge-v2/artifacts/";
+const RAW_ARTIFACT_ROOT = "https://raw.githubusercontent.com/takos-inc/takos/";
 const MAX_SQL_STATEMENT_BYTES = 100_000;
 const MAX_MANIFEST_FILE_BYTES = 16 * 1024 * 1024;
 const MAX_MIGRATION_FILE_BYTES = 1024 * 1024;
@@ -43,6 +42,13 @@ const MEDIA_TYPES: Readonly<Record<string, string>> = {
 
 function sha256(bytes: Uint8Array | string): string {
   return createHash("sha256").update(bytes).digest("hex");
+}
+
+export function edgeV2ArtifactBaseUrl(sourceCommit: string): string {
+  if (!/^[0-9a-f]{40}$/.test(sourceCommit)) {
+    throw new Error("Edge v2 artifact source must be a full lowercase Git commit SHA");
+  }
+  return `${RAW_ARTIFACT_ROOT}${sourceCommit}/deploy/takoform-edge-v2/artifacts/`;
 }
 
 function mediaTypeFor(path: string): string {
@@ -86,11 +92,12 @@ function runCommand(cmd: string, args: string[], cwd: string): void {
 
 export async function buildEdgeV2Artifacts(options: {
   readonly root: string;
-  readonly baseUrl: string;
+  readonly sourceCommit: string;
   readonly outDir: string;
   readonly skipWebBuild?: boolean;
 }) {
-  const base = new URL(options.baseUrl);
+  const baseUrl = edgeV2ArtifactBaseUrl(options.sourceCommit);
+  const base = new URL(baseUrl);
   if (
     base.protocol !== "https:" ||
     base.username ||
@@ -98,7 +105,7 @@ export async function buildEdgeV2Artifacts(options: {
     base.search ||
     base.hash ||
     !base.pathname.endsWith("/") ||
-    base.href !== options.baseUrl
+    base.href !== baseUrl
   ) {
     throw new Error(
       "Expected a canonical HTTPS artifact base URL ending with /",
@@ -229,27 +236,30 @@ export async function buildEdgeV2Artifacts(options: {
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
-  let baseUrl = DEFAULT_BASE_URL;
+  let sourceCommit: string | undefined;
   let skipWebBuild = false;
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i];
-    if (arg === "--base-url") {
+    if (arg === "--source-commit") {
       const next = args[++i];
-      if (!next) throw new Error("Missing value for --base-url");
-      baseUrl = next;
+      if (!next) throw new Error("Missing value for --source-commit");
+      sourceCommit = next;
     } else if (arg === "--skip-web-build") {
       skipWebBuild = true;
     } else {
       throw new Error(
-        "Usage: bun scripts/build-edge-v2-artifacts.ts [--base-url <https://.../>] [--skip-web-build]",
+        "Usage: bun scripts/build-edge-v2-artifacts.ts --source-commit <full-git-sha> [--skip-web-build]",
       );
     }
+  }
+  if (!sourceCommit) {
+    throw new Error("Missing required --source-commit <full-git-sha>");
   }
   const root = resolve(import.meta.dir, "..");
   const outDir = join(root, "deploy/takoform-edge-v2/artifacts");
   const summary = await buildEdgeV2Artifacts({
     root,
-    baseUrl,
+    sourceCommit,
     outDir,
     skipWebBuild,
   });
