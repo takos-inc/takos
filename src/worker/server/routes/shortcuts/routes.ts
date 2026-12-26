@@ -16,6 +16,7 @@ import {
   deleteShortcut,
   isShortcutResourceType,
   listShortcuts,
+  MAX_SHORTCUT_REORDER_IDS,
   reorderShortcuts,
   type ShortcutResourceType,
   updateShortcut,
@@ -48,7 +49,7 @@ const updateShortcutSchema = z.object({
 });
 
 const reorderSchema = z.object({
-  order: z.array(z.string()),
+  order: z.array(z.string()).max(MAX_SHORTCUT_REORDER_IDS),
 });
 
 const shortcutItemSchema = z.object({

@@ -16,6 +16,8 @@ export const ALLOWED_SHORTCUT_RESOURCE_TYPES = [
   "resource",
   "link",
 ] as const;
+export const MAX_SHORTCUT_REORDER_IDS = 1_000;
+export const MAX_SHORTCUT_REORDER_BYTES = 64 * 1024;
 export type ShortcutResourceType =
   (typeof ALLOWED_SHORTCUT_RESOURCE_TYPES)[number];
 
@@ -315,13 +317,40 @@ export async function reorderShortcuts(
   orderedIds: string[],
 ): Promise<void> {
   if (orderedIds.length === 0) return;
+  if (orderedIds.length > MAX_SHORTCUT_REORDER_IDS) {
+    throw new BadRequestError(
+      `Cannot reorder more than ${MAX_SHORTCUT_REORDER_IDS} shortcuts`,
+    );
+  }
+
+  const orderedIdsJson = JSON.stringify(orderedIds);
+  if (
+    new TextEncoder().encode(orderedIdsJson).byteLength >
+      MAX_SHORTCUT_REORDER_BYTES
+  ) {
+    throw new BadRequestError("Shortcut reorder request is too large");
+  }
+
+  // Keep the last position for duplicate IDs, matching the previous ordered
+  // batch of UPDATE statements. A JSON object also works with SQLite's and
+  // PostgreSQL's json_each implementations, unlike array expansion functions.
+  const positions = new Map<string, number>();
+  orderedIds.forEach((id, position) => positions.set(id, position));
+  const positionsJson = JSON.stringify(Object.fromEntries(positions));
+  if (
+    new TextEncoder().encode(positionsJson).byteLength >
+      MAX_SHORTCUT_REORDER_BYTES
+  ) {
+    throw new BadRequestError("Shortcut reorder request is too large");
+  }
 
   const timestamp = new Date().toISOString();
-  const statements = orderedIds.map((id, position) =>
-    db.prepare(
-      "UPDATE shortcuts SET position = ?, updated_at = ? WHERE id = ? AND user_account_id = ? AND account_id = ?",
-    ).bind(position, timestamp, id, userId, spaceId)
-  );
-
-  await db.batch(statements);
+  await db.prepare(`
+    UPDATE shortcuts
+    SET position = CAST(CAST(reorder.value AS TEXT) AS INTEGER), updated_at = ?
+    FROM json_each(?) AS reorder
+    WHERE shortcuts.id = reorder.key
+      AND shortcuts.user_account_id = ?
+      AND shortcuts.account_id = ?
+  `).bind(timestamp, positionsJson, userId, spaceId).run();
 }

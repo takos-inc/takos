@@ -1,13 +1,19 @@
 import { expect, test } from "bun:test";
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import type { SqlDatabaseBinding } from "../../../../shared/types/bindings.ts";
 import {
   createShortcut,
   listShortcuts,
+  MAX_SHORTCUT_REORDER_IDS,
+  reorderShortcuts,
   updateShortcut,
 } from "../shortcuts.ts";
+import { openSqliteSqlDatabase } from "../../../../node-platform/bindings/sql/persistent-d1.ts";
 import {
   createShortcutGroup,
   deleteShortcutGroup,
@@ -191,5 +197,109 @@ test("shortcut group create and update chunk item inserts below D1's 100-paramet
     expect(maxBoundParams).toBeLessThanOrEqual(100);
   } finally {
     client.close();
+  }
+});
+
+test("shortcut reorder uses one scoped statement for more than 64 IDs and keeps last duplicate position", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "takos-shortcut-reorder-"));
+  const db = await openSqliteSqlDatabase(join(directory, "shortcuts.sqlite"));
+  let prepareCalls = 0;
+  let batchCalls = 0;
+  try {
+    await db.exec(`
+      CREATE TABLE shortcuts (
+        id TEXT PRIMARY KEY, user_account_id TEXT NOT NULL,
+        account_id TEXT NOT NULL, resource_type TEXT NOT NULL,
+        resource_id TEXT NOT NULL, name TEXT NOT NULL, icon TEXT,
+        position INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+      );
+    `);
+    const insert = db.prepare(`
+      INSERT INTO shortcuts (
+        id, user_account_id, account_id, resource_type, resource_id,
+        name, position, created_at, updated_at
+      ) VALUES (?, ?, ?, 'link', ?, ?, ?, '2026-01-01', '2026-01-01')
+    `);
+    for (let i = 0; i < 70; i++) {
+      await insert.bind(`owned-${i}`, "user-1", "space-1", `target-${i}`, `Owned ${i}`, 0).run();
+    }
+    await insert.bind("__proto__", "user-1", "space-1", "reserved", "Proto-like ID", 0).run();
+    await insert.bind("constructor", "user-1", "space-1", "reserved", "Constructor ID", 0).run();
+    await insert.bind("other-user", "user-2", "space-1", "other", "Other user", 900).run();
+    await insert.bind("other-space", "user-1", "space-2", "other", "Other space", 901).run();
+
+    const guardedDb = new Proxy(db, {
+      get(target, property, receiver) {
+        if (property === "prepare") {
+          return (query: string) => {
+            prepareCalls++;
+            return target.prepare(query);
+          };
+        }
+        if (property === "batch") {
+          return (...args: Parameters<typeof db.batch>) => {
+            batchCalls++;
+            return target.batch(...args);
+          };
+        }
+        return Reflect.get(target, property, receiver);
+      },
+    }) as SqlDatabaseBinding;
+
+    const order = Array.from({ length: 70 }, (_, i) => `owned-${i}`);
+    order.push("owned-0", "__proto__", "constructor", "other-user", "other-space");
+    await reorderShortcuts(guardedDb, "user-1", "space-1", order);
+
+    expect(prepareCalls).toBe(1);
+    expect(batchCalls).toBe(0);
+    const result = await db.prepare(
+      "SELECT id, position FROM shortcuts ORDER BY id",
+    ).all<{ id: string; position: number }>();
+    const byId = new Map(result.results.map((row) => [row.id, row.position]));
+    expect(byId.get("owned-0")).toBe(70);
+    expect(byId.get("owned-69")).toBe(69);
+    expect(byId.get("__proto__")).toBe(71);
+    expect(byId.get("constructor")).toBe(72);
+    expect(byId.get("other-user")).toBe(900);
+    expect(byId.get("other-space")).toBe(901);
+    expect(typeof byId.get("owned-0")).toBe("number");
+  } finally {
+    db.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("shortcut reorder rejects oversized requests before preparing SQL", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "takos-shortcut-reorder-limit-"));
+  const db = await openSqliteSqlDatabase(join(directory, "shortcuts.sqlite"));
+  let prepareCalls = 0;
+  try {
+    const guardedDb = new Proxy(db, {
+      get(target, property, receiver) {
+        if (property === "prepare") {
+          return (query: string) => {
+            prepareCalls++;
+            return target.prepare(query);
+          };
+        }
+        return Reflect.get(target, property, receiver);
+      },
+    }) as SqlDatabaseBinding;
+    await expect(
+      reorderShortcuts(
+        guardedDb,
+        "user-1",
+        "space-1",
+        Array.from({ length: MAX_SHORTCUT_REORDER_IDS + 1 }, (_, i) => `id-${i}`),
+      ),
+    ).rejects.toThrow("Cannot reorder more than");
+    await expect(
+      reorderShortcuts(guardedDb, "user-1", "space-1", ["x".repeat(70_000)]),
+    ).rejects.toThrow("Shortcut reorder request is too large");
+    expect(prepareCalls).toBe(0);
+  } finally {
+    db.close();
+    await rm(directory, { recursive: true, force: true });
   }
 });
