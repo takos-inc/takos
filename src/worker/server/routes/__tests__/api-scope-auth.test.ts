@@ -179,7 +179,7 @@ test("protected API denies Accounts bearer tokens missing the route family read 
 
   try {
     const response = await createApp().fetch(
-      new Request("https://takos.jp/api/threads", {
+      new Request("https://takos.jp/api/%74hreads", {
         headers: { Authorization: "Bearer takpat_limited" },
       }),
       createEnv(),

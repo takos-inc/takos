@@ -77,7 +77,10 @@ function readWriteScope(
 function requiredApiScopesForRequest(
   c: Parameters<ApiAuthMiddleware>[0],
 ): ApiBearerScopeName[] | undefined {
-  const pathname = normalizeApiPath(new URL(c.req.url).pathname);
+  // Use Hono's canonical request path. It applies the same URI decoding and
+  // path handling as the router, so a percent-encoded route alias cannot be
+  // dispatched under a different scope family than the one checked here.
+  const pathname = normalizeApiPath(c.req.path);
 
   if (
     pathMatches(pathname, "/threads") ||

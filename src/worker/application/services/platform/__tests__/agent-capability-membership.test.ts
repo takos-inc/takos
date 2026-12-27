@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createClient } from "@libsql/client";
 import { drizzle } from "drizzle-orm/libsql";
+import { sql } from "drizzle-orm";
 
 import * as schema from "../../../../infra/db/schema.ts";
 import {
@@ -107,6 +108,36 @@ test("agent capability authority requires the active matching Principal owner wi
     expect(
       await resolveWorkspaceAuthority(db, "revoked-workspace", "owner"),
     ).toBeNull();
+  });
+});
+
+test("canonical Workspace id authority never resolves a colliding slug", async () => {
+  await withMembershipDb(async (db) => {
+    await db.run(sql.raw(`
+      INSERT INTO accounts
+        (id, type, status, name, slug, owner_account_id, created_at, updated_at)
+      VALUES
+        ('workspace-id-target', 'team', 'active', 'Actual Workspace',
+         'actual-workspace', 'owner', 't0', 't0'),
+        ('slug-collision-workspace', 'team', 'active', 'Slug Collision',
+         'workspace-id-target', 'forged-owner', 't0', 't0')
+    `));
+    await db.run(sql.raw(`
+      INSERT INTO account_memberships
+        (id, account_id, member_id, role, status, created_at, updated_at)
+      VALUES
+        ('workspace-id-owner-witness', 'workspace-id-target', 'owner',
+         'owner', 'active', 't0', 't0'),
+        ('slug-collision-owner-witness', 'slug-collision-workspace',
+         'forged-owner', 'owner', 'active', 't0', 't0')
+    `));
+
+    expect(await resolveWorkspaceAuthority(db, "workspace-id-target", "owner"))
+      .toBe("owner");
+    expect(await resolveWorkspaceAuthority(db, "workspace-id-target", "forged-owner"))
+      .toBeNull();
+    expect(await resolveWorkspaceAuthority(db, "slug-collision-workspace", "forged-owner"))
+      .toBe("owner");
   });
 });
 

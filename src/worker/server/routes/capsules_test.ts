@@ -7,6 +7,7 @@ import capsulesRouter, {
 } from "./capsules.ts";
 import { routeAuthDeps } from "./route-auth.ts";
 import type { Env } from "../../shared/types/index.ts";
+import type { AccountsBearerAuthContext } from "../middleware/accounts-bearer.ts";
 import type {
   FeaturedAppCatalogEntry,
 } from "../../application/services/source/featured-apps/index.ts";
@@ -18,10 +19,13 @@ afterEach(() => {
   Object.assign(routeAuthDeps, originalRouteAuthDeps);
   Object.assign(capsulesRouteDeps, originalDeps);
 });
-function createApp() {
+function createApp(accountsBearer?: AccountsBearerAuthContext) {
   const app = new Hono<{
     Bindings: Env;
-    Variables: { user: { id: string } };
+    Variables: {
+      user: { id: string };
+      accounts_bearer?: AccountsBearerAuthContext;
+    };
   }>();
   app.onError((error, c) => {
     if (isAppError(error)) {
@@ -31,6 +35,7 @@ function createApp() {
   });
   app.use("*", async (c, next) => {
     c.set("user", { id: "user-1" });
+    if (accountsBearer) c.set("accounts_bearer", accountsBearer);
     await next();
   });
   app.route("/", capsulesRouter);
@@ -173,6 +178,41 @@ describe("Capsule routes on canonical Takosumi records", () => {
         },
       },
     ]);
+  });
+
+  test("an unbound verified Bearer never falls back to stored OIDC delegation", async () => {
+    authorize();
+    capsulesRouteDeps.resolveInstallableAppAccountsConfig = () => ({
+      baseUrl: "https://operator.test/control",
+    });
+    let storedDelegationReads = 0;
+    capsulesRouteDeps.accountsDelegatedAuthorization = async () => {
+      storedDelegationReads += 1;
+      return {
+        accessToken: "stored-browser-delegation",
+        subjectId: "stored-subject",
+        workspaceId: "stored-workspace",
+      };
+    };
+    capsulesRouteDeps.listInstallableAppCapsulesWithServices = async (
+      workspaceId,
+      config,
+    ) => {
+      expect(workspaceId).toBeUndefined();
+      expect(new Headers(config?.headers).get("authorization")).toBe(
+        "Bearer current-unbound-user-token",
+      );
+      return { status: 200, body: { capsules: [] } };
+    };
+
+    const response = await createApp({
+      accessToken: "current-unbound-user-token",
+      subjectId: "current-subject",
+      scopes: ["capsules:read"],
+    }).request("/spaces/me/capsules", {}, delegatedEnv);
+
+    expect(response.status).toBe(200);
+    expect(storedDelegationReads).toBe(0);
   });
 
   test("passes an exact canonical Run reference from plan to apply", async () => {

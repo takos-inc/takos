@@ -17,5 +17,6 @@ export function createWorkerWorkspaceCore(
 
 export {
   createSqlWorkspacePersistence,
+  resolveWorkspaceForPrincipalById,
   updateSqlWorkspaceModelSettings,
 } from "./sql-workspace-persistence.ts";

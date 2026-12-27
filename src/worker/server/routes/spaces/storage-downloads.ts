@@ -153,15 +153,26 @@ const app = new Hono<AuthenticatedRouteEnv>()
 
       const contentType = fileRecord.mimeType ||
         object.httpMetadata?.contentType || "application/octet-stream";
+      const mediaType = contentType.split(";", 1)[0]?.trim().toLowerCase();
+      const isSvg = mediaType === "image/svg+xml";
       // Force attachment for types that could execute in browser (XSS prevention)
       const isSafeForInline =
-        INLINE_SAFE_MIME_PREFIXES.some((p) => contentType.startsWith(p)) ||
-        contentType === "text/plain";
+        !isSvg && (
+          INLINE_SAFE_MIME_PREFIXES.some((p) => contentType.startsWith(p)) ||
+          mediaType === "text/plain"
+        );
       const disposition = isSafeForInline ? "inline" : "attachment";
 
       const headers = new Headers();
       headers.set("Content-Type", contentType);
       headers.set("Content-Length", String(fileRecord.size));
+      headers.set("X-Content-Type-Options", "nosniff");
+      if (isSvg) {
+        // SVG can execute active content even when it is stored as a file.
+        // Keep the original MIME for a legitimate downloaded .svg, but make
+        // any browser rendering of the response an isolated sandbox.
+        headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
+      }
       headers.set(
         "Content-Disposition",
         `${disposition}; filename*=UTF-8''${

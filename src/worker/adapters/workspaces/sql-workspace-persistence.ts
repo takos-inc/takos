@@ -120,6 +120,30 @@ const workspaceSelection = {
   updatedAt: accounts.updatedAt,
 };
 
+/**
+ * Resolve an already-canonical Workspace id for an active owner Principal.
+ * Unlike resolveForPrincipal(), this lookup never treats the input as a slug.
+ */
+export async function resolveWorkspaceForPrincipalById(
+  database: SqlDatabaseLike,
+  principalId: string,
+  workspaceId: string,
+): Promise<Workspace | null> {
+  const db = getDb(database);
+  if (!(await isActivePrincipal(db, principalId))) return null;
+
+  const row = await db.select(workspaceSelection)
+    .from(accountMemberships)
+    .innerJoin(accounts, eq(accounts.id, accountMemberships.accountId))
+    .where(and(
+      ownerConditions(principalId),
+      eq(accounts.id, workspaceId),
+    ))
+    .limit(1)
+    .get();
+  return row ? toWorkspace(row, principalId) : null;
+}
+
 export function createSqlWorkspacePersistence(
   database: SqlDatabaseLike,
   options: SqlWorkspacePersistenceOptions = {},

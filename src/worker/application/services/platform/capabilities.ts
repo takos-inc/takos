@@ -1,5 +1,8 @@
 import type { SqlDatabaseLike } from "../../../infra/db/index.ts";
-import { createSqlWorkspacePersistence } from "../../../adapters/workspaces/index.ts";
+import {
+  createSqlWorkspacePersistence,
+  resolveWorkspaceForPrincipalById,
+} from "../../../adapters/workspaces/index.ts";
 import { resolveActorPrincipalId } from "../identity/principals.ts";
 import { AuthorizationError } from "@takos/worker-platform-utils/errors";
 
@@ -65,7 +68,12 @@ export async function resolveWorkspaceAuthority(
   workspaceId: string,
   userId: string,
 ): Promise<"owner" | null> {
-  return (await resolveOwnedWorkspace(db, workspaceId, userId))
+  const principalId = await resolveActorPrincipalId(db, userId);
+  if (!principalId) return null;
+  // Run.accountId and other callers here already carry a canonical database
+  // id. Do not resolve it through the user-facing id-or-slug path: another
+  // Workspace slug may collide with this id and must not authorize the run.
+  return await resolveWorkspaceForPrincipalById(db, principalId, workspaceId)
     ? "owner"
     : null;
 }

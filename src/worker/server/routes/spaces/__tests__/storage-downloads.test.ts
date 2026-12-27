@@ -11,6 +11,7 @@ const downloadBase = "/api/spaces/sample-team/storage";
 const fileContents = new Map([
   ["archive-a", "first file"],
   ["archive-b", "nested file"],
+  ["svg-file", "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>1</script></svg>"],
   ["different-folder", "outside the selected folder"],
   ["different-workspace", "outside the selected workspace"],
 ]);
@@ -82,6 +83,22 @@ function storageFixture(sqlite: Database) {
       timestamp,
     );
   }
+  const svg = fileContents.get("svg-file")!;
+  sqlite.prepare(`
+    INSERT INTO account_storage_files
+      (id, account_id, name, path, type, size, mime_type, r2_key, created_at, updated_at)
+    VALUES (?, ?, ?, ?, 'file', ?, ?, ?, ?, ?)
+  `).run(
+    "svg_file",
+    "ws_a",
+    "vector.svg",
+    "/vector.svg",
+    svg.length,
+    "image/svg+xml; charset=utf-8",
+    "svg-file",
+    timestamp,
+    timestamp,
+  );
 
   const reads: string[] = [];
   const env = {
@@ -93,7 +110,11 @@ function storageFixture(sqlite: Database) {
         if (contents === undefined) return null;
         return {
           body: new Response(contents).body,
-          httpMetadata: { contentType: "text/plain" },
+          httpMetadata: {
+            contentType: key === "svg-file"
+              ? "image/svg+xml; charset=utf-8"
+              : "text/plain",
+          },
         };
       },
     },
@@ -139,4 +160,25 @@ test("mounted file download reads the stored object and returns its download hea
   expect(response.headers.get("Cache-Control")).toBe("private, no-store");
   expect(await response.text()).toBe("first file");
   expect(reads).toEqual(["archive-a"]);
+});
+
+test("stored SVG downloads are attachments isolated by browser headers", async () => {
+  using sqlite = new Database(":memory:");
+  const { env, reads } = storageFixture(sqlite);
+  const response = await app.request(`${downloadBase}/download/svg_file`, {}, env);
+
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Content-Type")).toBe(
+    "image/svg+xml; charset=utf-8",
+  );
+  expect(response.headers.get("Content-Disposition")).toBe(
+    "attachment; filename*=UTF-8''vector.svg",
+  );
+  expect(response.headers.get("Content-Security-Policy")).toBe(
+    "default-src 'none'; sandbox",
+  );
+  expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  expect(await response.text()).toBe(fileContents.get("svg-file")!);
+  expect(reads).toEqual(["svg-file"]);
 });

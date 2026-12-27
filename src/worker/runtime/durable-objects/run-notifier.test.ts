@@ -109,7 +109,10 @@ function createDurableObjectState() {
   };
 }
 
-async function createNotifierFixture(witness: RejectedOwnerWitness) {
+async function createNotifierFixture(
+  witness: RejectedOwnerWitness,
+  options: { slugCollisionForCandidate?: boolean } = {},
+) {
   const client = createClient({ url: ":memory:" });
   await client.executeMultiple(`
     CREATE TABLE accounts (
@@ -159,7 +162,7 @@ async function createNotifierFixture(witness: RejectedOwnerWitness) {
     {
       sql: `INSERT INTO accounts
         (id, type, status, name, slug, owner_account_id, created_at, updated_at)
-        VALUES ('workspace', 'team', 'active', 'Workspace', 'workspace', ?, 't0', 't0')`,
+        VALUES ('workspace', 'team', 'active', 'Workspace', 'actual-workspace', ?, 't0', 't0')`,
       args: [witness.ownerAccountId],
     },
     {
@@ -179,6 +182,20 @@ async function createNotifierFixture(witness: RejectedOwnerWitness) {
       args: [],
     },
   ]);
+  if (options.slugCollisionForCandidate) {
+    await client.executeMultiple(`
+      INSERT INTO accounts
+        (id, type, status, name, slug, owner_account_id, created_at, updated_at)
+      VALUES
+        ('slug-collision-workspace', 'team', 'active', 'Slug collision',
+         'workspace', 'candidate', 't0', 't0');
+      INSERT INTO account_memberships
+        (id, account_id, member_id, role, status, created_at, updated_at)
+      VALUES
+        ('slug-collision-witness', 'slug-collision-workspace', 'candidate',
+         'owner', 'active', 't0', 't0');
+    `);
+  }
 
   const db = drizzle(client, { schema });
   const state = createDurableObjectState();
@@ -242,6 +259,31 @@ test("Run WebSocket rejects a cold handshake without an exact run identity", asy
       }),
     );
     expect(response.status).toBe(400);
+  } finally {
+    client.close();
+  }
+});
+
+test("Run WebSocket treats the persisted run account as an id, never a Workspace slug", async () => {
+  const { client, notifier } = await createNotifierFixture({
+    name: "a stale owner witness for another Principal's Workspace",
+    principalStatus: "active",
+    ownerAccountId: "actual-owner",
+    witnessRole: "owner",
+    witnessStatus: "active",
+  }, { slugCollisionForCandidate: true });
+  try {
+    const response = await notifier.fetch(
+      new Request("https://run-notifier.test/websocket", {
+        headers: {
+          Upgrade: "websocket",
+          "X-WS-Auth-Validated": "true",
+          "X-WS-User-Id": "candidate",
+          "X-WS-Run-Id": "run-1",
+        },
+      }),
+    );
+    expect(response.status).toBe(403);
   } finally {
     client.close();
   }

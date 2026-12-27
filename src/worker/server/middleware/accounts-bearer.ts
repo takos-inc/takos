@@ -80,6 +80,7 @@ export interface AccountsBearerAuthContext {
   accessToken: string;
   subjectId: string;
   workspaceId?: string;
+  capsuleId?: string;
   scopes: string[];
 }
 
@@ -104,7 +105,12 @@ export type ResolveAccountsBearerResult =
       user: User;
       userId: string;
       scopes: string[];
-      accountsBearer?: AccountsBearerAuthContext;
+      /**
+       * Present for every verified Accounts Bearer, including tokens without
+       * an explicit Workspace binding. Downstream interactive routes use this
+       * marker to avoid substituting a separately stored browser delegation.
+       */
+      accountsBearer: AccountsBearerAuthContext;
     };
 
 /**
@@ -185,17 +191,17 @@ export async function resolveAccountsBearerFromHeader<
     user,
     userId: selfBearer.userId,
     scopes,
-    // App-bound and legacy workspace-bound OAuth grants use the caller's live
-    // Accounts access checks on every forwarded request.
-    ...(selfBearer.workspaceId || selfBearer.capsuleId
-      ? {
-          accountsBearer: {
-            accessToken: bearer,
-            subjectId: selfBearer.subject,
-            workspaceId: selfBearer.workspaceId,
-            scopes,
-          },
-        }
-      : {}),
+    // Retain the verified request token even without a Workspace/capsule
+    // binding. A downstream interactive operation must use this exact token or
+    // reject it; it must never silently substitute a stored browser grant.
+    accountsBearer: {
+      accessToken: bearer,
+      subjectId: selfBearer.subject,
+      ...(selfBearer.workspaceId
+        ? { workspaceId: selfBearer.workspaceId }
+        : {}),
+      ...(selfBearer.capsuleId ? { capsuleId: selfBearer.capsuleId } : {}),
+      scopes,
+    },
   };
 }
