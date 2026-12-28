@@ -16,6 +16,40 @@ import { ErrorCodes, ToolError } from "./tool-error-classifier.ts";
 // Pure helpers
 // ---------------------------------------------------------------------------
 
+/** Parse comma-separated `TAKOS_AGENT_TOOL_ALLOWLIST` into an exact-name set (`null` = unrestricted). */
+export function parseToolAllowlist(
+  raw: string | undefined,
+): ReadonlySet<string> | null {
+  if (!raw || !raw.trim()) return null;
+  const entries = raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+  if (entries.length === 0 || entries.includes("*")) return null;
+  return new Set(entries);
+}
+
+/** Check whether a tool name is permitted by the deployment allowlist. */
+export function isToolPermittedByAllowlist(
+  toolName: string,
+  allowlist: ReadonlySet<string> | null | undefined,
+): boolean {
+  if (!allowlist) return true;
+  return allowlist.has(toolName);
+}
+
+/** Resolve the effective deployment allowlist from ToolContext. */
+export function resolveContextToolAllowlist(
+  context: Pick<ToolContext, "toolAllowlist"> & {
+    env?: { TAKOS_AGENT_TOOL_ALLOWLIST?: string };
+  },
+): ReadonlySet<string> | null {
+  if (context.toolAllowlist !== undefined) {
+    return context.toolAllowlist;
+  }
+  return parseToolAllowlist(context.env?.TAKOS_AGENT_TOOL_ALLOWLIST);
+}
+
 /** Read the capabilities authored on the tool definition itself. */
 export function getAllRequiredCapabilities(tool: {
   required_capabilities?: string[];
@@ -62,8 +96,18 @@ export function canUseToolCapabilities(
 export function assertToolPermission(
   toolName: string,
   toolDefinition: ToolDefinition,
-  context: Pick<ToolContext, "toolPolicyTier" | "capabilities">,
+  context: Pick<ToolContext, "toolPolicyTier" | "capabilities" | "toolAllowlist"> & {
+    env?: { TAKOS_AGENT_TOOL_ALLOWLIST?: string };
+  },
 ): void {
+  const allowlist = resolveContextToolAllowlist(context);
+  if (!isToolPermittedByAllowlist(toolName, allowlist)) {
+    throw new ToolError(
+      `Permission denied for tool "${toolName}": tool is not permitted by TAKOS_AGENT_TOOL_ALLOWLIST`,
+      ErrorCodes.PERMISSION_DENIED,
+    );
+  }
+
   if (
     context.toolPolicyTier &&
     !canLegacyToolPolicyTierAccessTool(
@@ -108,15 +152,17 @@ export function assertToolPermission(
 // Filtering for getAvailableTools
 // ---------------------------------------------------------------------------
 
-/** Filter tools by compatibility-tier metadata and granted capabilities. */
+/** Filter tools by compatibility-tier metadata, granted capabilities, and deployment allowlist. */
 export function filterAccessibleTools(
   tools: ToolDefinition[],
   policyTier: ToolContext["toolPolicyTier"],
   capabilities: readonly string[],
+  allowlist?: ReadonlySet<string> | null,
 ): ToolDefinition[] {
   return filterToolsForLegacyPolicyTier(tools, policyTier)
     .filter((tool) =>
       canLegacyToolPolicyTierAccessExposedTool(policyTier, tool)
     )
-    .filter((tool) => canUseToolCapabilities(capabilities, tool));
+    .filter((tool) => canUseToolCapabilities(capabilities, tool))
+    .filter((tool) => isToolPermittedByAllowlist(tool.name, allowlist));
 }

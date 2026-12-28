@@ -20,6 +20,10 @@ export interface WorkspaceCore {
   ): Promise<Workspace>;
   list(principalId: string): Promise<readonly Workspace[]>;
   resolve(principalId: string, idOrSlug: string): Promise<Workspace | null>;
+  resolveById(
+    principalId: string,
+    workspaceId: string,
+  ): Promise<Workspace | null>;
   update(
     principalId: string,
     idOrSlug: string,
@@ -99,23 +103,33 @@ function withSlugSuffix(base: string, suffix: string): string {
   return `${base.slice(0, MAX_WORKSPACE_SLUG_CHARACTERS - marker.length)}${marker}`;
 }
 
+const RESERVED_WORKSPACE_SELECTORS = new Set(["me"]);
+
+async function isAllocatableSlug(
+  persistence: WorkspacePersistence,
+  slug: string,
+): Promise<boolean> {
+  if (RESERVED_WORKSPACE_SELECTORS.has(slug)) return false;
+  return await persistence.isWorkspaceSlugAvailable(slug);
+}
+
 async function chooseSlug(
   persistence: WorkspacePersistence,
   name: string,
   workspaceId: string,
 ): Promise<string> {
   const base = slugifyWorkspaceName(name);
-  if (await persistence.isWorkspaceSlugAvailable(base)) return base;
+  if (await isAllocatableSlug(persistence, base)) return base;
 
   for (let suffix = 1; suffix <= 100; suffix += 1) {
     const candidate = withSlugSuffix(base, String(suffix));
-    if (await persistence.isWorkspaceSlugAvailable(candidate)) {
+    if (await isAllocatableSlug(persistence, candidate)) {
       return candidate;
     }
   }
 
   const fallback = withSlugSuffix(base, workspaceId.slice(0, 6).toLowerCase());
-  if (await persistence.isWorkspaceSlugAvailable(fallback)) return fallback;
+  if (await isAllocatableSlug(persistence, fallback)) return fallback;
   throw new Error("Unable to allocate a unique Workspace slug");
 }
 
@@ -134,6 +148,9 @@ export function createWorkspaceCore(
         input.id ?? ids.nextWorkspaceId(),
         "Workspace ID",
       );
+      if (RESERVED_WORKSPACE_SELECTORS.has(workspaceId)) {
+        throw new WorkspaceInputError("Workspace ID is reserved");
+      }
       if (!(await persistence.isWorkspaceIdAvailable(workspaceId))) {
         throw new Error("Workspace ID already exists");
       }
@@ -164,6 +181,18 @@ export function createWorkspaceCore(
         normalizeOpaqueId(principalId, "Principal ID"),
         normalizeOpaqueId(idOrSlug, "Workspace ID"),
       );
+    },
+
+    async resolveById(principalId, workspaceId) {
+      const normalizedWorkspaceId = normalizeOpaqueId(
+        workspaceId,
+        "Workspace ID",
+      );
+      const resolved = await persistence.resolveByIdForPrincipal(
+        normalizeOpaqueId(principalId, "Principal ID"),
+        normalizedWorkspaceId,
+      );
+      return resolved?.id === normalizedWorkspaceId ? resolved : null;
     },
 
     async update(principalId, idOrSlug, input) {

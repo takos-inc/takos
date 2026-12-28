@@ -42,6 +42,8 @@ import { classifyError, SEVERITY_HINTS } from "./tool-error-classifier.ts";
 import {
   assertToolPermission,
   filterAccessibleTools,
+  isToolPermittedByAllowlist,
+  resolveContextToolAllowlist,
 } from "./tool-permission.ts";
 import { ToolCircuitBreaker } from "./tool-circuit-breaker.ts";
 import { combineSignals } from "@takos/worker-platform-utils/abort";
@@ -245,6 +247,15 @@ export class ToolExecutor implements ToolExecutorLike {
     };
 
     try {
+      const allowlist = resolveContextToolAllowlist(executionContext);
+      if (!isToolPermittedByAllowlist(toolCall.name, allowlist)) {
+        return {
+          tool_call_id: toolCall.id,
+          output: "",
+          error: `tool_not_permitted: ${toolCall.name}`,
+        };
+      }
+
       const tool = this.resolver.resolve(toolCall.name);
 
       if (!tool) {
@@ -478,6 +489,7 @@ export class ToolExecutor implements ToolExecutorLike {
       this.resolver.getAvailableTools(),
       this.context.toolPolicyTier,
       this.context.capabilities || [],
+      resolveContextToolAllowlist(this.context),
     );
   }
 

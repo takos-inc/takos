@@ -83,6 +83,16 @@ export const API_BEARER_SCOPES = {
       "Manage MCP connections, Registry credentials, and tool policy",
     category: "resource",
   },
+  "capsules:read": {
+    name: "capsules:read",
+    description: "Read Takosumi Capsules",
+    category: "resource",
+  },
+  "capsules:write": {
+    name: "capsules:write",
+    description: "Deploy, modify, and destroy Takosumi Capsules",
+    category: "resource",
+  },
 } satisfies Record<string, ApiBearerScope>;
 
 export type ApiBearerScopeName = keyof typeof API_BEARER_SCOPES;

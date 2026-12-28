@@ -24,6 +24,7 @@ services:
         condition: service_healthy
     environment:
       PORT: "8787"
+      TAKOS_LISTEN_HOST: "0.0.0.0"
       ENVIRONMENT: "${ENVIRONMENT:-development}"
       ADMIN_DOMAIN: "${ADMIN_DOMAIN:-localhost:${TAKOS_PORT:-8787}}"
       TENANT_BASE_DOMAIN: "${TENANT_BASE_DOMAIN:-localhost:${TAKOS_PORT:-8787}}"

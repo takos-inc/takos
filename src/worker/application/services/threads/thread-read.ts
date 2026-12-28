@@ -1,7 +1,7 @@
 import type { SqlDatabaseLike } from "../../../infra/db/index.ts";
 import type { Thread, ThreadStatus } from "../../../shared/types/index.ts";
 import type { SelectOf } from "../../../shared/types/drizzle-utils.ts";
-import { checkSpaceAccess } from "../identity/space-access.ts";
+import { checkSpaceAccessById } from "../identity/space-access.ts";
 import { getDb, threads } from "../../../infra/db/index.ts";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { isValidOpaqueId } from "../../../shared/utils/db-guards.ts";
@@ -48,7 +48,7 @@ export async function checkThreadAccess(
 
   const thread = toThread(row);
 
-  const access = await checkSpaceAccess(dbBinding, thread.space_id, userId);
+  const access = await checkSpaceAccessById(dbBinding, thread.space_id, userId);
   if (!access) {
     return null;
   }

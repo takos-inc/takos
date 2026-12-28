@@ -18,12 +18,32 @@ export { MAX_BULK_OPERATION_ITEMS };
 
 export const storageBulkLimiter = RateLimiters.sensitive();
 
+// Non-scriptable MIME types safe to render inline. `image/svg+xml` is
+// intentionally excluded because SVG documents can execute scripts in the
+// origin when navigated to directly.
+export const INLINE_SAFE_MIME_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "image/avif",
+  "application/pdf",
+  "text/plain",
+]);
+
 export const INLINE_SAFE_MIME_PREFIXES = [
-  "image/",
   "audio/",
   "video/",
-  "application/pdf",
 ];
+
+export function isInlineSafeMimeType(contentType: string): boolean {
+  const baseMime = contentType.split(";")[0].trim().toLowerCase();
+  if (!baseMime) return false;
+  return (
+    INLINE_SAFE_MIME_TYPES.has(baseMime) ||
+    INLINE_SAFE_MIME_PREFIXES.some((prefix) => baseMime.startsWith(prefix))
+  );
+}
 
 export function requireOAuthScope(
   scope: ApiBearerScopeName,

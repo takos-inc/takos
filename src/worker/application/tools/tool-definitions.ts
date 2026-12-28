@@ -24,6 +24,8 @@ export interface ToolContext {
   toolPolicyTier?: LegacyToolPolicyTier;
   // Capability set granted to this run (SSOT policy is in services/platform/capabilities.ts)
   capabilities: string[];
+  /** Parsed TAKOS_AGENT_TOOL_ALLOWLIST restriction (`null` = unrestricted). */
+  toolAllowlist?: ReadonlySet<string> | null;
   // Environment bindings
   env: Env;
   db: SqlDatabaseBinding;

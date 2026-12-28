@@ -1,6 +1,7 @@
 import { test } from "bun:test";
 import { assertEquals, assertThrows } from "@takos/test/assert";
 import { Hono } from "hono";
+import { isAppError } from "@takos/worker-platform-utils/errors";
 
 import {
   buildFileHandlerOpenUrl,
@@ -8,6 +9,9 @@ import {
 } from "../storage-management.ts";
 import storageManagement from "../storage-management.ts";
 import { routeAuthDeps } from "../../route-auth.ts";
+import { runtimeInterfaceAuthorizationDeps } from "../../../../application/services/platform/runtime-interface-authorization.ts";
+import type { AccountsBearerAuthContext } from "../../../middleware/accounts-bearer.ts";
+import type { OAuthContext } from "../../../middleware/oauth-auth.ts";
 
 test("buildFileHandlerOpenUrl replaces :id placeholders", () => {
   assertEquals(
@@ -245,5 +249,134 @@ test("PATCH storage with move and rename does not fall back to a partial move wh
       originalMoveAndRenameStorageItem;
     storageManagementRouteDeps.moveStorageItem = originalMoveStorageItem;
     storageManagementRouteDeps.renameStorageItem = originalRenameStorageItem;
+  }
+});
+
+test("file-handler discovery forwards accounts_bearer and refuses fallback to stored OIDC delegation for unbound or app-scoped Bearer callers", async () => {
+  const originalRequireSpaceAccess = routeAuthDeps.requireSpaceAccess;
+  const originalDelegation =
+    runtimeInterfaceAuthorizationDeps.accountsDelegatedAuthorization;
+  const originalFetchInterfaces =
+    storageManagementRouteDeps.fetchAuthorizedRuntimeInterfaces;
+
+  let storedDelegationReads = 0;
+  let fetchedWithToken: string | undefined;
+
+  const makeApp = (options: {
+    accountsBearer?: AccountsBearerAuthContext;
+    oauth?: OAuthContext;
+  }) => {
+    const app = new Hono<{
+      Bindings: {
+        DB: unknown;
+        OIDC_ISSUER_URL: string;
+        OIDC_CLIENT_ID: string;
+        ENCRYPTION_KEY: string;
+      };
+      Variables: {
+        user: { id: string; principal_id: string };
+        accounts_bearer?: AccountsBearerAuthContext;
+        oauth?: OAuthContext;
+      };
+    }>();
+    app.onError((error, c) => {
+      if (isAppError(error)) {
+        return c.json(error.toResponse(), error.statusCode as never);
+      }
+      throw error;
+    });
+    app.use("*", async (c, next) => {
+      c.set("user", { id: "local-user", principal_id: "local-principal" });
+      if (options.accountsBearer) {
+        c.set("accounts_bearer", options.accountsBearer);
+      }
+      if (options.oauth) {
+        c.set("oauth", options.oauth);
+      }
+      await next();
+    });
+    app.route("/", storageManagement as never);
+    return app;
+  };
+
+  const env = {
+    DB: {},
+    OIDC_ISSUER_URL: "https://accounts.takosumi.test",
+    OIDC_CLIENT_ID: "takos",
+    ENCRYPTION_KEY: "test-encryption-key",
+  };
+
+  try {
+    routeAuthDeps.requireSpaceAccess = async () =>
+      ({ space: { id: "local-workspace" } }) as never;
+    runtimeInterfaceAuthorizationDeps.accountsDelegatedAuthorization = async () => {
+      storedDelegationReads += 1;
+      return {
+        accessToken: "stored-browser-oidc-token",
+        subjectId: "takosumi-principal",
+        workspaceId: "stored-browser-workspace",
+      };
+    };
+    storageManagementRouteDeps.fetchAuthorizedRuntimeInterfaces = async (
+      _selector,
+      auth,
+    ) => {
+      fetchedWithToken = auth.token;
+      return [];
+    };
+
+    // 1. App-scoped / unbound Bearer (accounts_bearer without workspaceId) fails closed without touching stored OIDC delegation.
+    const unboundRes = await makeApp({
+      accountsBearer: {
+        accessToken: "app-scoped-token",
+        subjectId: "takosumi-principal",
+        scopes: ["files:read"],
+      },
+      oauth: {
+        clientId: "takosumi_accounts",
+        scope: "files:read",
+        scopes: ["files:read"],
+        userId: "local-user",
+      },
+    }).request("/local-workspace/storage/file-handlers", {}, env);
+    assertEquals(unboundRes.status, 401);
+    assertEquals(storedDelegationReads, 0);
+
+    // 2. OAuth/Bearer request missing accounts_bearer also fails closed without reading stored delegation.
+    const missingBearerCtxRes = await makeApp({
+      oauth: {
+        clientId: "takosumi_accounts",
+        scope: "files:read",
+        scopes: ["files:read"],
+        userId: "local-user",
+      },
+    }).request("/local-workspace/storage/file-handlers", {}, env);
+    assertEquals(missingBearerCtxRes.status, 401);
+    assertEquals(storedDelegationReads, 0);
+
+    // 3. Positive control: workspace-bound Bearer forwards its own live access token without reading stored delegation.
+    const boundRes = await makeApp({
+      accountsBearer: {
+        accessToken: "workspace-bound-token",
+        subjectId: "takosumi-principal",
+        workspaceId: "ws_bound_1",
+        scopes: ["files:read"],
+      },
+      oauth: {
+        clientId: "takosumi_accounts",
+        scope: "files:read",
+        scopes: ["files:read"],
+        userId: "local-user",
+      },
+    }).request("/local-workspace/storage/file-handlers", {}, env);
+    assertEquals(boundRes.status, 200);
+    assertEquals(fetchedWithToken, "workspace-bound-token");
+    assertEquals(storedDelegationReads, 0);
+  } finally {
+    routeAuthDeps.requireSpaceAccess = originalRequireSpaceAccess;
+    runtimeInterfaceAuthorizationDeps.accountsDelegatedAuthorization =
+      originalDelegation;
+    storageManagementRouteDeps.fetchAuthorizedRuntimeInterfaces =
+      originalFetchInterfaces;
   }
 });

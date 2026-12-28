@@ -5,7 +5,7 @@ import type {
   MemoryType,
   ReminderStatus,
 } from "../../../shared/types/index.ts";
-import { checkSpaceAccess } from "../../../application/services/identity/space-access.ts";
+import { checkSpaceAccessById } from "../../../application/services/identity/space-access.ts";
 import { type BaseVariables, requireSpaceAccess } from "../route-auth.ts";
 import { parsePagination } from "../../../shared/utils/index.ts";
 import {
@@ -141,7 +141,7 @@ export default new Hono<{ Bindings: Env; Variables: BaseVariables }>()
       throw new NotFoundError("Memory");
     }
 
-    const access = await checkSpaceAccess(
+    const access = await checkSpaceAccessById(
       c.env.DB,
       memory.space_id,
       user.id,
@@ -224,7 +224,7 @@ export default new Hono<{ Bindings: Env; Variables: BaseVariables }>()
         throw new NotFoundError("Memory");
       }
 
-      const access = await checkSpaceAccess(
+      const access = await checkSpaceAccessById(
         c.env.DB,
         memory.space_id,
         user.id,
@@ -257,7 +257,7 @@ export default new Hono<{ Bindings: Env; Variables: BaseVariables }>()
       throw new NotFoundError("Memory");
     }
 
-    const access = await checkSpaceAccess(
+    const access = await checkSpaceAccessById(
       c.env.DB,
       memory.space_id,
       user.id,
@@ -321,7 +321,7 @@ export default new Hono<{ Bindings: Env; Variables: BaseVariables }>()
       throw new NotFoundError("Reminder");
     }
 
-    const access = await checkSpaceAccess(
+    const access = await checkSpaceAccessById(
       c.env.DB,
       reminder.space_id,
       user.id,
@@ -399,7 +399,7 @@ export default new Hono<{ Bindings: Env; Variables: BaseVariables }>()
         throw new NotFoundError("Reminder");
       }
 
-      const access = await checkSpaceAccess(
+      const access = await checkSpaceAccessById(
         c.env.DB,
         reminder.space_id,
         user.id,
@@ -438,7 +438,7 @@ export default new Hono<{ Bindings: Env; Variables: BaseVariables }>()
       throw new NotFoundError("Reminder");
     }
 
-    const access = await checkSpaceAccess(
+    const access = await checkSpaceAccessById(
       c.env.DB,
       reminder.space_id,
       user.id,
@@ -464,7 +464,7 @@ export default new Hono<{ Bindings: Env; Variables: BaseVariables }>()
       throw new NotFoundError("Reminder");
     }
 
-    const access = await checkSpaceAccess(
+    const access = await checkSpaceAccessById(
       c.env.DB,
       reminder.space_id,
       user.id,

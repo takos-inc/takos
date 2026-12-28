@@ -78,7 +78,7 @@ export function isSelfHostInternalHostname(hostname: string): boolean {
 }
 
 export function validateInternalApiAccess(
-  url: string,
+  _url: string,
   env: Env,
   getHeader: (name: string) => string | undefined,
 ): { ok: true } | { ok: false; status: 403; message: string } {
@@ -88,23 +88,10 @@ export function validateInternalApiAccess(
   // `new URL(url).hostname` parse as `localhost`. The loopback hostname must
   // therefore NEVER grant access on its own.
   //
-  // When an internal secret is configured it is REQUIRED on EVERY /internal/*
-  // request — loopback included. The in-process scheduler triggers maintenance
-  // via the worker's `scheduled()` handler (not this HTTP route), so the only
-  // legitimate HTTP callers are external cron systems, which must present the
-  // shared secret.
-  const expectedSecret = env.TAKOS_INTERNAL_API_SECRET;
-  if (expectedSecret) {
-    return checkInternalSecretHeader(env, getHeader, "X-Takos-Internal-Secret");
-  }
-
-  // No secret configured: dev/local convenience only. With nothing to verify,
-  // fall back to allowing genuine loopback so the local stack works. This branch
-  // must not run on an internet-exposed deployment — production self-host MUST
-  // set TAKOS_INTERNAL_API_SECRET (the secret branch above then governs access).
-  const hostname = new URL(url).hostname;
-  if (isSelfHostLoopback(hostname)) {
-    return { ok: true };
-  }
-  return { ok: false, status: 403, message: "forbidden" };
+  // Every /internal/* HTTP request MUST present the configured
+  // `X-Takos-Internal-Secret`; when the secret is unset, fail closed with 403.
+  // The in-process scheduler triggers maintenance via the worker's
+  // `scheduled()` handler (not this HTTP route), so external HTTP callers must
+  // always authenticate with the shared secret.
+  return checkInternalSecretHeader(env, getHeader, "X-Takos-Internal-Secret");
 }

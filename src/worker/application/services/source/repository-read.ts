@@ -67,7 +67,7 @@ export async function checkRepoAccess(
   if (!repo) return null;
 
   if (normalizedUserId) {
-    const access = await sourceServiceDeps.checkSpaceAccess(
+    const access = await sourceServiceDeps.checkSpaceAccessById(
       env.DB,
       repo.space_id,
       normalizedUserId,

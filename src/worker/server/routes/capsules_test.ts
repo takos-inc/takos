@@ -730,4 +730,122 @@ describe("Capsule routes on canonical Takosumi records", () => {
     expect(oversized.status).toBe(400);
     expect(planned).toBe(false);
   });
+
+  test("never falls back to stored browser OIDC delegation for Bearer-authenticated callers", async () => {
+    authorize();
+    let storedDelegationReads = 0;
+    capsulesRouteDeps.accountsDelegatedAuthorization = async () => {
+      storedDelegationReads += 1;
+      return {
+        accessToken: "stored-browser-oidc-token",
+        workspaceId: "ws_operator",
+        subjectId: "pairwise-user",
+      };
+    };
+    capsulesRouteDeps.resolveInstallableAppAccountsConfig = () => ({
+      baseUrl: "https://operator.test/control",
+    });
+
+    const appWithBearer = (options: {
+      setOauth?: boolean;
+      accountsBearer?: {
+        accessToken: string;
+        subjectId: string;
+        workspaceId?: string;
+        scopes: string[];
+      };
+    }) => {
+      const app = new Hono<{
+        Bindings: Env;
+        Variables: {
+          user: { id: string };
+          oauth?: { clientId: string; scope: string; scopes: string[]; userId: string };
+          accounts_bearer?: {
+            accessToken: string;
+            subjectId: string;
+            workspaceId?: string;
+            scopes: string[];
+          };
+        };
+      }>();
+      app.onError((error, c) => {
+        if (isAppError(error)) {
+          return c.json(error.toResponse(), error.statusCode as never);
+        }
+        throw error;
+      });
+      app.use("*", async (c, next) => {
+        c.set("user", { id: "user-1" });
+        if (options.setOauth) {
+          c.set("oauth", {
+            clientId: "takosumi_accounts",
+            scope: "spaces:write",
+            scopes: ["spaces:write"],
+            userId: "user-1",
+          });
+        }
+        if (options.accountsBearer) {
+          c.set("accounts_bearer", options.accountsBearer);
+        }
+        await next();
+      });
+      app.route("/", capsulesRouter);
+      return app;
+    };
+
+    // 1. Bearer caller with oauth context but missing accounts_bearer fails closed without reading stored OIDC delegation.
+    const missingCtxRes = await appWithBearer({ setOauth: true }).request(
+      "/spaces/me/capsules/git-url/plan",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "Idempotency-Key": "bearer-no-fallback-1",
+          Authorization: "Bearer takpat_unbound",
+        },
+        body: JSON.stringify({
+          git_url: "https://github.com/acme/app.git",
+          ref: "main",
+        }),
+      },
+      delegatedEnv,
+    );
+    expect(missingCtxRes.status).toBe(401);
+    expect(storedDelegationReads).toBe(0);
+
+    // 2. Unbound accounts_bearer (workspaceId undefined) stays on its own Bearer token and never reads stored OIDC delegation.
+    let planCalledWithAuth: string | undefined;
+    capsulesRouteDeps.planInstallableAppCapsule = async (_input, config) => {
+      planCalledWithAuth = new Headers(config.headers).get("authorization") ?? undefined;
+      return { status: 403, body: { error: "insufficient_scope" } };
+    };
+    const unboundBearerRes = await appWithBearer({
+      setOauth: true,
+      accountsBearer: {
+        accessToken: "takpat_unbound_live",
+        subjectId: "sub_live",
+        workspaceId: undefined,
+        scopes: ["capsules:write"],
+      },
+    }).request(
+      "/spaces/me/capsules/git-url/plan",
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "Idempotency-Key": "bearer-no-fallback-2",
+          Authorization: "Bearer takpat_unbound_live",
+        },
+        body: JSON.stringify({
+          git_url: "https://github.com/acme/app.git",
+          ref: "main",
+        }),
+      },
+      delegatedEnv,
+    );
+    expect(storedDelegationReads).toBe(0);
+    // Unbound bearer lacks workspaceId so it fails closed before hitting upstream plan (401/400) or forwards only its own token.
+    expect(unboundBearerRes.status).toBeGreaterThanOrEqual(400);
+    expect(planCalledWithAuth).not.toBe("Bearer stored-browser-oidc-token");
+  });
 });

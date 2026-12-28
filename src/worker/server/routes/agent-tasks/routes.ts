@@ -14,7 +14,10 @@ import {
 } from "@takos/worker-platform-utils/errors";
 import { zValidator } from "../zod-validator.ts";
 import { generateId } from "../../../shared/utils/index.ts";
-import { checkSpaceAccess } from "../../../application/services/identity/space-access.ts";
+import {
+  checkSpaceAccess,
+  checkSpaceAccessById,
+} from "../../../application/services/identity/space-access.ts";
 import { getWorkspaceModelSettings } from "../../../application/services/identity/space-crud-read.ts";
 import { createThread } from "../../../application/services/threads/thread-service.ts";
 import { analyzeTask } from "../../../application/services/agent/task-analysis.ts";
@@ -214,7 +217,7 @@ export default new Hono<{ Bindings: Env; Variables: BaseVariables }>()
       throw new NotFoundError("Task");
     }
 
-    const access = await checkSpaceAccess(c.env.DB, task.space_id, user.id);
+    const access = await checkSpaceAccessById(c.env.DB, task.space_id, user.id);
     if (!access) {
       throw new NotFoundError("Task");
     }
@@ -250,7 +253,7 @@ export default new Hono<{ Bindings: Env; Variables: BaseVariables }>()
         throw new NotFoundError("Task");
       }
 
-      const access = await checkSpaceAccess(c.env.DB, task.space_id, user.id);
+      const access = await checkSpaceAccessById(c.env.DB, task.space_id, user.id);
       if (!access) {
         throw new NotFoundError("Task");
       }
@@ -380,7 +383,7 @@ export default new Hono<{ Bindings: Env; Variables: BaseVariables }>()
       throw new NotFoundError("Task");
     }
 
-    const access = await checkSpaceAccess(c.env.DB, task.space_id, user.id);
+    const access = await checkSpaceAccessById(c.env.DB, task.space_id, user.id);
     if (!access) {
       throw new NotFoundError("Task");
     }
@@ -400,7 +403,7 @@ export default new Hono<{ Bindings: Env; Variables: BaseVariables }>()
       throw new NotFoundError("Task");
     }
 
-    const access = await checkSpaceAccess(c.env.DB, task.space_id, user.id);
+    const access = await checkSpaceAccessById(c.env.DB, task.space_id, user.id);
     if (!access) {
       throw new NotFoundError("Task");
     }

@@ -16,6 +16,20 @@ export async function loadSpace(
   return workspace ? coreWorkspaceToSpace(workspace) : null;
 }
 
+export async function loadSpaceById(
+  db: SqlDatabaseLike,
+  spaceId: string,
+  principalId: string,
+): Promise<Space | null> {
+  const workspace = await createWorkerWorkspaceCore(db).resolveById(
+    principalId,
+    spaceId,
+  );
+  return workspace && workspace.id === spaceId
+    ? coreWorkspaceToSpace(workspace)
+    : null;
+}
+
 export interface SpaceAccess {
   space: Space;
 }
@@ -31,4 +45,17 @@ export async function checkSpaceAccess(
 
   const space = await loadSpace(db, spaceIdOrSlug, principalId);
   return space ? { space } : null;
+}
+
+export async function checkSpaceAccessById(
+  db: SqlDatabaseLike,
+  spaceId: string,
+  principalId: string,
+): Promise<SpaceAccess | null> {
+  if (!isValidOpaqueId(principalId) || !isValidOpaqueId(spaceId)) {
+    return null;
+  }
+
+  const space = await loadSpaceById(db, spaceId, principalId);
+  return space && space.id === spaceId ? { space } : null;
 }

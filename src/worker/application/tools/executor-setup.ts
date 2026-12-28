@@ -4,6 +4,7 @@ import { createToolResolver, type ToolResolverOptions } from "./resolver.ts";
 import { resolveAllowedCapabilities } from "../services/platform/capabilities.ts";
 import { ToolExecutor } from "./executor.ts";
 import { buildPerRunCapabilityRegistry } from "./executor-utils.ts";
+import { parseToolAllowlist } from "./tool-permission.ts";
 import type { CapabilityDescriptor } from "./capability-types.ts";
 import type { ToolDefinition } from "./tool-definitions.ts";
 
@@ -46,8 +47,13 @@ export async function createToolExecutor({
     userId,
   });
 
+  const toolAllowlist = options?.allowedTools !== undefined
+    ? options.allowedTools
+    : parseToolAllowlist(env.TAKOS_AGENT_TOOL_ALLOWLIST);
+
   const resolver = await createToolResolver(db, spaceId, env, {
     ...options,
+    allowedTools: toolAllowlist,
     mcpExposureContext: {
       toolPolicyTier: ctx.toolPolicyTier,
       capabilities: Array.from(allowed),
@@ -61,6 +67,7 @@ export async function createToolExecutor({
     userId,
     toolPolicyTier: ctx.toolPolicyTier,
     capabilities: Array.from(allowed),
+    toolAllowlist,
     env,
     db,
     storage,
