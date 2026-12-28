@@ -33,6 +33,10 @@ export interface WorkspacePersistence {
     principalId: string,
     idOrSlug: string,
   ): Promise<Workspace | null>;
+  resolveByIdForPrincipal(
+    principalId: string,
+    workspaceId: string,
+  ): Promise<Workspace | null>;
   updateForPrincipal(
     principalId: string,
     workspaceId: string,

@@ -3,8 +3,16 @@ import { assertEquals, assertRejects, assertStringIncludes } from "@takos/test/a
 
 import { CapabilityRegistry } from "../../capability-registry.ts";
 import type { CapabilityDescriptor } from "../../capability-types.ts";
-import type { ToolContext, ToolDefinition } from "../../tool-definitions.ts";
-import { toolboxHandler } from "../discovery.ts";
+import { ToolExecutor } from "../../executor.ts";
+import { buildPerRunCapabilityRegistry } from "../../executor-utils.ts";
+import type { ToolResolver } from "../../resolver.ts";
+import type {
+  RegisteredTool,
+  ToolContext,
+  ToolDefinition,
+} from "../../tool-definitions.ts";
+import { parseToolAllowlist } from "../../tool-permission.ts";
+import { TOOLBOX, toolboxHandler } from "../discovery.ts";
 
 test("toolbox search hides router tools and points agents back to toolbox", async () => {
   const registry = new CapabilityRegistry();
@@ -247,4 +255,121 @@ test("toolbox call rejects tools missing capability descriptors when registry is
     Error,
     "missing a capability descriptor",
   );
+});
+
+test("toolbox search, describe, and call enforce TAKOS_AGENT_TOOL_ALLOWLIST via ToolExecutor", async () => {
+  const executed: string[] = [];
+  const allowedTool: RegisteredTool = {
+    custom: true,
+    definition: {
+      name: "allowed_tool",
+      description: "Safe allowlisted tool.",
+      category: "space",
+      family: "space.safe",
+      risk_level: "low",
+      side_effects: false,
+      parameters: { type: "object", properties: {} },
+    },
+    handler: async () => {
+      executed.push("allowed_tool");
+      return JSON.stringify({ ok: true, tool: "allowed_tool" });
+    },
+  };
+  const excludedTool: RegisteredTool = {
+    custom: true,
+    definition: {
+      name: "web_fetch",
+      description: "Excluded network tool.",
+      category: "web",
+      namespace: "web",
+      family: "web.fetch",
+      risk_level: "high",
+      side_effects: false,
+      parameters: { type: "object", properties: {} },
+    },
+    handler: async () => {
+      executed.push("web_fetch");
+      return JSON.stringify({ ok: true, tool: "web_fetch" });
+    },
+  };
+  const toolboxRegistered: RegisteredTool = {
+    custom: true,
+    definition: TOOLBOX,
+    handler: toolboxHandler,
+  };
+  const allTools = new Map<string, RegisteredTool>([
+    [TOOLBOX.name, toolboxRegistered],
+    [allowedTool.definition.name, allowedTool],
+    [excludedTool.definition.name, excludedTool],
+  ]);
+
+  const resolver = {
+    getAvailableTools: () => Array.from(allTools.values()).map((t) => t.definition),
+    resolve: (name: string) => allTools.get(name),
+    mcpFailedServers: [],
+  } as unknown as ToolResolver;
+
+  const context: ToolContext = {
+    spaceId: "space_1",
+    threadId: "thread_1",
+    runId: "run_1",
+    userId: "user_1",
+    toolPolicyTier: "owner",
+    capabilities: ["egress.http", "storage.read"],
+    toolAllowlist: parseToolAllowlist("toolbox, allowed_tool"),
+    env: { TAKOS_AGENT_TOOL_ALLOWLIST: "toolbox, allowed_tool" } as ToolContext["env"],
+    db: {} as ToolContext["db"],
+  };
+
+  const executor = new ToolExecutor(resolver, context);
+  context.capabilityRegistry = buildPerRunCapabilityRegistry(executor, []);
+  context._toolExecutor = executor;
+
+  // Excluded tool is hidden from getAvailableTools(), search, and describe.
+  assertEquals(
+    executor.getAvailableTools().map((tool) => tool.name).sort(),
+    ["allowed_tool", "toolbox"],
+  );
+  const searchResult = JSON.parse(
+    await toolboxHandler({ action: "search", query: "network web_fetch safe" }, context),
+  );
+  assertEquals(
+    searchResult.results.some((r: { name: string }) => r.name === "web_fetch"),
+    false,
+  );
+  assertEquals(
+    searchResult.results.some((r: { name: string }) => r.name === "allowed_tool"),
+    true,
+  );
+  const describeResult = JSON.parse(
+    await toolboxHandler({ action: "describe", tool_names: ["web_fetch", "allowed_tool"] }, context),
+  );
+  assertEquals(describeResult.tools[0], { name: "web_fetch", available: false });
+  assertEquals(describeResult.tools[1].name, "allowed_tool");
+  assertEquals(describeResult.tools[1].available, true);
+
+  // Excluded tool cannot be invoked via toolbox action=call or direct executor.execute().
+  await assertRejects(
+    () =>
+      toolboxHandler(
+        { action: "call", tool_name: "web_fetch", arguments: {} },
+        context,
+      ),
+    Error,
+    "not in the available tool catalog",
+  );
+  const directBlocked = await executor.execute({
+    id: "direct_blocked",
+    name: "web_fetch",
+    arguments: {},
+  });
+  assertEquals(directBlocked.error, "tool_not_permitted: web_fetch");
+
+  // Positive control: allowlisted tool executes normally via toolbox action=call.
+  const allowedOutput = await toolboxHandler(
+    { action: "call", tool_name: "allowed_tool", arguments: {} },
+    context,
+  );
+  assertEquals(JSON.parse(allowedOutput), { ok: true, tool: "allowed_tool" });
+  assertEquals(executed, ["allowed_tool"]);
 });

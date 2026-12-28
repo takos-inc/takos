@@ -34,7 +34,7 @@ export const RUNTIME_SECRETS_NOT_REQUIRED_AT_BOOT: Readonly<
   Record<string, string>
 > = {
   TAKOS_INTERNAL_API_SECRET:
-    "internal-access.ts treats it as optional by design: unset means /internal/* is reachable from genuine loopback only, which is what the local stack runs on. A production Worker missing it therefore boots clean and silently refuses every external cron caller, so the operator-facing documentation still lists it as required.",
+    "internal-access.ts fails closed (403) on every /internal/* request whenever TAKOS_INTERNAL_API_SECRET is unset (no Host-header loopback fallback). A Worker missing it therefore boots clean for public traffic and refuses every /internal/* caller, while operator-facing documentation and self-hosted production config still require it.",
 };
 
 const ALLOWED_RUNTIME_SECRET_NAMES = new Set<string>([

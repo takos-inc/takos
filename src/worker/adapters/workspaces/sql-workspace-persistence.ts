@@ -130,14 +130,18 @@ export function createSqlWorkspacePersistence(
 
   return {
     async isWorkspaceIdAvailable(id) {
+      if (id === "me") return false;
       const row = await db.select({ id: accounts.id }).from(accounts)
-        .where(eq(accounts.id, id)).limit(1).get();
+        .where(or(eq(accounts.id, id), eq(accounts.slug, id)))
+        .limit(1).get();
       return !row;
     },
 
     async isWorkspaceSlugAvailable(slug) {
+      if (slug === "me") return false;
       const row = await db.select({ id: accounts.id }).from(accounts)
-        .where(eq(accounts.slug, slug)).limit(1).get();
+        .where(or(eq(accounts.slug, slug), eq(accounts.id, slug)))
+        .limit(1).get();
       return !row;
     },
 
@@ -201,6 +205,20 @@ export function createSqlWorkspacePersistence(
       return row ? toWorkspace(row, principalId) : null;
     },
 
+    async resolveByIdForPrincipal(principalId, workspaceId) {
+      if (!(await isActivePrincipal(db, principalId))) return null;
+
+      const row = await db.select(workspaceSelection)
+        .from(accountMemberships)
+        .innerJoin(accounts, eq(accounts.id, accountMemberships.accountId))
+        .where(and(ownerConditions(principalId), eq(accounts.id, workspaceId)))
+        .limit(1)
+        .get();
+      return row && row.id === workspaceId
+        ? toWorkspace(row, principalId)
+        : null;
+    },
+
     async updateForPrincipal(principalId, workspaceId, updates) {
       await db.update(accounts).set({
         ...(updates.name === undefined ? {} : { name: updates.name }),
@@ -213,11 +231,14 @@ export function createSqlWorkspacePersistence(
         updatedAt: updates.updatedAt,
       }).where(authorizedAccountMutation(principalId, workspaceId));
 
-      return await this.resolveForPrincipal(principalId, workspaceId);
+      return await this.resolveByIdForPrincipal(principalId, workspaceId);
     },
 
     async deleteForPrincipal(principalId, workspaceId) {
-      const current = await this.resolveForPrincipal(principalId, workspaceId);
+      const current = await this.resolveByIdForPrincipal(
+        principalId,
+        workspaceId,
+      );
       if (!current || current.isDefault) return false;
 
       await db.batch([
@@ -234,7 +255,9 @@ export function createSqlWorkspacePersistence(
         )),
       ]);
 
-      return await this.isWorkspaceIdAvailable(workspaceId);
+      const retained = await db.select({ id: accounts.id }).from(accounts)
+        .where(eq(accounts.id, workspaceId)).limit(1).get();
+      return !retained;
     },
   };
 }

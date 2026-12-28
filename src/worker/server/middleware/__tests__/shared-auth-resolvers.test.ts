@@ -158,7 +158,12 @@ test("resolveAccountsBearer: valid token + scope + user -> ok", async () => {
   assertEquals(r.kind, "ok");
   if (r.kind === "ok") {
     assertEquals(r.user.id, "user-1");
-    assertEquals(r.accountsBearer, undefined);
+    assertEquals(r.accountsBearer, {
+      accessToken: "takpat_x",
+      subjectId: "sub",
+      workspaceId: undefined,
+      scopes: ["profile"],
+    });
   }
 });
 

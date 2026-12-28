@@ -8,7 +8,14 @@ import type {
 import { BadRequestError } from "@takos/worker-platform-utils/errors";
 import { base64UrlEncode } from "../../../shared/utils/index.ts";
 import { hashPassword, verifyPassword } from "../identity/auth-utils.ts";
-import { getDb, messages, threadShares, threads } from "../../../infra/db/index.ts";
+import {
+  accountMemberships,
+  accounts,
+  getDb,
+  messages,
+  threadShares,
+  threads,
+} from "../../../infra/db/index.ts";
 import { and, asc, desc, eq, isNull } from "drizzle-orm";
 
 export type {
@@ -208,12 +215,84 @@ function sanitizeSharedMessages(messages: SharedMessageRow[]) {
     }));
 }
 
+async function isWorkspaceShareActive(
+  d1: SqlDatabaseBinding,
+  spaceId: string,
+): Promise<boolean> {
+  const db = threadShareDeps.getDb(d1);
+  const workspace = await db
+    .select({
+      id: accounts.id,
+      type: accounts.type,
+      status: accounts.status,
+      ownerAccountId: accounts.ownerAccountId,
+    })
+    .from(accounts)
+    .where(eq(accounts.id, spaceId))
+    .get();
+
+  if (!workspace || workspace.status !== "active") {
+    return false;
+  }
+
+  if (workspace.type === "user") {
+    // Personal workspace is its own owning principal (`status === "active"` above).
+    // If an owner membership witness row exists, it must not be suspended/inactive.
+    const witness = await db
+      .select({ status: accountMemberships.status })
+      .from(accountMemberships)
+      .where(
+        and(
+          eq(accountMemberships.accountId, workspace.id),
+          eq(accountMemberships.memberId, workspace.id),
+        ),
+      )
+      .get();
+    return !witness || witness.status === "active";
+  }
+
+  if (workspace.type !== "team" || !workspace.ownerAccountId) {
+    return false;
+  }
+
+  const owner = await db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(
+      and(
+        eq(accounts.id, workspace.ownerAccountId),
+        eq(accounts.type, "user"),
+        eq(accounts.status, "active"),
+      ),
+    )
+    .get();
+  if (!owner) {
+    return false;
+  }
+
+  const ownerWitness = await db
+    .select({ id: accountMemberships.id })
+    .from(accountMemberships)
+    .where(
+      and(
+        eq(accountMemberships.accountId, workspace.id),
+        eq(accountMemberships.memberId, workspace.ownerAccountId),
+        eq(accountMemberships.role, "owner"),
+        eq(accountMemberships.status, "active"),
+      ),
+    )
+    .get();
+
+  return Boolean(ownerWitness);
+}
+
 async function buildSharedThreadPayload(
   d1: SqlDatabaseBinding,
   threadId: string,
+  spaceId: string,
   token: string,
 ) {
-  const db = getDb(d1);
+  const db = threadShareDeps.getDb(d1);
 
   const thread = await db.select({
     id: threads.id,
@@ -221,7 +300,12 @@ async function buildSharedThreadPayload(
     status: threads.status,
     createdAt: threads.createdAt,
     updatedAt: threads.updatedAt,
-  }).from(threads).where(eq(threads.id, threadId)).get();
+  }).from(threads).where(
+    and(
+      eq(threads.id, threadId),
+      eq(threads.accountId, spaceId),
+    ),
+  ).get();
 
   if (!thread || thread.status === "deleted") {
     return null;
@@ -262,6 +346,10 @@ export async function readPublicThreadShare(params: {
   const share = await getThreadShareByToken(db, token);
   if (!share) return { error: "not_found" };
 
+  if (!(await isWorkspaceShareActive(db, share.space_id))) {
+    return { error: "not_found" };
+  }
+
   if (share.mode === "password") {
     const pw = (params.password || "").trim();
     if (!pw) {
@@ -274,10 +362,15 @@ export async function readPublicThreadShare(params: {
     if (!ok) return { error: "forbidden" };
   }
 
-  await markThreadShareAccessed(db, share.id);
-
-  const payload = await buildSharedThreadPayload(db, share.thread_id, token);
+  const payload = await buildSharedThreadPayload(
+    db,
+    share.thread_id,
+    share.space_id,
+    token,
+  );
   if (!payload) return { error: "not_found" };
+
+  await markThreadShareAccessed(db, share.id);
 
   return {
     share: {

@@ -14,7 +14,7 @@ import {
 } from "../../../application/services/run-notifier/index.ts";
 import { transitionRunTerminalAtomically } from "../../../application/services/runs/terminal-transition.ts";
 import { generateId } from "../../../shared/utils/index.ts";
-import { checkSpaceAccess } from "../../../application/services/identity/space-access.ts";
+import { checkSpaceAccessById } from "../../../application/services/identity/space-access.ts";
 import {
   AppError,
   BadRequestError,
@@ -404,7 +404,7 @@ function registerRunArtifactRoutes(app: RunRouteApp): void {
       throw new NotFoundError("Artifact");
     }
 
-    const access = await checkSpaceAccess(
+    const access = await checkSpaceAccessById(
       c.env.DB,
       artifactRow.accountId,
       user.id,

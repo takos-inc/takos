@@ -19,6 +19,10 @@ import { ensureRunLease } from "../../../runtime/container-hosts/executor-run-le
 import { handleHeartbeat } from "../../../runtime/container-hosts/executor-run-state.ts";
 import { createRemoteToolExecutorDependencies } from "../../../runtime/container-hosts/executor-tool-rpc.ts";
 import type { ToolExecutorLike } from "../../tools/executor.ts";
+import {
+  isToolPermittedByAllowlist,
+  parseToolAllowlist,
+} from "../../tools/tool-permission.ts";
 import type {
   ToolCall,
   ToolDefinition,
@@ -182,23 +186,8 @@ const defaultDependencies: AgentLoopDependencies = {
   now: () => Date.now(),
 };
 
-function parseAllowlist(raw: string | undefined): Set<string> | null {
-  if (!raw || !raw.trim()) return null;
-  const entries = raw
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter((entry) => entry.length > 0);
-  if (entries.length === 0 || entries.includes("*")) return null;
-  return new Set(entries);
-}
-
-function isToolPermitted(
-  toolName: string,
-  allowlist: ReadonlySet<string> | null,
-): boolean {
-  if (allowlist === null) return true;
-  return allowlist.has(toolName);
-}
+const parseAllowlist = parseToolAllowlist;
+const isToolPermitted = isToolPermittedByAllowlist;
 
 function isParallelSafeTool(definition: ToolDefinition | undefined): boolean {
   return (

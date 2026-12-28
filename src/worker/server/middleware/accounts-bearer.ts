@@ -29,22 +29,30 @@ function normalizeConfiguredUrl(value: string | undefined): string | undefined {
   }
 }
 
+const EXPLICIT_ONLY_SCOPES = new Set(["capsules:read", "capsules:write"]);
+
 const readCompatibleScopes = new Set([
   "openid",
   "profile",
   "email",
-  ...ALL_API_BEARER_SCOPES.filter((scope) => scope.endsWith(":read")),
+  ...ALL_API_BEARER_SCOPES.filter(
+    (scope) => scope.endsWith(":read") && !EXPLICIT_ONLY_SCOPES.has(scope),
+  ),
 ]);
 
 const writeCompatibleScopes = new Set([
   ...readCompatibleScopes,
-  ...ALL_API_BEARER_SCOPES.filter((scope) => scope.endsWith(":write")),
+  ...ALL_API_BEARER_SCOPES.filter(
+    (scope) => scope.endsWith(":write") && !EXPLICIT_ONLY_SCOPES.has(scope),
+  ),
 ]);
 
 export function expandTakosumiAccountsPatScopes(scopes: string[]): string[] {
   const expanded = new Set(scopes);
   if (expanded.has("admin")) {
-    for (const scope of ALL_API_BEARER_SCOPES) expanded.add(scope);
+    for (const scope of ALL_API_BEARER_SCOPES) {
+      if (!EXPLICIT_ONLY_SCOPES.has(scope)) expanded.add(scope);
+    }
     return [...expanded];
   }
   if (expanded.has("write")) {
@@ -185,17 +193,13 @@ export async function resolveAccountsBearerFromHeader<
     user,
     userId: selfBearer.userId,
     scopes,
-    // App-bound and legacy workspace-bound OAuth grants use the caller's live
-    // Accounts access checks on every forwarded request.
-    ...(selfBearer.workspaceId || selfBearer.capsuleId
-      ? {
-          accountsBearer: {
-            accessToken: bearer,
-            subjectId: selfBearer.subject,
-            workspaceId: selfBearer.workspaceId,
-            scopes,
-          },
-        }
-      : {}),
+    // Always preserve Bearer provenance so downstream handlers stay confined to
+    // the caller's live token and never fall back to stored browser OIDC grants.
+    accountsBearer: {
+      accessToken: bearer,
+      subjectId: selfBearer.subject,
+      workspaceId: selfBearer.workspaceId,
+      scopes,
+    },
   };
 }

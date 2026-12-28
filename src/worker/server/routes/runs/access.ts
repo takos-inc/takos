@@ -1,6 +1,6 @@
 import type { SqlDatabaseBinding } from "../../../shared/types/bindings.ts";
 import type { Run } from "../../../shared/types/index.ts";
-import { checkSpaceAccess } from "../../../application/services/identity/space-access.ts";
+import { checkSpaceAccessById } from "../../../application/services/identity/space-access.ts";
 import { getDb } from "../../../infra/db/index.ts";
 import { runs } from "../../../infra/db/schema.ts";
 import { eq } from "drizzle-orm";
@@ -26,7 +26,7 @@ export async function checkRunAccess(
   }
 
   const run = runRowToApi(asRunRow({ ...row, spaceId: row.accountId }));
-  const access = await checkSpaceAccess(db, run.space_id, userId);
+  const access = await checkSpaceAccessById(db, run.space_id, userId);
   if (!access) {
     return null;
   }

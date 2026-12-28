@@ -54,10 +54,9 @@ async function resolveOwnedWorkspace(
 ) {
   const principalId = await resolveActorPrincipalId(db, userId);
   if (!principalId) return null;
-  return await createSqlWorkspacePersistence(db).resolveForPrincipal(
-    principalId,
-    workspaceId,
-  );
+  const workspace = await createSqlWorkspacePersistence(db)
+    .resolveByIdForPrincipal(principalId, workspaceId);
+  return workspace && workspace.id === workspaceId ? workspace : null;
 }
 
 export async function resolveWorkspaceAuthority(

@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 
 import type { User } from "../../../shared/types/index.ts";
 import type { SqlDatabaseBinding } from "../../../shared/types/bindings.ts";
@@ -19,6 +19,7 @@ import {
   repositories,
   runs,
   threads,
+  threadShares,
 } from "../../../infra/db/index.ts";
 import { affectedRowCount } from "../../../shared/utils/affected-row-count.ts";
 import { selectInChunks } from "../../../shared/utils/in-clause.ts";
@@ -79,6 +80,7 @@ export type DeletionRequestResult = {
   readonly account_status: "pending_deletion";
   readonly revoked: {
     readonly auth_sessions: number;
+    readonly thread_shares?: number;
   };
 };
 
@@ -307,6 +309,20 @@ export async function requestAccountDeletion(
   const authSessionDelete = await db.delete(authSessions).where(
     eq(authSessions.accountId, user.id),
   ).run();
+  // Use a subquery rather than inArray to stay within Cloudflare D1's bound
+  // parameter limit regardless of how many workspaces the user owns.
+  const threadShareRevoke = await db.update(threadShares).set({
+    revokedAt: timestamp,
+  }).where(
+    and(
+      isNull(threadShares.revokedAt),
+      or(
+        eq(threadShares.accountId, user.id),
+        eq(threadShares.createdByAccountId, user.id),
+        sql`${threadShares.accountId} IN (SELECT id FROM accounts WHERE owner_account_id = ${user.id})`,
+      ),
+    ),
+  ).run();
   const metadataValue = JSON.stringify({
     status: "pending",
     request_id: requestId,
@@ -315,6 +331,7 @@ export async function requestAccountDeletion(
     reason: safeReason(options.reason),
     immediate_actions: [
       "auth_sessions_deleted",
+      "thread_shares_revoked",
       "account_login_disabled",
     ],
   });
@@ -332,6 +349,7 @@ export async function requestAccountDeletion(
     account_status: "pending_deletion",
     revoked: {
       auth_sessions: affectedRowCount(authSessionDelete),
+      thread_shares: affectedRowCount(threadShareRevoke),
     },
   };
 }

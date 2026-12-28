@@ -22,7 +22,7 @@ import {
 } from "@takos/worker-platform-utils/errors";
 import {
   handleStorageError,
-  INLINE_SAFE_MIME_PREFIXES,
+  isInlineSafeMimeType,
   requireOAuthScope,
 } from "./storage-operations.ts";
 
@@ -153,11 +153,11 @@ const app = new Hono<AuthenticatedRouteEnv>()
 
       const contentType = fileRecord.mimeType ||
         object.httpMetadata?.contentType || "application/octet-stream";
-      // Force attachment for types that could execute in browser (XSS prevention)
-      const isSafeForInline =
-        INLINE_SAFE_MIME_PREFIXES.some((p) => contentType.startsWith(p)) ||
-        contentType === "text/plain";
-      const disposition = isSafeForInline ? "inline" : "attachment";
+      // Force attachment for scriptable types (including image/svg+xml and HTML)
+      // and sandbox every storage download response against origin script execution.
+      const disposition = isInlineSafeMimeType(contentType)
+        ? "inline"
+        : "attachment";
 
       const headers = new Headers();
       headers.set("Content-Type", contentType);
@@ -168,6 +168,8 @@ const app = new Hono<AuthenticatedRouteEnv>()
           encodeURIComponent(fileRecord.name)
         }`,
       );
+      headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
+      headers.set("X-Content-Type-Options", "nosniff");
       headers.set("Cache-Control", "private, no-store");
 
       return new Response(object.body as BodyInit, { headers });

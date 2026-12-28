@@ -21,8 +21,16 @@ function resolvePort(defaultPort: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : defaultPort;
 }
 
-function logLocalServerStart(service: string, port: number) {
-  logInfo(`${service} local runtime listening on :${port}`, {
+function resolveListenHost(): string {
+  return (
+    getEnv("TAKOS_LISTEN_HOST")?.trim() ||
+    getEnv("HOST")?.trim() ||
+    "127.0.0.1"
+  );
+}
+
+function logLocalServerStart(service: string, host: string, port: number) {
+  logInfo(`${service} local runtime listening on ${host}:${port}`, {
     module: "local_platform",
     adapter: getEnv("TAKOS_LOCAL_ADAPTER"),
     runtime: "node",
@@ -35,11 +43,13 @@ export async function startCanonicalLocalServer(options: {
   createFetch: () => Promise<LocalFetch>;
 }): Promise<void> {
   const port = resolvePort(options.defaultPort);
+  const host = resolveListenHost();
   const fetch = await options.createFetch();
   await serveNodeFetch({
     port,
+    host,
     fetch,
-    onListen: () => logLocalServerStart(options.service, port),
+    onListen: () => logLocalServerStart(options.service, host, port),
   });
 }
 

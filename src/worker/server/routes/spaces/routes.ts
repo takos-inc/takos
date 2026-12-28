@@ -39,6 +39,7 @@ import { getDb } from "../../../infra/db/index.ts";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { threads } from "../../../infra/db/schema.ts";
 import {
+  AuthenticationError,
   BadRequestError,
   NotFoundError,
 } from "@takos/worker-platform-utils/errors";
@@ -420,10 +421,20 @@ export default new Hono<AuthenticatedRouteEnv>()
     },
   )
   .get("/:spaceId/sidebar-items", spaceAccess(), async (c) => {
+    const accountsBearer = c.get("accounts_bearer");
+    const oauth = (c.get as (key: string) => unknown)("oauth");
+    if (
+      !accountsBearer &&
+      (oauth || c.req.header("Authorization")?.startsWith("Bearer "))
+    ) {
+      throw new AuthenticationError(
+        "Takosumi runtime Interface requires workspace-bound authorization",
+      );
+    }
     const authorization = await resolveRuntimeInterfaceAuthorization(
       c.env,
       c.get("user").id,
-      c.get("accounts_bearer"),
+      accountsBearer,
     );
     const items = await getUISidebarItems(authorization);
     return c.json({ items });

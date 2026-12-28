@@ -33,6 +33,7 @@ import {
   isTakosumiAccountsBearerCandidate,
 } from "../middleware/bearer-token-classification.ts";
 import { requireAnyAuth } from "../middleware/oauth-auth.ts";
+import { AuthorizationError } from "@takos/worker-platform-utils/errors";
 
 export type { ApiVariables } from "../middleware/api-context.ts";
 
@@ -74,29 +75,42 @@ function readWriteScope(
   ];
 }
 
+type ApiRouteScopePolicy =
+  | { kind: "scopes"; scopes: ApiBearerScopeName[] }
+  | { kind: "route-scoped" }
+  | { kind: "unmapped" };
+
 function requiredApiScopesForRequest(
   c: Parameters<ApiAuthMiddleware>[0],
-): ApiBearerScopeName[] | undefined {
-  const pathname = normalizeApiPath(new URL(c.req.url).pathname);
+): ApiRouteScopePolicy {
+  // Use Hono's decoded route path (`c.req.path`) so percent-encoded segments
+  // like `/api/%6de/privacy/export` match the same route policy Hono dispatches.
+  const pathname = normalizeApiPath(c.req.path);
 
-  if (
-    pathMatches(pathname, "/threads") ||
-    isSpaceScopedFamily(pathname, "threads")
-  ) {
-    return readWriteScope(c, "threads:read", "threads:write");
-  }
   if (
     pathMatches(pathname, "/runs") ||
     pathMatches(pathname, "/artifacts") ||
     new RegExp("^/threads/[^/]+/runs(?:/|$)").test(pathname)
   ) {
-    return readWriteScope(c, "runs:read", "runs:write");
+    return {
+      kind: "scopes",
+      scopes: readWriteScope(c, "runs:read", "runs:write"),
+    };
+  }
+  if (
+    pathMatches(pathname, "/threads") ||
+    isSpaceScopedFamily(pathname, "threads")
+  ) {
+    return {
+      kind: "scopes",
+      scopes: readWriteScope(c, "threads:read", "threads:write"),
+    };
   }
   if (
     pathMatches(pathname, "/agent-tasks") ||
     isSpaceScopedFamily(pathname, "agent-tasks")
   ) {
-    return ["agents:execute"];
+    return { kind: "scopes", scopes: ["agents:execute"] };
   }
   if (
     pathMatches(pathname, "/memories") ||
@@ -104,41 +118,58 @@ function requiredApiScopesForRequest(
     isSpaceScopedFamily(pathname, "memories") ||
     isSpaceScopedFamily(pathname, "reminders")
   ) {
-    return readWriteScope(c, "memories:read", "memories:write");
+    return {
+      kind: "scopes",
+      scopes: readWriteScope(c, "memories:read", "memories:write"),
+    };
   }
   if (
     pathMatches(pathname, "/mcp/search") ||
     pathMatches(pathname, "/mcp/discover") ||
     pathMatches(pathname, "/mcp/tool-confirmations")
   ) {
-    return ["mcp:invoke"];
+    return { kind: "scopes", scopes: ["mcp:invoke"] };
   }
   if (pathMatches(pathname, "/mcp/servers")) {
-    return c.req.method.toUpperCase() === "GET"
-      ? ["mcp:invoke"]
-      : ["mcp:manage"];
+    return {
+      kind: "scopes",
+      scopes: c.req.method.toUpperCase() === "GET"
+        ? ["mcp:invoke"]
+        : ["mcp:manage"],
+    };
   }
   if (
     pathMatches(pathname, "/mcp/registry-sources") ||
     pathMatches(pathname, "/mcp/connections")
   ) {
-    return ["mcp:manage"];
+    return { kind: "scopes", scopes: ["mcp:manage"] };
   }
   if (
     pathMatches(pathname, "/me") ||
     pathMatches(pathname, "/auth") ||
     pathMatches(pathname, "/notifications")
   ) {
-    return ["profile"];
+    return { kind: "scopes", scopes: ["profile"] };
   }
 
   // Storage has per-route files:read/files:write checks in the storage router.
-  if (isSpaceScopedFamily(pathname, "storage")) return undefined;
+  if (isSpaceScopedFamily(pathname, "storage")) {
+    return { kind: "route-scoped" };
+  }
+
+  // Capsule lifecycle operations require dedicated capsules:* scopes.
+  if (isSpaceScopedFamily(pathname, "capsules")) {
+    return {
+      kind: "scopes",
+      scopes: readWriteScope(c, "capsules:read", "capsules:write"),
+    };
+  }
 
   if (
     pathMatches(pathname, "/spaces") ||
     pathMatches(pathname, "/apps") ||
     pathMatches(pathname, "/setup") ||
+    pathMatches(pathname, "/runtime") ||
     pathMatches(pathname, "/shortcuts") ||
     pathMatches(pathname, "/skills") ||
     isSpaceScopedFamily(pathname, "search") ||
@@ -148,10 +179,13 @@ function requiredApiScopesForRequest(
     isSpaceScopedFamily(pathname, "skills") ||
     isSpaceScopedFamily(pathname, "shortcuts")
   ) {
-    return readWriteScope(c, "spaces:read", "spaces:write");
+    return {
+      kind: "scopes",
+      scopes: readWriteScope(c, "spaces:read", "spaces:write"),
+    };
   }
 
-  return undefined;
+  return { kind: "unmapped" };
 }
 
 function getBearerToken(c: Parameters<ApiAuthMiddleware>[0]): string | null {
@@ -167,8 +201,19 @@ function createScopedApiAuth(
       return await fallbackAuth(c, next);
     }
 
-    const requiredScopes = requiredApiScopesForRequest(c);
-    return await (requireAnyAuth(requiredScopes) as ApiAuthMiddleware)(c, next);
+    const scopePolicy = requiredApiScopesForRequest(c);
+    if (scopePolicy.kind === "route-scoped") {
+      return await (requireAnyAuth() as ApiAuthMiddleware)(c, next);
+    }
+    if (scopePolicy.kind === "unmapped" || scopePolicy.scopes.length === 0) {
+      throw new AuthorizationError(
+        "Route is not authorized for bearer token access",
+      );
+    }
+    return await (requireAnyAuth(scopePolicy.scopes) as ApiAuthMiddleware)(
+      c,
+      next,
+    );
   };
 }
 

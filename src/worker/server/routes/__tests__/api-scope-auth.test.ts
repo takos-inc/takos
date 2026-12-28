@@ -528,3 +528,230 @@ test("protected API keeps browser sessions at full access without token scopes",
     restoreOauthAuthDeps();
   }
 });
+
+test("percent-encoded API paths cannot bypass OAuth bearer scope enforcement", async () => {
+  oauthAuthDeps.resolveSelfIssuedBearer = spy(async () => ({
+    kind: "ok" as const,
+    user: resolvedUser,
+    userId: "user-1",
+    subject: "acct_subject",
+    scopes: ["memories:read"],
+  })) as typeof oauthAuthDeps.resolveSelfIssuedBearer;
+  oauthAuthDeps.getCachedUser = spy(
+    async () => resolvedUser,
+  ) as typeof oauthAuthDeps.getCachedUser;
+
+  try {
+    const cases: Array<{
+      method: string;
+      url: string;
+      expectedScope: string;
+    }> = [
+      {
+        method: "GET",
+        url: "https://takos.jp/api/%6de/privacy/export",
+        expectedScope: "profile",
+      },
+      {
+        method: "GET",
+        url: "https://takos.jp/api/%74hreads",
+        expectedScope: "threads:read",
+      },
+      {
+        method: "POST",
+        url: "https://takos.jp/api/%73paces/me/capsules/git-url/plan",
+        expectedScope: "capsules:write",
+      },
+      {
+        method: "POST",
+        url: "https://takos.jp/api/%6dcp/servers",
+        expectedScope: "mcp:manage",
+      },
+    ];
+
+    for (const tc of cases) {
+      const response = await createApp().fetch(
+        new Request(tc.url, {
+          method: tc.method,
+          headers: { Authorization: "Bearer takpat_memories_only" },
+        }),
+        createEnv(),
+        {} as ExecutionContext,
+      );
+      assertEquals(response.status, 403);
+      assertEquals(await response.json(), {
+        error: {
+          code: "FORBIDDEN",
+          message: `Required scopes: ${tc.expectedScope}`,
+        },
+      });
+    }
+  } finally {
+    restoreOauthAuthDeps();
+  }
+});
+
+test("thread-scoped run endpoints enforce runs:read and runs:write rather than threads:* scopes", async () => {
+  oauthAuthDeps.resolveSelfIssuedBearer = spy(async () => ({
+    kind: "ok" as const,
+    user: resolvedUser,
+    userId: "user-1",
+    subject: "acct_subject",
+    scopes: ["threads:read", "threads:write"],
+  })) as typeof oauthAuthDeps.resolveSelfIssuedBearer;
+  oauthAuthDeps.getCachedUser = spy(
+    async () => resolvedUser,
+  ) as typeof oauthAuthDeps.getCachedUser;
+
+  try {
+    const postRuns = await createApp().fetch(
+      new Request("https://takos.jp/api/threads/thread_1/runs", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer takpat_threads_only",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({}),
+      }),
+      createEnv(),
+      {} as ExecutionContext,
+    );
+    assertEquals(postRuns.status, 403);
+    assertEquals(await postRuns.json(), {
+      error: {
+        code: "FORBIDDEN",
+        message: "Required scopes: runs:write",
+      },
+    });
+
+    const getRuns = await createApp().fetch(
+      new Request("https://takos.jp/api/threads/thread_1/runs", {
+        method: "GET",
+        headers: { Authorization: "Bearer takpat_threads_only" },
+      }),
+      createEnv(),
+      {} as ExecutionContext,
+    );
+    assertEquals(getRuns.status, 403);
+    assertEquals(await getRuns.json(), {
+      error: {
+        code: "FORBIDDEN",
+        message: "Required scopes: runs:read",
+      },
+    });
+
+    // Encoded variant must also require runs:write.
+    const encodedPostRuns = await createApp().fetch(
+      new Request("https://takos.jp/api/threads/thread_1/%72uns", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer takpat_threads_only",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({}),
+      }),
+      createEnv(),
+      {} as ExecutionContext,
+    );
+    assertEquals(encodedPostRuns.status, 403);
+    assertEquals(await encodedPostRuns.json(), {
+      error: {
+        code: "FORBIDDEN",
+        message: "Required scopes: runs:write",
+      },
+    });
+  } finally {
+    restoreOauthAuthDeps();
+  }
+});
+
+test("capsule endpoints require capsules:read / capsules:write rather than spaces:* and /runtime/capabilities requires spaces:read", async () => {
+  oauthAuthDeps.resolveSelfIssuedBearer = spy(async () => ({
+    kind: "ok" as const,
+    user: resolvedUser,
+    userId: "user-1",
+    subject: "acct_subject",
+    scopes: ["spaces:read", "spaces:write"],
+  })) as typeof oauthAuthDeps.resolveSelfIssuedBearer;
+  oauthAuthDeps.getCachedUser = spy(
+    async () => resolvedUser,
+  ) as typeof oauthAuthDeps.getCachedUser;
+
+  try {
+    const getCapsules = await createApp().fetch(
+      new Request("https://takos.jp/api/spaces/me/capsules", {
+        method: "GET",
+        headers: { Authorization: "Bearer takpat_spaces_only" },
+      }),
+      createEnv(),
+      {} as ExecutionContext,
+    );
+    assertEquals(getCapsules.status, 403);
+    assertEquals(await getCapsules.json(), {
+      error: {
+        code: "FORBIDDEN",
+        message: "Required scopes: capsules:read",
+      },
+    });
+
+    const postCapsulePlan = await createApp().fetch(
+      new Request("https://takos.jp/api/spaces/me/capsules/git-url/plan", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer takpat_spaces_only",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          git_url: "https://github.com/acme/app.git",
+          ref: "v1",
+        }),
+      }),
+      createEnv(),
+      {} as ExecutionContext,
+    );
+    assertEquals(postCapsulePlan.status, 403);
+    assertEquals(await postCapsulePlan.json(), {
+      error: {
+        code: "FORBIDDEN",
+        message: "Required scopes: capsules:write",
+      },
+    });
+
+    // Positive control: spaces:read accesses /api/runtime/capabilities.
+    const runtimeCapsOk = await createApp().fetch(
+      new Request("https://takos.jp/api/runtime/capabilities", {
+        method: "GET",
+        headers: { Authorization: "Bearer takpat_spaces_only" },
+      }),
+      createEnv(),
+      {} as ExecutionContext,
+    );
+    assertEquals(runtimeCapsOk.status, 200);
+
+    // Negative control: memories:read is rejected on /api/runtime/capabilities.
+    oauthAuthDeps.resolveSelfIssuedBearer = spy(async () => ({
+      kind: "ok" as const,
+      user: resolvedUser,
+      userId: "user-1",
+      subject: "acct_subject",
+      scopes: ["memories:read"],
+    })) as typeof oauthAuthDeps.resolveSelfIssuedBearer;
+    const runtimeCapsDenied = await createApp().fetch(
+      new Request("https://takos.jp/api/runtime/capabilities", {
+        method: "GET",
+        headers: { Authorization: "Bearer takpat_memories_only" },
+      }),
+      createEnv(),
+      {} as ExecutionContext,
+    );
+    assertEquals(runtimeCapsDenied.status, 403);
+    assertEquals(await runtimeCapsDenied.json(), {
+      error: {
+        code: "FORBIDDEN",
+        message: "Required scopes: spaces:read",
+      },
+    });
+  } finally {
+    restoreOauthAuthDeps();
+  }
+});

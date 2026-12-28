@@ -184,6 +184,15 @@ export function registerAppApiRoutes<V extends Variables>(
       ),
     );
     const accountsBearer = c.get("accounts_bearer");
+    const oauth = (c.get as (key: string) => unknown)("oauth");
+    if (
+      !accountsBearer &&
+      (oauth || c.req.header("Authorization")?.startsWith("Bearer "))
+    ) {
+      throw new AuthenticationError(
+        "Takosumi runtime Interface requires workspace-bound authorization",
+      );
+    }
     const apps = await listAuthorizedApps(
       c.env,
       user,
@@ -208,12 +217,22 @@ export function registerAppApiRoutes<V extends Variables>(
         user.id,
       ),
     );
+    const accountsBearer = c.get("accounts_bearer");
+    const oauth = (c.get as (key: string) => unknown)("oauth");
+    if (
+      !accountsBearer &&
+      (oauth || c.req.header("Authorization")?.startsWith("Bearer "))
+    ) {
+      throw new AuthenticationError(
+        "Takosumi runtime Interface requires workspace-bound authorization",
+      );
+    }
     const app = (
       await listAuthorizedApps(
         c.env,
         user,
         spaceScope?.identifier ?? null,
-        c.get("accounts_bearer"),
+        accountsBearer,
       )
     ).find((candidate) => candidate.id === appId);
     if (app) {

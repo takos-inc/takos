@@ -620,13 +620,17 @@ export function createWebWorker(
       }
 
       // Defensive host gate: this worker is intended for the admin domain only,
-      // plus service-binding internal calls.
+      // plus service-binding internal calls. Loopback hostnames are permitted
+      // only outside production (plus container-local /health probes).
       const hostname = url.hostname;
+      const allowLoopbackHost =
+        platform.config.environment !== "production" ||
+        url.pathname === "/health";
       if (
         hostname !== platform.config.adminDomain &&
         hostname !== "internal" &&
         !hostname.endsWith(".workers.dev") &&
-        !isSelfHostLoopback(hostname) &&
+        !(allowLoopbackHost && isSelfHostLoopback(hostname)) &&
         !isSelfHostInternalHostname(hostname)
       ) {
         return new Response("Not Found", { status: 404 });
