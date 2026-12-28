@@ -663,7 +663,9 @@ describe("authenticated owner session file adapter", () => {
     const real = join(root, "real-session");
     const linked = join(root, "linked-session");
     await chmod(root, 0o700);
-    await writeFile(real, "A2345678901234567890_session\n", { mode: 0o644 });
+    await writeFile(real, "A2345678901234567890_session\n", { mode: 0o600 });
+    // A restrictive umask must not silently turn the negative fixture into a valid file.
+    await chmod(real, 0o644);
     const pinnedFetchImpl = (() => {
       throw new Error("fetch must not run");
     }) as never;
