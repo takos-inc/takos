@@ -17,6 +17,11 @@ import {
   enqueueFeaturedAppPreinstallJob,
   processFeaturedAppPreinstallJobs,
 } from "../source/featured-apps/featured-app-preinstall-jobs.ts";
+import { readBool } from "../source/featured-apps/featured-app-validation.ts";
+import {
+  type PreinstallCaller,
+  requireOperatorPreinstallAuthority,
+} from "../platform/operator-preinstall-authorization.ts";
 import {
   coreWorkspaceToSpace,
   type SpaceListItem,
@@ -53,8 +58,19 @@ export async function createWorkspace(
     id?: string;
     description?: string;
     installFeaturedApps?: boolean;
+    preinstallCaller?: PreinstallCaller;
   },
 ): Promise<Space> {
+  if (
+    options?.installFeaturedApps &&
+    readBool(env.TAKOS_FEATURED_APPS_PREINSTALL, false)
+  ) {
+    await requireOperatorPreinstallAuthority(
+      env,
+      principalId,
+      options.preinstallCaller,
+    );
+  }
   const workspace = await createWorkerWorkspaceCore(env.DB).create(
     principalId,
     {
@@ -200,6 +216,7 @@ async function enqueuePersonalWorkspaceFeaturedApps(
 export async function getOrCreatePersonalWorkspace(
   env: Env,
   principalId: string,
+  preinstallCaller: PreinstallCaller = {},
 ): Promise<SpaceListItem | null> {
   await ensureDefaultOwnershipWitness(env.DB, principalId);
   const workspace = await createWorkerWorkspaceCore(env.DB).resolve(
@@ -209,6 +226,18 @@ export async function getOrCreatePersonalWorkspace(
   if (!workspace) return null;
 
   const space = coreWorkspaceToSpace(workspace);
+  try {
+    if (!readBool(env.TAKOS_FEATURED_APPS_PREINSTALL, false)) return space;
+    await requireOperatorPreinstallAuthority(
+      env,
+      principalId,
+      preinstallCaller,
+    );
+  } catch {
+    // Personal-space reads remain available to regular users and PATs. Only
+    // the operator's authorized request may enqueue static-token automation.
+    return space;
+  }
   await enqueuePersonalWorkspaceFeaturedApps(env, principalId);
   return space;
 }

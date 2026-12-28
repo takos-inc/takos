@@ -35,10 +35,12 @@ import { getUISidebarItems } from "../../../application/services/platform/ui-ext
 import { resolveRuntimeInterfaceAuthorization } from "../../../application/services/platform/runtime-interface-authorization.ts";
 import { toWorkspaceResponse } from "../../../application/services/identity/response-formatters.ts";
 import { processFeaturedAppPreinstallJobs } from "../../../application/services/source/featured-apps/featured-app-preinstall-jobs.ts";
+import type { PreinstallCaller } from "../../../application/services/platform/operator-preinstall-authorization.ts";
 import { getDb } from "../../../infra/db/index.ts";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { threads } from "../../../infra/db/schema.ts";
 import {
+  AppError,
   AuthenticationError,
   BadRequestError,
   NotFoundError,
@@ -112,6 +114,13 @@ function scheduleFeaturedAppPreinstallTick(
   );
 }
 
+function preinstallCaller(c: Context<AuthenticatedRouteEnv>): PreinstallCaller {
+  return {
+    accountsBearer: c.get("accounts_bearer"),
+    bearerPresented: /^\s*Bearer\s+/iu.test(c.req.header("Authorization") ?? ""),
+  };
+}
+
 export default new Hono<AuthenticatedRouteEnv>()
   .get("/", async (c) => {
     const user = c.get("user");
@@ -121,6 +130,7 @@ export default new Hono<AuthenticatedRouteEnv>()
     const personalWorkspace = await getOrCreatePersonalWorkspace(
       c.env,
       user.id,
+      preinstallCaller(c),
     );
     if (personalWorkspace) {
       if (
@@ -169,11 +179,13 @@ export default new Hono<AuthenticatedRouteEnv>()
             id: body.id,
             description: body.description,
             installFeaturedApps: body.installFeaturedApps ?? false,
+            preinstallCaller: preinstallCaller(c),
           },
         );
 
         return c.json({ space: toWorkspaceResponse(workspace) }, 201);
       } catch (err) {
+        if (err instanceof AppError) throw err;
         const message =
           err instanceof Error ? err.message : "Failed to create space";
         throw new BadRequestError(message);
@@ -182,7 +194,7 @@ export default new Hono<AuthenticatedRouteEnv>()
   )
   .get("/me", async (c) => {
     const user = c.get("user");
-    if (!(await getOrCreatePersonalWorkspace(c.env, user.id))) {
+    if (!(await getOrCreatePersonalWorkspace(c.env, user.id, preinstallCaller(c)))) {
       throw new NotFoundError("Personal space");
     }
     scheduleFeaturedAppPreinstallTick(c, user.id);

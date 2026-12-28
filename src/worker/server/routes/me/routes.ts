@@ -16,6 +16,7 @@ import {
   toWorkspaceResponse,
 } from "../../../application/services/identity/response-formatters.ts";
 import { getOrCreatePersonalWorkspace } from "../../../application/services/identity/spaces.ts";
+import type { PreinstallCaller } from "../../../application/services/platform/operator-preinstall-authorization.ts";
 import privacy from "./privacy.ts";
 
 export default new Hono<{ Bindings: Env; Variables: BaseVariables }>()
@@ -34,9 +35,14 @@ export default new Hono<{ Bindings: Env; Variables: BaseVariables }>()
   })
   .get("/personal-space", async (c) => {
     const user = c.get("user");
+    const caller: PreinstallCaller = {
+      accountsBearer: c.get("accounts_bearer"),
+      bearerPresented: /^\s*Bearer\s+/iu.test(c.req.header("Authorization") ?? ""),
+    };
     const personalSpace = await getOrCreatePersonalWorkspace(
       c.env,
       user.id,
+      caller,
     );
 
     if (!personalSpace) {

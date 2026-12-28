@@ -75,6 +75,12 @@ export type FeaturedAppCatalogEnv = Pick<
   | "TAKOSUMI_ACCOUNTS_INTERNAL_URL"
   | "TAKOSUMI_ACCOUNTS_URL"
   | "TAKOSUMI_ACCOUNTS_TOKEN"
+  | "APP_CAPSULE_ID"
+  | "OIDC_ISSUER_URL"
+  | "OIDC_DISCOVERY_URL"
+  | "OIDC_CLIENT_ID"
+  | "OIDC_CLIENT_SECRET"
+  | "ENCRYPTION_KEY"
 >;
 
 export type FeaturedAppCatalogDefaults = {

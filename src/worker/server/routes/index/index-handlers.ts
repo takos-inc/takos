@@ -11,6 +11,7 @@ import {
   createEmbeddingsService,
   isEmbeddingsAvailable,
 } from "../../../application/services/execution/embeddings.ts";
+import { requireOperatorAiMembership } from "../../../application/services/platform/operator-ai-authorization.ts";
 import type { IndexJobQueueMessage } from "../../../shared/types/index.ts";
 import {
   INDEX_QUEUE_MESSAGE_VERSION,
@@ -33,6 +34,7 @@ import {
 } from "@takos/worker-platform-utils/errors";
 import {
   requireVectorSearch,
+  isVectorSearchAvailable,
   resolveRuntimeCapabilities,
 } from "../../../platform/runtime-capabilities.ts";
 
@@ -112,6 +114,9 @@ export async function handleVectorizeIndex(
   const user = c.get("user");
   const spaceId = c.req.param("spaceId");
   if (!spaceId) throw new BadRequestError("Missing spaceId");
+  if (isVectorSearchAvailable(c.env)) {
+    await requireOperatorAiMembership(c.env, user.id);
+  }
   const access = await checkSpaceAccess(c.env.DB, spaceId, user.id);
   if (!access) {
     throw new NotFoundError("Workspace");
@@ -178,6 +183,9 @@ export async function handleRebuildIndex(c: IndexContext): Promise<Response> {
   const user = c.get("user");
   const spaceId = c.req.param("spaceId");
   if (!spaceId) throw new BadRequestError("Missing spaceId");
+  if (isVectorSearchAvailable(c.env)) {
+    await requireOperatorAiMembership(c.env, user.id);
+  }
   const access = await checkSpaceAccess(c.env.DB, spaceId, user.id);
   if (!access) {
     throw new NotFoundError("Workspace");
@@ -257,6 +265,9 @@ export async function handleIndexFile(
   const user = c.get("user");
   const spaceId = c.req.param("spaceId");
   if (!spaceId) throw new BadRequestError("Missing spaceId");
+  if (isVectorSearchAvailable(c.env)) {
+    await requireOperatorAiMembership(c.env, user.id);
+  }
   const access = await checkSpaceAccess(c.env.DB, spaceId, user.id);
   if (!access) {
     throw new NotFoundError("Workspace");

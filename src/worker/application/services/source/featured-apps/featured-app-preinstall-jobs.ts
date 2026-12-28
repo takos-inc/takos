@@ -37,6 +37,7 @@ import {
   applyInstallableAppCapsule,
   planInstallableAppCapsule,
 } from "../installable-apps/index.ts";
+import { requireOperatorPreinstallAuthority } from "../../platform/operator-preinstall-authorization.ts";
 
 function nextRetryAt(timestamp: string, attempts: number): string {
   const base = Date.parse(timestamp);
@@ -229,6 +230,9 @@ async function preinstallFeaturedAppsForSpaceDetailed(
       "Featured app preinstall requires Capsule install API config",
     );
   }
+  // The persisted job is only an intent. Recheck its originating actor before
+  // using a deployment-wide operator token, including on retries and cron.
+  await requireOperatorPreinstallAuthority(env, params.createdByAccountId);
 
   for (const entry of entries) {
     const entryKey = entry.appId ?? entry.name;

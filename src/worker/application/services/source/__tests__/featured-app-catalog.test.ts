@@ -1,4 +1,4 @@
-import { test } from "bun:test";
+import { afterEach, test } from "bun:test";
 import {
   assert,
   assertEquals,
@@ -13,6 +13,7 @@ import type {
   SqlResultBinding,
 } from "../../../../shared/types/bindings.ts";
 import type { Env } from "../../../../shared/types/index.ts";
+import { operatorPreinstallAuthorizationDeps } from "../../platform/operator-preinstall-authorization.ts";
 import {
   enqueueFeaturedAppPreinstallJob,
   preinstallFeaturedAppsForSpace,
@@ -34,6 +35,43 @@ function makeEnv(overrides: Partial<Env> = {}): Env {
     DB: {} as Env["DB"],
     ...overrides,
   } as Env;
+}
+
+const originalOperatorAuth = { ...operatorPreinstallAuthorizationDeps };
+afterEach(() => Object.assign(operatorPreinstallAuthorizationDeps, originalOperatorAuth));
+
+function authorizeOperatorPreinstall(): void {
+  operatorPreinstallAuthorizationDeps.accountsDelegatedAuthorization = async (input) => {
+    assertEquals(input.access, "write");
+    return {
+      accessToken: "operator-delegation",
+      subjectId: "subject_1",
+      workspaceId: "ws_operator",
+    };
+  };
+  operatorPreinstallAuthorizationDeps.fetch = async (_input, init) => {
+    assertEquals(new Headers(init.headers).get("authorization"), "Bearer operator-delegation");
+    return Response.json({
+      sub: "subject_1",
+      takosumi: {
+        capsule_id: "cap-takos",
+        workspace_id: "ws_operator",
+        role: "owner",
+      },
+      workspace_memberships: ["ws_operator"],
+    });
+  };
+}
+
+function operatorEnv(overrides: Partial<Env>): Env {
+  return makeEnv({
+    APP_CAPSULE_ID: "cap-takos",
+    OIDC_ISSUER_URL: "https://accounts.test",
+    OIDC_CLIENT_ID: "takos",
+    ENCRYPTION_KEY: "test-key",
+    TAKOS_FEATURED_APP_INSTALL_SUBJECT: "subject_1",
+    ...overrides,
+  });
 }
 
 function isFeaturedAppCatalogConfigTable(table: unknown): boolean {
@@ -1420,6 +1458,7 @@ test("processFeaturedAppPreinstallJobs pauses queued jobs when preinstall is dis
 });
 
 test("processFeaturedAppPreinstallJobs applies featured apps through Capsule install when configured", async () => {
+  authorizeOperatorPreinstall();
   const originalGetDb = featuredAppCatalogDeps.getDb;
   const originalFetch = featuredAppCatalogDeps.fetch;
   clearFeaturedAppCatalogCache();
@@ -1507,7 +1546,7 @@ test("processFeaturedAppPreinstallJobs applies featured apps through Capsule ins
 
   try {
     const summary = await processFeaturedAppPreinstallJobs(
-      makeEnv({
+      operatorEnv({
         TAKOS_FEATURED_APPS_PREINSTALL: "true",
         TAKOS_FEATURED_APP_INSTALL_URL: "https://installer.internal/control",
         TAKOS_FEATURED_APP_INSTALL_TOKEN: "install-token",
@@ -1815,6 +1854,7 @@ test("preinstallFeaturedAppsForSpace requires Capsule install config", async () 
 });
 
 test("preinstallFeaturedAppsForSpace applies explicitly opted-in apps through Capsule install when configured", async () => {
+  authorizeOperatorPreinstall();
   const originalGetDb = featuredAppCatalogDeps.getDb;
   const originalFetch = featuredAppCatalogDeps.fetch;
   clearFeaturedAppCatalogCache();
@@ -1850,7 +1890,7 @@ test("preinstallFeaturedAppsForSpace applies explicitly opted-in apps through Ca
 
   try {
     const installed = await preinstallFeaturedAppsForSpace(
-      makeEnv({
+      operatorEnv({
         TAKOS_FEATURED_APPS_PREINSTALL: "true",
         TAKOS_FEATURED_APP_CATALOG_JSON: JSON.stringify([
           {

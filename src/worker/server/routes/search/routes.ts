@@ -13,6 +13,8 @@ import {
 import { CacheTags, CacheTTL } from "../../middleware/cache.ts";
 import { computeSHA256 } from "../../../shared/utils/hash.ts";
 import { logError } from "../../../shared/utils/logger.ts";
+import { isVectorSearchAvailable } from "../../../platform/runtime-capabilities.ts";
+import { requireOperatorAiMembership } from "../../../application/services/platform/operator-ai-authorization.ts";
 
 type SearchContext = Context<SpaceAccessRouteEnv>;
 const search = new Hono<SpaceAccessRouteEnv>();
@@ -141,6 +143,15 @@ search.post("/spaces/:spaceId/search", spaceAccess(), async (c) => {
   if (!body) throw new BadRequestError("Invalid JSON body");
   if (!body.query || body.query.trim().length === 0) {
     throw new BadRequestError("Query is required");
+  }
+  // Check current membership before cache lookup as well as live inference.
+  // Filename/content searches remain usable without operator-funded AI.
+  const effectiveSearchType = body.type || "all";
+  if (
+    (effectiveSearchType === "all" || effectiveSearchType === "semantic") &&
+    isVectorSearchAvailable(c.env)
+  ) {
+    await requireOperatorAiMembership(c.env, user.id);
   }
 
   return resolveCachedSearchResponse(c, {

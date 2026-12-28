@@ -6,6 +6,8 @@ import * as schema from "../../../../infra/db/schema.ts";
 import type { Env } from "../../../../shared/types/env.ts";
 import type { BaseVariables } from "../../../../server/routes/route-auth.ts";
 import agentTasks from "../../../../server/routes/agent-tasks/routes.ts";
+import indexRoutes from "../../../../server/routes/index/routes.ts";
+import searchRoutes from "../../../../server/routes/search/routes.ts";
 import { indexThreadContext } from "../../agent/thread-context.ts";
 import { handleThreadContext } from "../../../../runtime/indexer/handlers.ts";
 import {
@@ -85,6 +87,132 @@ test("task planning rejects ordinary actors before using operator keys", async (
   const response = await app.request("/agent-tasks/task/plan", { method: "POST" }, { ...env, DB: {} } as Env);
   expect(response.status).toBe(403);
   expect(seen).toEqual(["requesting-user"]);
+});
+
+test("index mutations refuse non-members before queueing operator-funded embeddings", async () => {
+  const seen: string[] = [];
+  claimsResponse({ takosumi: { capsule_id: "cap-takos" } }, seen);
+  let aiCalls = 0;
+  let queued = 0;
+  const app = new Hono<{ Bindings: Env; Variables: BaseVariables }>();
+  app.use("*", async (c, next) => {
+    c.set("user", { id: "requesting-user" } as never);
+    await next();
+  });
+  app.onError((error, c) =>
+    c.json({}, "statusCode" in error && error.statusCode === 403 ? 403 : 500));
+  app.route("/", indexRoutes);
+  const bindings = {
+    ...env,
+    DB: {},
+    AI: { run: async () => { aiCalls++; return { data: [[0.1]] }; } },
+    VECTORIZE: { query: async () => ({ matches: [] }) },
+    INDEX_QUEUE: { send: async () => { queued++; } },
+  } as unknown as Env;
+  for (const [path, body] of [
+    ["/spaces/space-1/index/vectorize", "{}"],
+    ["/spaces/space-1/index/rebuild", "{}"],
+    ["/spaces/space-1/index/file", '{"path":"a.ts"}'],
+  ]) {
+    const response = await app.request(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+    }, bindings);
+    expect(response.status).toBe(403);
+  }
+  const nodeResponse = await app.request("/spaces/space-1/index/vectorize", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  }, { ...bindings, AI: undefined });
+  expect(nodeResponse.status).toBe(403);
+  expect(seen).toEqual([
+    "requesting-user",
+    "requesting-user",
+    "requesting-user",
+    "requesting-user",
+  ]);
+  expect(aiCalls).toBe(0);
+  expect(queued).toBe(0);
+});
+
+test("semantic search checks current membership while text-only search remains available", async () => {
+  const client = createClient({ url: ":memory:" });
+  try {
+    await client.executeMultiple(`
+      CREATE TABLE accounts (
+        id TEXT PRIMARY KEY, type TEXT NOT NULL, status TEXT NOT NULL,
+        name TEXT NOT NULL, slug TEXT NOT NULL, description TEXT,
+        owner_account_id TEXT, security_posture TEXT NOT NULL,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+      );
+      CREATE TABLE account_memberships (
+        id TEXT PRIMARY KEY, account_id TEXT NOT NULL, member_id TEXT NOT NULL,
+        role TEXT NOT NULL, status TEXT NOT NULL,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+      );
+      INSERT INTO accounts VALUES
+        ('actor', 'user', 'active', 'Actor', 'actor', NULL, NULL, 'standard', 't0', 't0'),
+        ('space-1', 'team', 'active', 'Space', 'space-1', NULL, 'actor', 'standard', 't0', 't0');
+      INSERT INTO account_memberships VALUES
+        ('membership-1', 'space-1', 'actor', 'owner', 'active', 't0', 't0');
+    `);
+    let aiCalls = 0;
+    const bindings = {
+      ...env,
+      DB: drizzle(client, { schema }),
+      AI: { run: async () => { aiCalls++; return { data: [[0.1]] }; } },
+      VECTORIZE: { query: async () => ({ matches: [] }) },
+    } as unknown as Env;
+    const app = new Hono<{ Bindings: Env; Variables: BaseVariables }>();
+    app.use("*", async (c, next) => {
+      c.set("user", { id: "actor" } as never);
+      await next();
+    });
+    app.onError((error, c) =>
+      c.json({}, "statusCode" in error && error.statusCode === 403 ? 403 : 500));
+    app.route("/", searchRoutes);
+    const seen: string[] = [];
+    claimsResponse({ takosumi: { capsule_id: "cap-takos" } }, seen);
+    for (const body of [
+      { query: "test", type: "semantic" },
+      { query: "test" },
+      { query: "test", type: null },
+      { query: "test", type: "" },
+    ]) {
+      const response = await app.request("/spaces/space-1/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }, bindings);
+      expect(response.status).toBe(403);
+    }
+    const nodeResponse = await app.request("/spaces/space-1/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: "test", type: "semantic" }),
+    }, { ...bindings, AI: undefined });
+    expect(nodeResponse.status).toBe(403);
+    expect(aiCalls).toBe(0);
+    const textResponse = await app.request("/spaces/space-1/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: "test", type: "content" }),
+    }, bindings);
+    expect(textResponse.status).toBe(200);
+    expect(aiCalls).toBe(0);
+    claimsResponse({ takosumi: { capsule_id: "cap-takos", app_role: "member" } }, seen);
+    const semanticResponse = await app.request("/spaces/space-1/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: "allowed", type: "semantic" }),
+    }, bindings);
+    expect(semanticResponse.status).toBe(200);
+    expect(aiCalls).toBe(1);
+  } finally {
+    client.close();
+  }
 });
 
 const sourceKey = `agent-complete:${"a".repeat(64)}`;
