@@ -18,12 +18,16 @@ class MemoryWorkspacePersistence implements WorkspacePersistence {
   }
 
   async isWorkspaceIdAvailable(id: string): Promise<boolean> {
-    return !Array.from(this.#rows.values()).flat().some((row) => row.id === id);
+    if (id === "me") return false;
+    return !Array.from(this.#rows.values()).flat().some((row) =>
+      row.id === id || row.slug === id
+    );
   }
 
   async isWorkspaceSlugAvailable(slug: string): Promise<boolean> {
+    if (slug === "me") return false;
     return !Array.from(this.#rows.values()).flat().some((row) =>
-      row.slug === slug
+      row.slug === slug || row.id === slug
     );
   }
 
@@ -50,6 +54,15 @@ class MemoryWorkspacePersistence implements WorkspacePersistence {
     return (this.#rows.get(principalId) ?? []).find((row) =>
       (idOrSlug === "me" && row.isDefault) || row.id === idOrSlug ||
       row.slug === idOrSlug
+    ) ?? null;
+  }
+
+  async resolveByIdForPrincipal(
+    principalId: string,
+    workspaceId: string,
+  ): Promise<Workspace | null> {
+    return (this.#rows.get(principalId) ?? []).find((row) =>
+      row.id === workspaceId
     ) ?? null;
   }
 

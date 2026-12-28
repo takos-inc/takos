@@ -63,6 +63,7 @@ services:
       start_period: 30s
     environment:
       PORT: "${TAKOS_WORKER_PORT:-8787}"
+      TAKOS_LISTEN_HOST: "0.0.0.0"
       TAKOS_WORKER_URL: "${TAKOS_WORKER_URL:-http://localhost:8787}"
       TAKOSUMI_INTERNAL_URL: "http://takosumi:${TAKOSUMI_PORT:-8788}"
       TAKOS_AGENT_START_TOKEN: "${TAKOS_AGENT_START_TOKEN:-local-agent-start-token}"

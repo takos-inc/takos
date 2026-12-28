@@ -32,4 +32,17 @@ test("expandTakosumiAccountsPatScopes maps admin bucket to all API scopes", () =
   assertEquals(scopes.includes("agents:execute"), true);
   assertEquals(scopes.includes("mcp:invoke"), true);
   assertEquals(scopes.includes("mcp:manage"), true);
+  assertEquals(scopes.includes("capsules:read"), false);
+  assertEquals(scopes.includes("capsules:write"), false);
+});
+
+test("expandTakosumiAccountsPatScopes does not auto-expand capsules scopes from read/write/admin", () => {
+  for (const shorthand of ["read", "write", "admin"]) {
+    const expanded = expandTakosumiAccountsPatScopes([shorthand]);
+    assertEquals(expanded.includes("capsules:read"), false);
+    assertEquals(expanded.includes("capsules:write"), false);
+  }
+  const explicit = expandTakosumiAccountsPatScopes(["capsules:read", "capsules:write"]);
+  assertEquals(explicit.includes("capsules:read"), true);
+  assertEquals(explicit.includes("capsules:write"), true);
 });

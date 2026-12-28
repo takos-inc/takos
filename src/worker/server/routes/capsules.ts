@@ -306,6 +306,15 @@ async function resolveAccountsCaller(
       }),
     };
   }
+  // Defense-in-depth: a request authenticated via OAuth/Bearer token must never
+  // fall back to the user's stored interactive browser OIDC delegation.
+  const oauth = (c.get as (key: string) => unknown)("oauth");
+  const inboundBearer = bearerToken(c.req.header("Authorization"));
+  if (oauth || (inboundBearer && !inboundBearer.startsWith("sess_"))) {
+    throw new AuthenticationError(
+      "Takosumi Accounts bearer authorization is required",
+    );
+  }
   const user = c.get("user");
   const issuer = readString(c.env.OIDC_ISSUER_URL);
   const clientId = readString(c.env.OIDC_CLIENT_ID);

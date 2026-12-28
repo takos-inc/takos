@@ -15,9 +15,14 @@ import {
 import { loadMcpTools } from "./mcp-tools.ts";
 import type { RuntimeMcpInterfaceConfig } from "./mcp-tools.ts";
 import { logWarn } from "../../shared/utils/logger.ts";
+import {
+  isToolPermittedByAllowlist,
+  parseToolAllowlist,
+} from "./tool-permission.ts";
 
 export interface ToolResolverOptions {
   disabledCustomTools?: string[];
+  allowedTools?: ReadonlySet<string> | null;
   mcpExposureContext?: {
     /** Historical tool tier; not Workspace membership authority. */
     toolPolicyTier?: LegacyToolPolicyTier;
@@ -30,6 +35,7 @@ export class ToolResolver {
   private mcpTools: Map<string, RegisteredTool> = new Map();
   private initialized = false;
   private disabledCustomTools: Set<string>;
+  private allowedTools: ReadonlySet<string> | null;
   private _mcpFailedServers: string[] = [];
   private mcpExposureContext?: ToolResolverOptions["mcpExposureContext"];
   private runtimeMcpInterfaces?: ToolResolverOptions["runtimeMcpInterfaces"];
@@ -41,12 +47,19 @@ export class ToolResolver {
     options?: ToolResolverOptions,
   ) {
     this.disabledCustomTools = new Set(options?.disabledCustomTools || []);
+    this.allowedTools = options?.allowedTools !== undefined
+      ? options.allowedTools
+      : parseToolAllowlist(env?.TAKOS_AGENT_TOOL_ALLOWLIST);
     this.mcpExposureContext = options?.mcpExposureContext;
     this.runtimeMcpInterfaces = options?.runtimeMcpInterfaces;
   }
 
+  private isToolAllowed(name: string): boolean {
+    return isToolPermittedByAllowlist(name, this.allowedTools);
+  }
+
   private isCustomToolEnabled(name: string): boolean {
-    return !this.disabledCustomTools.has(name);
+    return !this.disabledCustomTools.has(name) && this.isToolAllowed(name);
   }
 
   async init(): Promise<void> {
@@ -81,7 +94,7 @@ export class ToolResolver {
     const addedNames = new Set(tools.map((t) => t.name));
 
     for (const [name, tool] of this.mcpTools) {
-      if (!addedNames.has(name)) {
+      if (!addedNames.has(name) && this.isToolAllowed(name)) {
         tools.push(tool.definition);
         addedNames.add(name);
       }
@@ -95,6 +108,10 @@ export class ToolResolver {
       logWarn(`Invalid tool name format: ${name}`, {
         module: "tools/resolver",
       });
+      return undefined;
+    }
+
+    if (!this.isToolAllowed(name)) {
       return undefined;
     }
 
@@ -115,6 +132,9 @@ export class ToolResolver {
   }
 
   exists(name: string): boolean {
+    if (!this.isToolAllowed(name)) {
+      return false;
+    }
     return (isCustomTool(name) && this.isCustomToolEnabled(name)) ||
       this.mcpTools.has(name);
   }

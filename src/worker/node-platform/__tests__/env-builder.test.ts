@@ -36,6 +36,7 @@ test("self-hosted production fails closed without a durable SessionDO backend", 
       PLATFORM_PUBLIC_KEY: "production-public-key",
       ENCRYPTION_KEY: "production-encryption-key",
       TAKOS_AGENT_START_TOKEN: "production-agent-start-token",
+      TAKOS_INTERNAL_API_SECRET: "production-internal-api-secret",
       TAKOS_LOCAL_DATA_DIR: dataDir,
     });
 
@@ -50,6 +51,49 @@ test("self-hosted production fails closed without a durable SessionDO backend", 
     expect(`${stdout}${stderr}`).toContain(
       "Node SessionDO requires a durable backend in production; process-memory state is development-only",
     );
+  } finally {
+    await rm(dataDir, { recursive: true, force: true });
+  }
+}, 30_000);
+
+test("self-hosted production fails closed when TAKOS_INTERNAL_API_SECRET is unset", async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), "takos-node-env-builder-secret-"));
+  try {
+    const moduleUrl = pathToFileURL(
+      resolve(import.meta.dir, "../env-builder.ts"),
+    ).href;
+    const childSource = `
+      const { createNodeWebEnv, disposeNodePlatformState } = await import(${JSON.stringify(moduleUrl)});
+      try {
+        await createNodeWebEnv();
+      } finally {
+        await disposeNodePlatformState({ clearData: true });
+      }
+    `;
+    const childEnv = { ...process.env };
+    delete childEnv.TAKOS_INTERNAL_API_SECRET;
+    Object.assign(childEnv, {
+      ADMIN_DOMAIN: "takos.example",
+      TENANT_BASE_DOMAIN: "tenant.example",
+      ENVIRONMENT: "production",
+      OIDC_ISSUER_URL: "https://accounts.example",
+      OIDC_CLIENT_ID: "takos-public-client",
+      PLATFORM_PRIVATE_KEY: "production-private-key",
+      PLATFORM_PUBLIC_KEY: "production-public-key",
+      ENCRYPTION_KEY: "production-encryption-key",
+      TAKOS_AGENT_START_TOKEN: "production-agent-start-token",
+      TAKOS_LOCAL_DATA_DIR: dataDir,
+    });
+
+    const result = Bun.spawnSync(["bun", "-e", childSource], {
+      env: childEnv,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const stdout = result.stdout.toString();
+    const stderr = result.stderr.toString();
+    expect(result.exitCode, `${stdout}${stderr}`).not.toBe(0);
+    expect(`${stdout}${stderr}`).toContain("TAKOS_INTERNAL_API_SECRET");
   } finally {
     await rm(dataDir, { recursive: true, force: true });
   }

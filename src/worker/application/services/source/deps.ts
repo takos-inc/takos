@@ -12,7 +12,10 @@ import {
   logWarn as realLogWarn,
 } from "../../../shared/utils/logger.ts";
 import { validatePathSegment as realValidatePathSegment } from "../../../shared/utils/path-validation.ts";
-import { checkSpaceAccess as realCheckSpaceAccess } from "../identity/space-access.ts";
+import {
+  checkSpaceAccess as realCheckSpaceAccess,
+  checkSpaceAccessById as realCheckSpaceAccessById,
+} from "../identity/space-access.ts";
 import * as gitStore from "../takos-git/index.ts";
 
 export const sourceServiceDeps = {
@@ -25,5 +28,6 @@ export const sourceServiceDeps = {
   logWarn: realLogWarn,
   validatePathSegment: realValidatePathSegment,
   checkSpaceAccess: realCheckSpaceAccess,
+  checkSpaceAccessById: realCheckSpaceAccessById,
   gitStore,
 };

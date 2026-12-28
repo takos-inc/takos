@@ -15,6 +15,7 @@ import {
 } from "../../../application/services/space-storage/index.ts";
 import type { StorageFileResponse } from "../../../application/services/space-storage/index.ts";
 import {
+  AuthenticationError,
   BadRequestError,
   NotFoundError,
 } from "@takos/worker-platform-utils/errors";
@@ -104,10 +105,22 @@ const app = new Hono<SpaceAccessRouteEnv>()
         : undefined;
       const normalizedMime = mime?.toLowerCase();
 
+      const accountsBearer = c.get("accounts_bearer");
+      const oauth = (c.get as (key: string) => unknown)("oauth");
+      if (
+        !accountsBearer &&
+        (oauth || c.req.header("Authorization")?.startsWith("Bearer "))
+      ) {
+        throw new AuthenticationError(
+          "Takosumi runtime Interface requires workspace-bound authorization",
+        );
+      }
+
       const authorization =
         await storageManagementRouteDeps.resolveRuntimeInterfaceAuthorization(
           c.env,
           c.get("user").id,
+          accountsBearer,
         );
       const projected = (
         await storageManagementRouteDeps.fetchAuthorizedRuntimeInterfaces(

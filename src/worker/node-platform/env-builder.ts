@@ -378,6 +378,10 @@ function assertSelfHostedProductionConfig(config: BaseConfig): void {
     config.TAKOS_AGENT_START_TOKEN,
     LOCAL_DEV_DEFAULTS.TAKOS_AGENT_START_TOKEN,
   );
+  requireExplicit(
+    "TAKOS_INTERNAL_API_SECRET",
+    config.TAKOS_INTERNAL_API_SECRET,
+  );
 
   if (invalid.length > 0) {
     throw new Error(

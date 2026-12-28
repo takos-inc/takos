@@ -8,6 +8,7 @@ export type NodeFetchHandler = (
 ) => Response | Promise<Response>;
 export type FetchServerOptions = {
   port: number;
+  host?: string;
   fetch: NodeFetchHandler;
   onListen?: () => void;
 };
@@ -96,6 +97,7 @@ export function startNodeFetchServer(
     }
   });
 
-  server.listen(options.port, options.onListen);
+  const host = options.host?.trim() || "127.0.0.1";
+  server.listen(options.port, host, options.onListen);
   return server;
 }
