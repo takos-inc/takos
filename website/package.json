@@ -27,6 +27,15 @@
     "h3": "1.15.11",
     "nanoid": "3.3.18",
     "postcss": "8.5.23",
+    "@mapbox/node-pre-gyp": {
+      "tar": "8.2.3"
+    },
+    "babel-plugin-jsx-dom-expressions": {
+      "parse5": "8.1.1"
+    },
+    "readdir-glob": {
+      "minimatch": "11.0.12"
+    },
     "vinxi": {
       "vite": "6.4.6",
       "esbuild": "0.28.1"
