@@ -29,6 +29,7 @@ import {
 import { runScheduledFamilyMaintenance } from "./application/services/maintenance/scheduled-cron.ts";
 import { optionalAuth, requireAuth } from "./server/middleware/auth.ts";
 import { staticAssetsMiddleware } from "./server/middleware/static-assets.ts";
+import { protectSessionWrites } from "./server/middleware/session-origin.ts";
 import {
   isAllowedOrigin,
   isSelfHostInternalHostname,
@@ -289,6 +290,10 @@ app.all("/api/internal/v1/agent-control/*", async (c) => {
 // ============================================================================
 // Public Routes (no auth required)
 // ============================================================================
+
+// Internal agent callbacks above have their own authentication boundary.
+app.use("/api/*", protectSessionWrites);
+app.use("/auth/*", protectSessionWrites);
 
 // Auth routes (public) — rate-limited login/callback/cli
 {
