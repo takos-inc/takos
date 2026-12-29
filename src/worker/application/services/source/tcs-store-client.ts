@@ -277,8 +277,13 @@ async function readStorePage(
   for (const item of value.items) {
     try {
       const parsed = parseListing(item, origin);
+      if (parsed.invalidModulePath) {
+        // Do not let an invalid explicit module hint become an implicit root
+        // candidate downstream, or shadow a later valid root listing.
+        invalidModulePaths += 1;
+        continue;
+      }
       items.push(parsed.item);
-      if (parsed.invalidModulePath) invalidModulePaths += 1;
     } catch {
       invalidListings += 1;
     }

@@ -112,6 +112,36 @@ test("TCS discovery follows nextCursor and preserves same-Git different-module c
   expect(result.partial).toBe(false);
 });
 
+test("TCS discovery does not let an invalid module path shadow a later root listing", async () => {
+  const requests: Request[] = [];
+  const git = "https://github.com/takos-inc/takos";
+  const result = await listTcsStoreListings(
+    {},
+    { limit: 10 },
+    async (input, init) => {
+      requests.push(new Request(input, init));
+      if (requests.length === 1) {
+        return response([
+          listing("tako", "invalid-module", git, "../deploy"),
+          listing("tako", "edge-worker", git, "deploy/takoform-edge-v2"),
+        ], "root-candidate-page");
+      }
+      return response([listing("tako", "root-module", git, ".")]);
+    },
+  );
+
+  expect(requests).toHaveLength(2);
+  expect(result.items.map((item) => [item.slug, item.source.path])).toEqual([
+    ["edge-worker", "deploy/takoform-edge-v2"],
+    ["root-module", undefined],
+  ]);
+  expect(result.partial).toBe(true);
+  expect(result.hasMore).toBe(true);
+  expect(result.warnings).toContain(
+    "capsule store contained invalid module paths: https://store.takosumi.com",
+  );
+});
+
 test("TCS discovery continues beyond the first 100 updated entries", async () => {
   const requests: Request[] = [];
   const allPages = [
@@ -237,7 +267,6 @@ test("TCS discovery skips malformed scoped listings and drops unsafe module hint
 
   expect(result.items.map((item) => [item.slug, item.source.path])).toEqual([
     ["safe-module", "deploy/takoform-edge-v2"],
-    ["unsafe-module", undefined],
     ["root-module", undefined],
   ]);
   expect(result.items.some((item) => "ref" in item.source)).toBe(false);
