@@ -34,7 +34,7 @@
       "parse5": "8.1.1"
     },
     "readdir-glob": {
-      "minimatch": "11.0.12"
+      "minimatch": "11.0.25"
     },
     "vinxi": {
       "vite": "6.4.6",
