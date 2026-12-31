@@ -75,6 +75,33 @@ function readWriteScope(
   ];
 }
 
+/**
+ * Bearer policy for account and notification routes. `profile` is an identity
+ * scope that read-only tokens also carry, so it only opens the caller's own
+ * profile. Workspace-derived data and its writes use the `spaces:*` scopes.
+ * A method or path missing here (privacy, account settings, profile edits,
+ * logout) is available to a browser session only.
+ */
+const ACCOUNT_ROUTE_SCOPES: ReadonlyMap<string, ApiBearerScopeName> = new Map([
+  ["GET /me", "profile"],
+  ["GET /me/settings", "profile"],
+  // Creates the personal Workspace on first use, like GET /spaces/me.
+  ["GET /me/personal-space", "spaces:read"],
+  ["GET /auth/me", "profile"],
+  ["GET /notifications", "spaces:read"],
+  ["GET /notifications/unread-count", "spaces:read"],
+  ["GET /notifications/preferences", "spaces:read"],
+  ["GET /notifications/settings", "spaces:read"],
+  ["GET /notifications/ws", "spaces:read"],
+  ["GET /notifications/sse", "spaces:read"],
+  ["POST /notifications/pushers", "spaces:write"],
+  ["DELETE /notifications/pushers", "spaces:write"],
+  ["PATCH /notifications/read-all", "spaces:write"],
+  ["PATCH /notifications/:id/read", "spaces:write"],
+  ["PATCH /notifications/preferences", "spaces:write"],
+  ["PATCH /notifications/settings", "spaces:write"],
+]);
+
 type ApiRouteScopePolicy =
   | { kind: "scopes"; scopes: ApiBearerScopeName[] }
   | { kind: "route-scoped" }
@@ -149,7 +176,14 @@ function requiredApiScopesForRequest(
     pathMatches(pathname, "/auth") ||
     pathMatches(pathname, "/notifications")
   ) {
-    return { kind: "scopes", scopes: ["profile"] };
+    const route = pathname.replace(
+      /^\/notifications\/[^/]+\/read$/,
+      "/notifications/:id/read",
+    );
+    const scope = ACCOUNT_ROUTE_SCOPES.get(
+      `${c.req.method.toUpperCase()} ${route}`,
+    );
+    return scope ? { kind: "scopes", scopes: [scope] } : { kind: "unmapped" };
   }
 
   // Storage has per-route files:read/files:write checks in the storage router.

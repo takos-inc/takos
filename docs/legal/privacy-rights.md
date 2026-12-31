@@ -7,7 +7,7 @@
 
 ## Data Subject Rights Handler
 
-Authenticated users can exercise privacy rights directly through Takos APIs:
+Signed-in users can exercise privacy rights directly through Takos APIs. These endpoints require a browser session and reject Bearer access tokens, so a leaked or delegated token cannot export data or delete the account:
 
 | Right | Endpoint | Behavior |
 | --- | --- | --- |

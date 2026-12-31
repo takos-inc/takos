@@ -549,7 +549,7 @@ test("percent-encoded API paths cannot bypass OAuth bearer scope enforcement", a
     }> = [
       {
         method: "GET",
-        url: "https://takos.jp/api/%6de/privacy/export",
+        url: "https://takos.jp/api/%6de/settings",
         expectedScope: "profile",
       },
       {
@@ -753,5 +753,194 @@ test("capsule endpoints require capsules:read / capsules:write rather than space
     });
   } finally {
     restoreOauthAuthDeps();
+  }
+});
+
+// Every handler mounted under /me, /auth and /notifications, with the scope a
+// bearer token needs. `null` means browser session only. A new route in these
+// families must be added here and to the router policy; until then it is denied.
+const ACCOUNT_ROUTE_POLICY: Record<string, string | null> = {
+  "GET /me": "profile",
+  "GET /me/settings": "profile",
+  "PATCH /me/settings": null,
+  "GET /me/personal-space": "spaces:read",
+  "GET /me/privacy": null,
+  "GET /me/privacy/access": null,
+  "GET /me/privacy/export": null,
+  "POST /me/privacy/deletion-requests": null,
+  "GET /auth/me": "profile",
+  "PATCH /auth/profile": null,
+  "POST /auth/logout": null,
+  "GET /notifications": "spaces:read",
+  "GET /notifications/unread-count": "spaces:read",
+  "GET /notifications/preferences": "spaces:read",
+  "GET /notifications/settings": "spaces:read",
+  "GET /notifications/ws": "spaces:read",
+  "GET /notifications/sse": "spaces:read",
+  "POST /notifications/pushers": "spaces:write",
+  "DELETE /notifications/pushers": "spaces:write",
+  "PATCH /notifications/read-all": "spaces:write",
+  "PATCH /notifications/:id/read": "spaces:write",
+  "PATCH /notifications/preferences": "spaces:write",
+  "PATCH /notifications/settings": "spaces:write",
+};
+
+const SESSION_ONLY_MESSAGE = "Route is not authorized for bearer token access";
+
+/** Returns the 403 message, or null when the request got past authorization. */
+async function bearerDenial(
+  scopes: string[],
+  method: string,
+  path: string,
+): Promise<string | null> {
+  oauthAuthDeps.resolveSelfIssuedBearer = (async () => ({
+    kind: "ok" as const,
+    user: resolvedUser,
+    userId: "user-1",
+    subject: "acct_subject",
+    scopes,
+  })) as typeof oauthAuthDeps.resolveSelfIssuedBearer;
+  oauthAuthDeps.getCachedUser = (
+    async () => resolvedUser
+  ) as typeof oauthAuthDeps.getCachedUser;
+  try {
+    const hasBody = method !== "GET" && method !== "HEAD";
+    let response: Response;
+    try {
+      response = await createApp().fetch(
+        new Request(`https://takos.jp/api${path}`, {
+          method,
+          headers: {
+            Authorization: "Bearer takpat_account_routes",
+            ...(hasBody ? { "Content-Type": "application/json" } : {}),
+          },
+          ...(hasBody ? { body: "{}" } : {}),
+        }),
+        createEnv(),
+        {} as ExecutionContext,
+      );
+    } catch {
+      // The handler ran and hit the empty mock database.
+      return null;
+    }
+    if (response.status !== 403) return null;
+    // A HEAD response has no body to read.
+    if (method === "HEAD") return SESSION_ONLY_MESSAGE;
+    return ((await response.json()) as { error: { message: string } }).error
+      .message;
+  } finally {
+    restoreOauthAuthDeps();
+  }
+}
+
+test("account and notification routes all have an explicit bearer policy", () => {
+  const router = createApiRouter({
+    requireAuth: defaultRequireAuth,
+    optionalAuth: defaultRequireAuth,
+  });
+  const mounted = new Set(
+    router.routes
+      .filter((route) =>
+        route.method !== "ALL" &&
+        /^\/(?:me|auth|notifications)(?:\/|$)/.test(route.path)
+      )
+      .map((route) => `${route.method} ${route.path.replace(/\/$/, "")}`),
+  );
+  assertEquals(
+    [...mounted].sort(),
+    Object.keys(ACCOUNT_ROUTE_POLICY).sort(),
+  );
+});
+
+test("identity-only and read-only bearers cannot write or export account data", async () => {
+  const tokens: Array<{ scopes: string[]; grants: string[] }> = [
+    { scopes: ["profile"], grants: ["profile"] },
+    { scopes: ["read"], grants: ["profile", "spaces:read"] },
+    { scopes: ["write"], grants: ["profile", "spaces:read", "spaces:write"] },
+    { scopes: ["admin"], grants: ["profile", "spaces:read", "spaces:write"] },
+    // Scopes requested by the Takos mobile app.
+    {
+      scopes: [
+        "openid", "profile", "email", "offline_access", "capsules:read",
+        "capsules:write", "spaces:read", "spaces:write", "threads:read",
+        "threads:write", "runs:read", "runs:write", "agents:execute",
+        "memories:read", "memories:write",
+      ],
+      grants: ["profile", "spaces:read", "spaces:write"],
+    },
+    { scopes: ["threads:read", "threads:write"], grants: [] },
+  ];
+  const wrong: string[] = [];
+  for (const token of tokens) {
+    for (const [route, scope] of Object.entries(ACCOUNT_ROUTE_POLICY)) {
+      const [method, path] = route.split(" ") as [string, string];
+      const actual = await bearerDenial(
+        token.scopes,
+        method,
+        path.replace(":id", "notification_1"),
+      );
+      const expected = scope === null
+        ? SESSION_ONLY_MESSAGE
+        : token.grants.includes(scope)
+        ? null
+        : `Required scopes: ${scope}`;
+      if (actual !== expected) {
+        wrong.push(`[${token.scopes.join(" ")}] ${route}: ${actual}`);
+      }
+    }
+  }
+  assertEquals(wrong, []);
+});
+
+test("unlisted account methods, paths and encodings are denied to bearers", async () => {
+  for (
+    const [method, path] of [
+      ["GET", "/%6de/privacy/export"],
+      ["GET", "/me/privacy/%65xport"],
+      ["POST", "/%6de/privacy/deletion-requests"],
+      ["GET", "/me/privacy/"],
+      ["HEAD", "/me/privacy/export"],
+      ["DELETE", "/me"],
+      ["PUT", "/me/settings"],
+      ["GET", "/me/future-route"],
+      ["POST", "/auth/setup-password"],
+      ["POST", "/notifications"],
+      ["DELETE", "/notifications/notification_1"],
+      ["GET", "/notifications/notification_1/read/extra"],
+    ] as const
+  ) {
+    assertEquals(
+      await bearerDenial(["admin"], method, path) ??
+        `${method} ${path} was authorized`,
+      SESSION_ONLY_MESSAGE,
+    );
+  }
+});
+
+test("browser sessions keep the session-only account routes", async () => {
+  for (const [route, scope] of Object.entries(ACCOUNT_ROUTE_POLICY)) {
+    if (scope !== null) continue;
+    const [method, path] = route.split(" ") as [string, string];
+    let authenticated = false;
+    const hasBody = method !== "GET";
+    const app = createApp(async (c, next) => {
+      authenticated = true;
+      c.set("user", resolvedUser);
+      await next();
+    });
+    const status = await Promise.resolve(app.fetch(
+      new Request(`https://takos.jp/api${path}`, {
+        method,
+        headers: {
+          Cookie: `${SESSION_COOKIE_NAME}=${SESSION_ID}`,
+          ...(hasBody ? { "Content-Type": "application/json" } : {}),
+        },
+        ...(hasBody ? { body: "{}" } : {}),
+      }),
+      createEnv(),
+      {} as ExecutionContext,
+    )).then((response) => response.status, () => 500);
+    assertEquals(authenticated, true);
+    assertEquals([401, 403].includes(status), false, `${route}: ${status}`);
   }
 });

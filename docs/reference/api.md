@@ -6,6 +6,15 @@ Takos is an authenticated workspace API and OAuth resource server. External iden
 
 All `/api/*` endpoints accept either a browser session cookie (`__Host-tp_session` over HTTPS) or an OAuth Bearer access token validated against `${OIDC_ISSUER_URL}/oauth/userinfo` with route-level scopes (`spaces:read`, `spaces:write`, `threads:read`, `threads:write`, `runs:read`, `runs:write`, `mcp:manage`, `mcp:invoke`).
 
+Account and notification routes accept a Bearer token only as follows. Any other method or path under `/api/me`, `/api/auth`, and `/api/notifications` returns HTTP 403 to a Bearer token.
+
+| Routes | Bearer scope |
+| --- | --- |
+| `GET` `/api/me`, `/api/me/settings`, `/api/auth/me` | `profile` |
+| `GET` `/api/me/personal-space` and `GET` `/api/notifications` (list, `unread-count`, `preferences`, `settings`, `ws`, `sse`) | `spaces:read` |
+| Notification writes (`pushers`, `read-all`, `:id/read`, `preferences`, `settings`) | `spaces:write` |
+| `/api/me/privacy/*`, `PATCH` `/api/me/settings`, `PATCH` `/api/auth/profile`, `POST` `/api/auth/logout` | Browser session only |
+
 Browser session writes and WebSocket upgrades require a trusted request
 origin. The Worker checks the app origin and the configured HTTPS admin
 console. Loopback console access is restricted to development. If Origin is
