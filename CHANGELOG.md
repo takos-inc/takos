@@ -6,6 +6,18 @@ Takosumi accounts plane, deploy-control seam, dashboard, and OpenTofu runner at
 the self-hoster's own origin. Versions follow per-product semver; pre-1.0
 breaking changes bump the minor.
 
+## 0.12.11 — Bearer scope and restricted egress fixes
+
+- Require a browser session for account deletion, data export, account settings
+  and profile edits, and API logout. Bearer tokens, including read-only and
+  profile-only tokens, now get HTTP 403 there.
+- Require `spaces:read` to read notifications or open the personal workspace,
+  and `spaces:write` to change notifications or register a push device, for
+  bearer tokens. Previously `profile` was enough.
+- Enforce the `restricted_egress` workspace posture: agents in such a workspace
+  can no longer use `web_fetch`, `mcp_add_server`, or external MCP servers.
+- Pin the Edge v2 module to a Worker that contains these fixes.
+
 ## 0.12.10 — Edge v2 install and authorization fixes
 
 - Install on Edge Forms 2.0.0 through `deploy/takoform-edge-v2`, with the
