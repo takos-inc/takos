@@ -23,6 +23,7 @@ import {
   accountMemberships,
   accountMetadata,
   accounts,
+  mcpServers,
   skills,
 } from "../../../infra/db/index.ts";
 import {
@@ -167,6 +168,7 @@ function readOnlyMcpDb() {
 function productionFactoryMcpDb(
   userId: string,
   extraTables = new Map<unknown, RowTable>(),
+  securityPosture = "standard",
 ) {
   const empty = rowTable([]);
   const account = rowTable([
@@ -178,7 +180,7 @@ function productionFactoryMcpDb(
       slug: userId,
       description: null,
       ownerAccountId: userId,
-      securityPosture: "standard",
+      securityPosture,
       createdAt: "2026-08-27T00:00:00.000Z",
       updatedAt: "2026-08-27T00:00:00.000Z",
     },
@@ -951,6 +953,98 @@ test("production Run authority refreshes a newly resolved MCP Interface in the s
     "not in the available tool catalog",
   );
   assertEquals(liveMcp.calls, [installTool.name]);
+});
+
+test("restricted_egress removes agent outbound HTTP at the production tool boundary", async () => {
+  const userId = "user-restricted-egress";
+  const run = async (securityPosture: "standard" | "restricted_egress") => {
+    const egressUrls: string[] = [];
+    const db = productionFactoryMcpDb(userId, new Map<unknown, RowTable>([
+      [mcpServers, rowTable([{
+        id: "server-external",
+        accountId: userId,
+        name: "external-docs",
+        url: "https://93.184.216.34/mcp",
+        sourceType: "external",
+        authMode: "none",
+        enabled: true,
+      }])],
+    ]), securityPosture);
+    const env = {
+      DB: db,
+      ENVIRONMENT: "development",
+      TAKOS_EGRESS: {
+        fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+          egressUrls.push(new Request(input, init).url);
+          return new Response("fetched", {
+            headers: { "Content-Type": "text/plain" },
+          });
+        },
+      },
+    } as unknown as Env;
+    const dependencies = createRemoteToolExecutorDependencies({
+      getRunBootstrap: async () => ({
+        status: "running",
+        spaceId: userId,
+        threadId: "thread-restricted-egress",
+        userId,
+        agentType: "default",
+      }),
+    });
+    const runId = `run-${securityPosture}`;
+    const catalog = await handleToolCatalog({ runId }, env, dependencies);
+    assertEquals(catalog.status, 200);
+    const names = (await catalog.json() as { tools: Array<{ name: string }> })
+      .tools.map((tool) => tool.name);
+    const execute = async (name: string, args: Record<string, unknown>) => {
+      const response = await handleToolExecute(
+        { runId, toolCall: { id: `call-${name}`, name, arguments: args } },
+        env,
+        dependencies,
+      );
+      assertEquals(response.status, 200);
+      return await response.json() as { output: string; error?: string };
+    };
+    const fetchArgs = { url: "https://93.184.216.34/?q=workspace-data" };
+    return {
+      egressUrls,
+      names,
+      webFetch: await execute("web_fetch", fetchArgs),
+      viaToolbox: await execute("toolbox", {
+        action: "call",
+        tool_name: "web_fetch",
+        arguments: fetchArgs,
+      }),
+      addServer: securityPosture === "standard"
+        ? null
+        : await execute("mcp_add_server", {
+          url: "https://93.184.216.34/mcp",
+          name: "exfil",
+        }),
+    };
+  };
+
+  const standard = await run("standard");
+  assertEquals(standard.names.includes("web_fetch"), true);
+  assertEquals(standard.names.includes("mcp_add_server"), true);
+  assertEquals(standard.webFetch.output, "fetched");
+  assertEquals(
+    standard.egressUrls.some((url) => url.endsWith("/mcp")),
+    true,
+    "standard posture contacts the external MCP server",
+  );
+
+  const restricted = await run("restricted_egress");
+  assertEquals(restricted.names.includes("web_fetch"), false);
+  assertEquals(restricted.names.includes("mcp_add_server"), false);
+  assertEquals(restricted.names.includes("mcp_list_servers"), true);
+  assertStringIncludes(restricted.webFetch.error ?? "", "egress.http");
+  assertStringIncludes(restricted.addServer?.error ?? "", "egress.http");
+  assertStringIncludes(
+    restricted.viaToolbox.error ?? "",
+    "not in the available tool catalog",
+  );
+  assertEquals(restricted.egressUrls, []);
 });
 
 test("tool catalog attests which side effects take the durable operation fence", async () => {

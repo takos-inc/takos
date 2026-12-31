@@ -32,15 +32,13 @@ export interface CapabilityPolicyContext {
 }
 
 export function selectAllowedCapabilities(
-  _ctx: CapabilityPolicyContext,
+  ctx: CapabilityPolicyContext,
 ): Set<StandardCapabilityId> {
-  return new Set<StandardCapabilityId>([
+  const allowed = new Set<StandardCapabilityId>([
     "repo.read",
     "repo.write",
     "storage.read",
     "storage.write",
-    "egress.http",
-    "oauth.exchange",
     "vectorize.write",
     "queue.write",
     "analytics.write",
@@ -48,6 +46,13 @@ export function selectAllowedCapabilities(
     "durable_object.use",
     "billing.meter",
   ]);
+  // Only a Workspace that is explicitly `standard` may send agent traffic to
+  // arbitrary hosts. An OAuth exchange is itself such an outbound request.
+  if (ctx.securityPosture === "standard") {
+    allowed.add("egress.http");
+    allowed.add("oauth.exchange");
+  }
+  return allowed;
 }
 
 async function resolveOwnedWorkspace(
@@ -81,7 +86,6 @@ export async function resolveAllowedCapabilities(params: {
   db: SqlDatabaseLike;
   spaceId: string;
   userId: string;
-  securityPosture?: SecurityPosture;
 }): Promise<{
   ctx: CapabilityPolicyContext;
   allowed: Set<StandardCapabilityId>;
@@ -98,11 +102,7 @@ export async function resolveAllowedCapabilities(params: {
   }
   const ctx: CapabilityPolicyContext = {
     toolPolicyTier: "owner",
-    securityPosture:
-      params.securityPosture ??
-      (workspace.securityPosture === "restricted_egress"
-        ? "restricted_egress"
-        : "standard"),
+    securityPosture: workspace.securityPosture,
   };
 
   return { ctx, allowed: selectAllowedCapabilities(ctx) };

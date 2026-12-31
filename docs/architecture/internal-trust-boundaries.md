@@ -15,6 +15,7 @@
 ## 3. Outbound Egress & SSRF Defense
 
 - Agent outbound HTTP calls (`web_fetch` and MCP discovery) traverse the internal `TAKOS_EGRESS` binding (no public route) or SSRF-guarded fetch.
+- A workspace with `security_posture: "restricted_egress"` runs its agents without the `egress.http` capability: `web_fetch`, `mcp_add_server`, and external MCP servers are not offered or executed. Model provider calls, Capsule-published MCP Interfaces, and the read of the operator-configured Capsule stores by `store_search` are not covered by this setting.
 - Target hostnames are resolved before connecting; private, loopback, link-local, CGNAT, and cloud-metadata IP ranges are rejected fail-closed.
 - Redirects use `redirect: "manual"` and response bodies enforce strict byte caps.
 

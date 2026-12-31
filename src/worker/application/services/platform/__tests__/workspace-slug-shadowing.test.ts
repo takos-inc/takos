@@ -307,6 +307,8 @@ test("exact-ID ownership checks reject pre-existing shadowing workspace slugs ac
       userId: VICTIM_ID,
     });
     expect(victimCaps.ctx.securityPosture).toBe("restricted_egress");
+    expect(victimCaps.allowed.has("egress.http")).toBe(false);
+    expect(victimCaps.allowed.has("oauth.exchange")).toBe(false);
     expect((await checkRunAccess(db, "run_victim", VICTIM_ID))?.run.id).toBe(
       "run_victim",
     );
