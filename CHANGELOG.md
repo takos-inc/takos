@@ -6,6 +6,16 @@ Takosumi accounts plane, deploy-control seam, dashboard, and OpenTofu runner at
 the self-hoster's own origin. Versions follow per-product semver; pre-1.0
 breaking changes bump the minor.
 
+## 0.12.10 — Edge v2 install and authorization fixes
+
+- Install on Edge Forms 2.0.0 through `deploy/takoform-edge-v2`, with the
+  Worker, schema, and asset manifests pinned by commit and SHA-256.
+- Require a trusted origin for browser session writes.
+- Reserve operator-funded AI and featured-app preinstalls for the configured
+  operator.
+- Keep module paths in Store search results and reject invalid Store modules.
+- Update the website build dependencies with published security fixes.
+
 ## 0.12.7 — Stable materializer diagnostics
 
 - Emit stable, value-free failure evidence with bounded failure-point and
