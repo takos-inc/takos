@@ -16,6 +16,9 @@ breaking changes bump the minor.
   again.
 - Refuse every IPv6 address outside global unicast, and the remaining reserved
   ranges, as a target of outbound requests.
+- Self-hosted on Node with local files: a queue no longer hands out a message
+  again, and changes made at the same time are no longer lost in the queue, KV,
+  object, routing and session registry files.
 - Pin the Edge v2 module to a Worker that contains these changes.
 
 ## 0.12.13 — Outbound features on Edge v2 installs
