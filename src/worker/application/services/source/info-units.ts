@@ -1,9 +1,4 @@
-import type {
-  Ai,
-  ObjectStoreBinding,
-  SqlDatabaseBinding,
-  VectorizeIndex,
-} from "../../../shared/types/bindings.ts";
+import { AuthorizationError } from "@takos/worker-platform-utils/errors";
 import type { Env } from "../../../shared/types/index.ts";
 import {
   infoUnits,
@@ -18,6 +13,14 @@ import { EMBEDDING_MODEL } from "../../../shared/config/limits.ts";
 import { textDateNullable } from "../../../shared/utils/db-guards.ts";
 import { logWarn } from "../../../shared/utils/logger.ts";
 import { getRunEventsAfterFromR2 } from "../offload/run-events.ts";
+import {
+  type OperatorAi,
+  type OperatorAiEnv,
+  openOperatorAi,
+} from "../platform/operator-ai-authorization.ts";
+
+type InfoUnitEnv = OperatorAiEnv & Pick<Env, "TAKOS_OFFLOAD">;
+
 const MAX_INFO_UNIT_TOKENS = 2048;
 const MAX_EVENT_TEXT_CHARS = 4000;
 const CHARS_PER_TOKEN = 4;
@@ -115,8 +118,7 @@ function buildSegments(entries: string[]): string[] {
 }
 
 async function upsertVector(
-  ai: Ai,
-  vectorize: VectorizeIndex,
+  { ai, vectorize }: OperatorAi,
   infoUnitId: string,
   spaceId: string,
   runId: string | null,
@@ -158,25 +160,20 @@ async function upsertVector(
 }
 
 export class InfoUnitIndexer {
-  private ai?: Ai;
-  private vectorize?: VectorizeIndex;
-  private dbBinding: SqlDatabaseBinding;
-  private offloadBucket?: ObjectStoreBinding;
+  private env: InfoUnitEnv;
 
-  constructor(env: Pick<Env, "AI" | "VECTORIZE" | "DB" | "TAKOS_OFFLOAD">) {
-    this.ai = env.AI;
-    this.vectorize = env.VECTORIZE;
-    this.dbBinding = env.DB;
-    this.offloadBucket = env.TAKOS_OFFLOAD;
+  constructor(env: InfoUnitEnv) {
+    this.env = env;
   }
 
   async indexRun(spaceId: string, runId: string): Promise<void> {
-    const db = resolveDb(this.dbBinding);
+    const db = resolveDb(this.env.DB);
 
     const run = await db
       .select({
         id: runs.id,
         accountId: runs.accountId,
+        requesterAccountId: runs.requesterAccountId,
         threadId: runs.threadId,
         sessionId: runs.sessionId,
         status: runs.status,
@@ -211,9 +208,9 @@ export class InfoUnitIndexer {
           textDateNullable(event.createdAt) ?? new Date(0).toISOString(),
       });
     }
-    if (this.offloadBucket) {
+    if (this.env.TAKOS_OFFLOAD) {
       const offloaded = await getRunEventsAfterFromR2(
-        this.offloadBucket,
+        this.env.TAKOS_OFFLOAD,
         runId,
         0,
         5000,
@@ -290,6 +287,16 @@ export class InfoUnitIndexer {
       is_primary: repo.isPrimary,
     }));
 
+    // The text index costs no inference, so it is written for every Run. The
+    // vectors need membership; when that cannot be told now, the job is retried.
+    let operatorAi: OperatorAi | null = null;
+    let membershipUnknown: unknown;
+    try {
+      operatorAi = await openOperatorAi(this.env, run.requesterAccountId);
+    } catch (error) {
+      if (!(error instanceof AuthorizationError)) membershipUnknown = error;
+    }
+
     const embeddingFailures: number[] = [];
     for (let index = 0; index < segments.length; index++) {
       const content = segments[index];
@@ -302,11 +309,10 @@ export class InfoUnitIndexer {
         existingSegment?.id ?? `run-info:${spaceId}:${runId}:${index}`;
 
       let vectorId: string | null = existingSegment?.vectorId ?? null;
-      if (this.ai && this.vectorize) {
+      if (operatorAi) {
         try {
           vectorId = await upsertVector(
-            this.ai,
-            this.vectorize,
+            operatorAi,
             infoUnitId,
             spaceId,
             runId,
@@ -355,6 +361,7 @@ export class InfoUnitIndexer {
           set: values,
         });
     }
+    if (membershipUnknown) throw membershipUnknown;
     if (embeddingFailures.length > 0) {
       throw new Error(
         `Info unit embedding incomplete for run ${runId}: segments ${embeddingFailures.join(",")}`,
@@ -364,7 +371,7 @@ export class InfoUnitIndexer {
 }
 
 export function createInfoUnitIndexer(
-  env: Pick<Env, "AI" | "VECTORIZE" | "DB" | "TAKOS_OFFLOAD">,
+  env: InfoUnitEnv,
 ): InfoUnitIndexer | null {
   if (!env.DB) return null;
   return new InfoUnitIndexer(env);

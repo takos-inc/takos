@@ -82,6 +82,7 @@ export function registerThreadSpaceRoutes(app: ThreadsRouter) {
       return c.json(
         await searchSpaceThreads({
           env: c.env,
+          accountId: user.id,
           spaceId: access.space.id,
           query: q,
           type,

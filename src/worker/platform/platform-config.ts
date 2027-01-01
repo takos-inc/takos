@@ -5,14 +5,12 @@ import type {
   WeightedDeploymentTarget,
 } from "../application/services/routing/routing-models.ts";
 import type {
-  AiBinding,
   DurableNamespaceBinding,
   KvStoreBinding,
   MessageQueueBinding,
   ObjectStoreBinding,
   PlatformExecutionContext,
   SqlDatabaseBinding,
-  VectorIndexBinding,
 } from "../shared/types/bindings.ts";
 
 export type PlatformSource = "workers" | "node";
@@ -86,8 +84,6 @@ export type PlatformServices = {
     executorHost?: PlatformServiceBinding;
   };
   ai: {
-    binding?: AiBinding;
-    vectorize?: VectorIndexBinding;
     openAiApiKey?: string;
     anthropicApiKey?: string;
     googleApiKey?: string;

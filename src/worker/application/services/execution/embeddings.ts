@@ -4,9 +4,14 @@ import type {
   SqlDatabaseBinding,
   VectorizeIndex,
 } from "../../../shared/types/bindings.ts";
-import type { Env, SpaceFile } from "../../../shared/types/index.ts";
+import type { SpaceFile } from "../../../shared/types/index.ts";
 import { files as filesTable, getDb } from "../../../infra/db/index.ts";
 import { and, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import {
+  type OperatorAi,
+  type OperatorAiEnv,
+  openOperatorAi,
+} from "../platform/operator-ai-authorization.ts";
 import { getBlob } from "../takos-git/local/core/object-store.ts";
 import { flattenTree } from "../takos-git/local/core/tree-ops.ts";
 
@@ -43,9 +48,9 @@ export class EmbeddingsService {
   private vectorize: VectorizeIndex;
   private db: SqlDatabaseBinding;
 
-  constructor(ai: Ai, vectorize: VectorizeIndex, db: SqlDatabaseBinding) {
-    this.ai = ai;
-    this.vectorize = vectorize;
+  constructor(operatorAi: OperatorAi, db: SqlDatabaseBinding) {
+    this.ai = operatorAi.ai;
+    this.vectorize = operatorAi.vectorize;
     this.db = db;
   }
 
@@ -466,18 +471,11 @@ function hashString(str: string): string {
   return Math.abs(hash).toString(36);
 }
 
-export function createEmbeddingsService(
-  env: Pick<Env, "AI" | "VECTORIZE" | "DB">,
-): EmbeddingsService | null {
-  if (!env.AI || !env.VECTORIZE) {
-    return null;
-  }
-
-  return new EmbeddingsService(env.AI, env.VECTORIZE, env.DB);
-}
-
-export function isEmbeddingsAvailable(
-  env: Pick<Env, "AI" | "VECTORIZE">,
-): boolean {
-  return !!(env.AI && env.VECTORIZE);
+/** Embeddings for the work of one account; see `openOperatorAi`. */
+export async function createEmbeddingsService(
+  env: OperatorAiEnv,
+  accountId: string | undefined,
+): Promise<EmbeddingsService | null> {
+  const operatorAi = await openOperatorAi(env, accountId);
+  return operatorAi && new EmbeddingsService(operatorAi, env.DB);
 }

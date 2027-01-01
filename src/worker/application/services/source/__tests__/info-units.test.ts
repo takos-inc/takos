@@ -12,6 +12,7 @@ const TEST_DDL = `
     id TEXT PRIMARY KEY,
     thread_id TEXT NOT NULL,
     account_id TEXT NOT NULL,
+    requester_account_id TEXT,
     session_id TEXT,
     status TEXT NOT NULL,
     output TEXT,

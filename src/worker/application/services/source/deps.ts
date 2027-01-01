@@ -4,10 +4,6 @@ import {
   sanitizeRepoName as realSanitizeRepoName,
 } from "../../../shared/utils/index.ts";
 import {
-  createEmbeddingsService as realCreateEmbeddingsService,
-  isEmbeddingsAvailable as realIsEmbeddingsAvailable,
-} from "../execution/embeddings.ts";
-import {
   logError as realLogError,
   logWarn as realLogWarn,
 } from "../../../shared/utils/logger.ts";
@@ -22,8 +18,6 @@ export const sourceServiceDeps = {
   getDb: resolveDb,
   generateId: realGenerateId,
   sanitizeRepoName: realSanitizeRepoName,
-  createEmbeddingsService: realCreateEmbeddingsService,
-  isEmbeddingsAvailable: realIsEmbeddingsAvailable,
   logError: realLogError,
   logWarn: realLogWarn,
   validatePathSegment: realValidatePathSegment,

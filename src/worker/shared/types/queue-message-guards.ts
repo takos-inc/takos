@@ -88,6 +88,8 @@ export function isValidIndexJobQueueMessage(
       (typeof m.repoId === "string" &&
         m.repoId.length > 0 &&
         m.repoId.length <= 512)) &&
+    (m.requesterAccountId === undefined ||
+      isBoundedIdentifier(m.requesterAccountId)) &&
     typeof m.timestamp === "number" &&
     Number.isFinite(m.timestamp) &&
     m.timestamp >= 0

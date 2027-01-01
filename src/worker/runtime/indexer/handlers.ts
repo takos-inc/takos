@@ -14,7 +14,10 @@ import type {
 import type { IndexerEnv as Env } from "../../shared/types/index.ts";
 import { accounts, getDb } from "../../infra/db/index.ts";
 import { eq } from "drizzle-orm";
-import { createEmbeddingsService } from "../../application/services/execution/embeddings.ts";
+import {
+  createEmbeddingsService,
+  type EmbeddingsService,
+} from "../../application/services/execution/embeddings.ts";
 import { createInfoUnitIndexer } from "../../application/services/source/info-units.ts";
 import {
   indexThreadContext,
@@ -38,13 +41,24 @@ export type IndexHandlerOutcome =
 
 const PROCESSED: IndexHandlerOutcome = { processed: true };
 
+/** A refused requester ends the job. The queue retries every other error. */
+function refusedOutcome(error: unknown): IndexHandlerOutcome {
+  if (!(error instanceof AuthorizationError)) throw error;
+  return { processed: false, reason: "app_membership_required", retryable: false };
+}
+
 export async function handleVectorize(
   env: Env,
   jobId: string,
   spaceId: string,
-  _targetId?: string,
+  requesterAccountId?: string,
 ): Promise<IndexHandlerOutcome> {
-  const embeddingsService = createEmbeddingsService(env);
+  let embeddingsService: EmbeddingsService | null;
+  try {
+    embeddingsService = await createEmbeddingsService(env, requesterAccountId);
+  } catch (error) {
+    return refusedOutcome(error);
+  }
   if (!embeddingsService) {
     logWarn(`${TAG} Embeddings service not available for job ${jobId}`, {
       module: "indexer",
@@ -144,10 +158,7 @@ export async function handleThreadContext(
   try {
     result = await indexThreadContext({ env, spaceId, threadId: targetId, sourceJobId: jobId });
   } catch (error) {
-    if (error instanceof AuthorizationError) {
-      return { processed: false, reason: "app_membership_required", retryable: false };
-    }
-    throw error;
+    return refusedOutcome(error);
   }
 
   if (result.hasMore && !env.INDEX_QUEUE) {
@@ -209,7 +220,12 @@ export async function handleRepoCodeIndex(
     };
   }
 
-  const embeddingsService = createEmbeddingsService(env);
+  let embeddingsService: EmbeddingsService | null;
+  try {
+    embeddingsService = await createEmbeddingsService(env, body.requesterAccountId);
+  } catch (error) {
+    return refusedOutcome(error);
+  }
   if (!embeddingsService || !env.GIT_OBJECTS) {
     logWarn(
       `${TAG} Embeddings/GIT_OBJECTS not available for repo_code_index job ${jobId}`,

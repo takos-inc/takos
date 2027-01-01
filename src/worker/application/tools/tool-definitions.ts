@@ -3,6 +3,7 @@ import type {
   SqlDatabaseBinding,
 } from "../../shared/types/bindings.ts";
 import type { Env } from "../../shared/types/index.ts";
+import type { OperatorAi } from "../services/platform/operator-ai-authorization.ts";
 import type { LegacyToolPolicyTier } from "./legacy-tool-policy-tier.ts";
 import type {
   SensitiveReadPolicy,
@@ -30,6 +31,8 @@ export interface ToolContext {
   env: Env;
   db: SqlDatabaseBinding;
   storage?: ObjectStoreBinding;
+  /** The embedding model and vector index for `userId`, checked once per Run. */
+  openOperatorAi?: () => Promise<OperatorAi | null>;
   // Optional cancellation signal (e.g., tool timeout)
   abortSignal?: AbortSignal;
   // Capability registry for discovery tools

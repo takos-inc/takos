@@ -1,4 +1,7 @@
-import { requireOperatorAiMembership } from "../platform/operator-ai-authorization.ts";
+import {
+  openOperatorAi,
+  requireOperatorAiMembership,
+} from "../platform/operator-ai-authorization.ts";
 import { accounts, getDb, messages, runs, threads } from "../../../infra/db/index.ts";
 import { and, asc, desc, eq, gt, inArray } from "drizzle-orm";
 import {
@@ -210,6 +213,7 @@ export async function indexThreadContext(params: {
   summaryUpdated: boolean;
 }> {
   const { env, spaceId, threadId } = params;
+  let requesterAccountId: string | null | undefined;
   if (env.APP_CAPSULE_ID?.trim()) {
     // The persisted outbox id identifies the originating terminal Run. A newer
     // Run on this thread must never authorize a delayed or continued old job.
@@ -226,11 +230,11 @@ export async function indexThreadContext(params: {
         .limit(2)
         .all()
       : [];
-    await requireOperatorAiMembership(
-      env,
-      sourceRuns.length === 1 ? sourceRuns[0]?.requesterAccountId ?? undefined : undefined,
-    );
+    if (sourceRuns.length === 1) requesterAccountId = sourceRuns[0]?.requesterAccountId;
   }
+  const operatorAi = await openOperatorAi(env, requesterAccountId);
+  // The summary below spends an operator key even without the vector index.
+  if (!operatorAi) await requireOperatorAiMembership(env, requesterAccountId ?? undefined);
   const maxMessages = Math.max(
     1,
     Math.min(
@@ -295,13 +299,13 @@ export async function indexThreadContext(params: {
   let embedded = 0;
   let lastSequence = lastSeq;
 
-  if (env.AI && env.VECTORIZE) {
+  if (operatorAi) {
     const texts = newMessages.map((m) => buildEmbeddingText(m.role, m.content));
 
     const embeddings: number[][] = [];
     for (let i = 0; i < texts.length; i += MAX_VECTOR_UPSERT_BATCH) {
       const batch = texts.slice(i, i + MAX_VECTOR_UPSERT_BATCH);
-      const batchEmbeddings = await generateEmbeddings(env, batch);
+      const batchEmbeddings = await generateEmbeddings(operatorAi, batch);
       embeddings.push(...batchEmbeddings);
     }
 
@@ -322,7 +326,7 @@ export async function indexThreadContext(params: {
 
     for (let i = 0; i < vectors.length; i += MAX_VECTOR_UPSERT_BATCH) {
       const batch = vectors.slice(i, i + MAX_VECTOR_UPSERT_BATCH);
-      await env.VECTORIZE.upsert(batch);
+      await operatorAi.vectorize.upsert(batch);
     }
 
     embedded = vectors.length;

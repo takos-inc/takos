@@ -13,8 +13,7 @@ import {
 import { CacheTags, CacheTTL } from "../../middleware/cache.ts";
 import { computeSHA256 } from "../../../shared/utils/hash.ts";
 import { logError } from "../../../shared/utils/logger.ts";
-import { isVectorSearchAvailable } from "../../../platform/runtime-capabilities.ts";
-import { requireOperatorAiMembership } from "../../../application/services/platform/operator-ai-authorization.ts";
+import { createEmbeddingsService } from "../../../application/services/execution/embeddings.ts";
 
 type SearchContext = Context<SpaceAccessRouteEnv>;
 const search = new Hono<SpaceAccessRouteEnv>();
@@ -147,12 +146,10 @@ search.post("/spaces/:spaceId/search", spaceAccess(), async (c) => {
   // Check current membership before cache lookup as well as live inference.
   // Filename/content searches remain usable without operator-funded AI.
   const effectiveSearchType = body.type || "all";
-  if (
-    (effectiveSearchType === "all" || effectiveSearchType === "semantic") &&
-    isVectorSearchAvailable(c.env)
-  ) {
-    await requireOperatorAiMembership(c.env, user.id);
-  }
+  const embeddings =
+    effectiveSearchType === "all" || effectiveSearchType === "semantic"
+      ? await createEmbeddingsService(c.env, user.id)
+      : null;
 
   return resolveCachedSearchResponse(c, {
     scope: "workspace",
@@ -165,6 +162,7 @@ search.post("/spaces/:spaceId/search", spaceAccess(), async (c) => {
   }, async () => {
     const result = await searchWorkspace({
       env: c.env,
+      embeddings,
       spaceId: space.id,
       query: body.query,
       searchType: body.type,

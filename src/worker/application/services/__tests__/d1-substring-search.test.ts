@@ -193,6 +193,7 @@ test("D1 substring searches accept long input and keep LIKE metacharacters liter
     const env = { DB: binding } as unknown as Env;
     const spaceResults = await searchSpaceThreads({
       env,
+      accountId: "account_a",
       spaceId: "space_a",
       query: LONG_LITERAL_QUERY,
       type: "keyword",
@@ -205,6 +206,7 @@ test("D1 substring searches accept long input and keep LIKE metacharacters liter
 
     const threadResults = await searchThreadMessages({
       env,
+      accountId: "account_a",
       spaceId: "space_a",
       threadId: "thread_a",
       query: LONG_LITERAL_QUERY,

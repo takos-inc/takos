@@ -14,6 +14,7 @@ import {
   buildThreadContextMessage,
   queryRelevantThreadMessages,
 } from "./thread-context-read.ts";
+import { hasOperatorAi, openOperatorAi } from "../platform/operator-ai-authorization.ts";
 import { logInfo, logWarn } from "../../../shared/utils/logger.ts";
 import {
   THREAD_CONTEXT_MAX_CHARS,
@@ -133,17 +134,28 @@ export async function buildConversationHistory(
 
   let retrieved: Awaited<ReturnType<typeof queryRelevantThreadMessages>> = [];
   try {
-    retrieved = await queryRelevantThreadMessages({
-      env,
-      spaceId,
-      threadId,
-      query: lastUserQuery,
-      topK: THREAD_RETRIEVAL_TOP_K,
-      minScore: THREAD_RETRIEVAL_MIN_SCORE,
-      beforeSequence: oldestRecentSequence,
-      excludeSequences,
-    });
+    if (hasOperatorAi(env) && lastUserQuery.trim()) {
+      const requester = await db
+        .select({ accountId: runs.requesterAccountId })
+        .from(runs)
+        .where(eq(runs.id, runId))
+        .get();
+      const operatorAi = await openOperatorAi(env, requester?.accountId);
+      if (operatorAi) {
+        retrieved = await queryRelevantThreadMessages({
+          operatorAi,
+          spaceId,
+          threadId,
+          query: lastUserQuery,
+          topK: THREAD_RETRIEVAL_TOP_K,
+          minScore: THREAD_RETRIEVAL_MIN_SCORE,
+          beforeSequence: oldestRecentSequence,
+          excludeSequences,
+        });
+      }
+    }
   } catch (err) {
+    // A Run without app membership goes on with its recent messages.
     logWarn(`Vector search failed for thread ${threadId}`, {
       module: "thread_context",
       detail: err,

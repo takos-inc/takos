@@ -51,6 +51,11 @@ export interface IndexJobQueueMessage {
   type: IndexJobQueueType;
   targetId?: string;
   repoId?: string;
+  /**
+   * The account that asked for a `vectorize` or `repo_code_index` job. Jobs
+   * about a Run or its thread read the requester from the Run.
+   */
+  requesterAccountId?: string;
   timestamp: number;
 }
 

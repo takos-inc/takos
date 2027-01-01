@@ -14,10 +14,8 @@ import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { selectInChunks } from "../../../shared/utils/in-clause.ts";
 import { textDate } from "../../../shared/utils/db-guards.ts";
 import { logError, logWarn } from "../../../shared/utils/logger.ts";
-import {
-  createEmbeddingsService,
-  isEmbeddingsAvailable,
-} from "../execution/embeddings.ts";
+import type { EmbeddingsService } from "../execution/embeddings.ts";
+import { hasOperatorAi } from "../platform/operator-ai-authorization.ts";
 
 export type SearchType = "filename" | "content" | "semantic" | "all";
 
@@ -102,6 +100,8 @@ function sanitizeFileTypes(input: unknown): string[] | undefined {
 
 export async function searchWorkspace(params: {
   env: Env;
+  /** Opened for the searching account; without it the search reads text only. */
+  embeddings: EmbeddingsService | null;
   spaceId: string;
   query: string;
   searchType?: SearchType;
@@ -110,59 +110,54 @@ export async function searchWorkspace(params: {
 }): Promise<
   { results: CodeSearchResult[]; total: number; semanticAvailable: boolean }
 > {
-  const { env, spaceId, query } = params;
+  const { env, embeddings, spaceId, query } = params;
   const fileTypes = sanitizeFileTypes(params.fileTypes);
   const searchType = params.searchType || "all";
   const limit = Math.min(params.limit || 20, 100);
   const results: CodeSearchResult[] = [];
-  const semanticAvailable = isEmbeddingsAvailable(env);
+  const semanticAvailable = hasOperatorAi(env);
   const db = resolveDb(env.DB);
 
-  if (
-    (searchType === "semantic" || searchType === "all") && semanticAvailable
-  ) {
-    const embeddingsService = createEmbeddingsService(env);
-    if (embeddingsService) {
-      try {
-        const semanticResults = await embeddingsService.search(spaceId, query, {
-          limit: searchType === "semantic" ? limit : Math.floor(limit / 2),
-          fileTypes,
-          minScore: 0.5,
-        });
+  if ((searchType === "semantic" || searchType === "all") && embeddings) {
+    try {
+      const semanticResults = await embeddings.search(spaceId, query, {
+        limit: searchType === "semantic" ? limit : Math.floor(limit / 2),
+        fileTypes,
+        minScore: 0.5,
+      });
 
-        const semanticResultsTyped = semanticResults as SemanticResultRow[];
+      const semanticResultsTyped = semanticResults as SemanticResultRow[];
 
-        if (semanticResultsTyped.length > 0) {
-          const fileIds = semanticResultsTyped.map((sr) => sr.fileId);
-          const fileRows = await selectInChunks(fileIds, (chunk) =>
-            db.select().from(files)
-              .where(
-                and(
-                  eq(files.accountId, spaceId),
-                  inArray(files.id, chunk),
-                ),
-              )
-              .all());
+      if (semanticResultsTyped.length > 0) {
+        const fileIds = semanticResultsTyped.map((sr) => sr.fileId);
+        const fileRows = await selectInChunks(fileIds, (chunk) =>
+          db.select().from(files)
+            .where(
+              and(
+                eq(files.accountId, spaceId),
+                inArray(files.id, chunk),
+              ),
+            )
+            .all());
 
-          const fileMap = new Map(fileRows.map((f) => [f.id, f]));
+        const fileMap = new Map(fileRows.map((f) => [f.id, f]));
 
-          for (const sr of semanticResultsTyped) {
-            const file = fileMap.get(sr.fileId);
-            if (file) {
-              results.push({
-                type: "semantic",
-                file: toSpaceFile(file),
-                score: sr.score * 100,
-                semanticContent: sr.content,
-              });
-            }
+        for (const sr of semanticResultsTyped) {
+          const file = fileMap.get(sr.fileId);
+          if (file) {
+            results.push({
+              type: "semantic",
+              file: toSpaceFile(file),
+              score: sr.score * 100,
+              semanticContent: sr.content,
+            });
           }
         }
-      } catch (err) {
-        logError("Semantic search failed", err, {
-          module: "services/source/search",
-        });
       }
+    } catch (err) {
+      logError("Semantic search failed", err, {
+        module: "services/source/search",
+      });
     }
   }
 

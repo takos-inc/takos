@@ -7,11 +7,8 @@ import {
   nodes,
 } from "../../../infra/db/schema.ts";
 import { and, count, desc, eq, inArray, ne } from "drizzle-orm";
-import {
-  createEmbeddingsService,
-  isEmbeddingsAvailable,
-} from "../../../application/services/execution/embeddings.ts";
-import { requireOperatorAiMembership } from "../../../application/services/platform/operator-ai-authorization.ts";
+import { createEmbeddingsService } from "../../../application/services/execution/embeddings.ts";
+import { hasOperatorAi } from "../../../application/services/platform/operator-ai-authorization.ts";
 import type { IndexJobQueueMessage } from "../../../shared/types/index.ts";
 import {
   INDEX_QUEUE_MESSAGE_VERSION,
@@ -34,7 +31,6 @@ import {
 } from "@takos/worker-platform-utils/errors";
 import {
   requireVectorSearch,
-  isVectorSearchAvailable,
   resolveRuntimeCapabilities,
 } from "../../../platform/runtime-capabilities.ts";
 
@@ -102,7 +98,7 @@ export async function handleIndexStatus(c: IndexContext): Promise<Response> {
     nodes: nodeCount,
     edges: edgeCount,
     latestJob,
-    vectorize_available: isEmbeddingsAvailable(c.env),
+    vectorize_available: hasOperatorAi(c.env),
     vector_search: resolveRuntimeCapabilities(c.env).vectorSearch,
   });
 }
@@ -114,9 +110,7 @@ export async function handleVectorizeIndex(
   const user = c.get("user");
   const spaceId = c.req.param("spaceId");
   if (!spaceId) throw new BadRequestError("Missing spaceId");
-  if (isVectorSearchAvailable(c.env)) {
-    await requireOperatorAiMembership(c.env, user.id);
-  }
+  const embeddingsService = await createEmbeddingsService(c.env, user.id);
   const access = await checkSpaceAccess(c.env.DB, spaceId, user.id);
   if (!access) {
     throw new NotFoundError("Workspace");
@@ -136,6 +130,7 @@ export async function handleVectorizeIndex(
         deliveryId: indexJobDeliveryId(jobId),
         spaceId: access.space.id,
         type: "vectorize",
+        requesterAccountId: user.id,
         timestamp: Date.now(),
       };
       await c.env.INDEX_QUEUE.send(message);
@@ -149,7 +144,6 @@ export async function handleVectorizeIndex(
       throw new InternalError("Failed to queue indexing job");
     }
   } else {
-    const embeddingsService = createEmbeddingsService(c.env);
     if (!embeddingsService) {
       throw new InternalError("Failed to create embeddings service");
     }
@@ -183,9 +177,7 @@ export async function handleRebuildIndex(c: IndexContext): Promise<Response> {
   const user = c.get("user");
   const spaceId = c.req.param("spaceId");
   if (!spaceId) throw new BadRequestError("Missing spaceId");
-  if (isVectorSearchAvailable(c.env)) {
-    await requireOperatorAiMembership(c.env, user.id);
-  }
+  const embeddingsService = await createEmbeddingsService(c.env, user.id);
   const access = await checkSpaceAccess(c.env.DB, spaceId, user.id);
   if (!access) {
     throw new NotFoundError("Workspace");
@@ -241,7 +233,7 @@ export async function handleRebuildIndex(c: IndexContext): Promise<Response> {
       c.env.DB,
       c.env.TENANT_SOURCE,
       jobId,
-      createEmbeddingsService(c.env) ?? undefined,
+      embeddingsService,
     ).catch((err) =>
       logError("Index job error", err, {
         action: "index_rebuild",
@@ -265,9 +257,7 @@ export async function handleIndexFile(
   const user = c.get("user");
   const spaceId = c.req.param("spaceId");
   if (!spaceId) throw new BadRequestError("Missing spaceId");
-  if (isVectorSearchAvailable(c.env)) {
-    await requireOperatorAiMembership(c.env, user.id);
-  }
+  const embeddingsService = await createEmbeddingsService(c.env, user.id);
   const access = await checkSpaceAccess(c.env.DB, spaceId, user.id);
   if (!access) {
     throw new NotFoundError("Workspace");
@@ -313,7 +303,7 @@ export async function handleIndexFile(
       access.space.id,
       file.id,
       jobId,
-      createEmbeddingsService(c.env) ?? undefined,
+      embeddingsService,
     ).catch((err) =>
       logError("Index file error", err, {
         action: "index_file",

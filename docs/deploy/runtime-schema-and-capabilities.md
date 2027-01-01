@@ -17,6 +17,6 @@ bun run check:migration-set
 
 Optional platform bindings degrade gracefully when absent:
 
-- **Vectorize / AI Embeddings (`VECTORIZE`, `AI`)**: Semantic retrieval is skipped; keyword/history context continues to work.
+- **Vectorize / AI Embeddings (`VECTORIZE`, `AI`)**: Semantic retrieval is skipped; keyword/history context continues to work. With `APP_CAPSULE_ID` set, the same holds for an account that is not a current member of the app, and an explicit semantic search gets HTTP 403.
 - **Rate Limiter Durable Object (`RATE_LIMITER_DO`)**: Falls back to per-isolate in-memory rate limiting; operators should still enforce CDN/WAF rate limits in production.
 - **External MCP / Installed Apps**: Only connected MCP servers and explicitly installed apps expose additional tools; built-in workspace tools remain available without them.

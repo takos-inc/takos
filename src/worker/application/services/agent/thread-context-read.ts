@@ -1,5 +1,8 @@
 import type { AiEnv, DbEnv } from "../../../shared/types/index.ts";
-import type { OperatorAiAuthorizationEnv } from "../platform/operator-ai-authorization.ts";
+import type {
+  OperatorAi,
+  OperatorAiAuthorizationEnv,
+} from "../platform/operator-ai-authorization.ts";
 import type { AgentMessage } from "./agent-models.ts";
 import { EMBEDDING_MODEL } from "../../../shared/config/limits.ts";
 
@@ -59,15 +62,12 @@ function getMetaNumber(
 }
 
 export async function generateEmbeddings(
-  env: ThreadContextEnv,
+  { ai }: OperatorAi,
   texts: string[],
 ): Promise<number[][]> {
-  if (!env.AI) {
-    throw new Error("AI binding not configured");
-  }
   if (texts.length === 0) return [];
 
-  const result = (await env.AI.run(EMBEDDING_MODEL, {
+  const result = (await ai.run(EMBEDDING_MODEL, {
     text: texts,
   })) as EmbeddingResult;
   if (!result?.data || result.data.length !== texts.length) {
@@ -81,7 +81,7 @@ export async function generateEmbeddings(
 }
 
 export async function queryRelevantThreadMessages(params: {
-  env: ThreadContextEnv;
+  operatorAi: OperatorAi;
   spaceId: string;
   threadId: string;
   query: string;
@@ -91,7 +91,7 @@ export async function queryRelevantThreadMessages(params: {
   excludeSequences?: Set<number>;
 }): Promise<RetrievedThreadMessage[]> {
   const {
-    env,
+    operatorAi,
     spaceId,
     threadId,
     query,
@@ -101,11 +101,10 @@ export async function queryRelevantThreadMessages(params: {
     excludeSequences,
   } = params;
 
-  if (!env.AI || !env.VECTORIZE) return [];
   const q = query.trim();
   if (!q) return [];
 
-  const embeddings = await generateEmbeddings(env, [q]);
+  const embeddings = await generateEmbeddings(operatorAi, [q]);
   const queryEmbedding = embeddings[0];
 
   interface VectorMatch {
@@ -114,7 +113,7 @@ export async function queryRelevantThreadMessages(params: {
     metadata?: Record<string, unknown>;
   }
 
-  const searchResult = (await env.VECTORIZE.query(queryEmbedding, {
+  const searchResult = (await operatorAi.vectorize.query(queryEmbedding, {
     topK: Math.max(10, topK * 3),
     filter: {
       kind: THREAD_MESSAGE_VECTOR_KIND,

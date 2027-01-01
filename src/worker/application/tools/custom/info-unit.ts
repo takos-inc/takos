@@ -67,13 +67,14 @@ export const infoUnitSearchHandler: ToolHandler = async (args, context) => {
     score: number;
     metadata?: Record<string, unknown>;
   }> = [];
-  if (context.env.AI && context.env.VECTORIZE) {
-    try {
-      const embedding = (await context.env.AI.run(EMBEDDING_MODEL, {
+  try {
+    const operatorAi = await context.openOperatorAi?.();
+    if (operatorAi) {
+      const embedding = (await operatorAi.ai.run(EMBEDDING_MODEL, {
         text: [query],
       })) as { data: number[][] };
       if (embedding.data?.[0]) {
-        const result = await context.env.VECTORIZE.query(embedding.data[0], {
+        const result = await operatorAi.vectorize.query(embedding.data[0], {
           topK: limit * 2,
           filter: { spaceId: context.spaceId, kind: "info_unit" },
           returnMetadata: "all",
@@ -82,12 +83,12 @@ export const infoUnitSearchHandler: ToolHandler = async (args, context) => {
           .filter((match: { score: number }) => match.score >= minScore)
           .slice(0, limit);
       }
-    } catch (error) {
-      logWarn("Info unit vector search failed; using durable text index", {
-        module: "tools/custom/info-unit",
-        error: error instanceof Error ? error.message : String(error),
-      });
     }
+  } catch (error) {
+    logWarn("Info unit vector search failed; using durable text index", {
+      module: "tools/custom/info-unit",
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 
   const sections = [

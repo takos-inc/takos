@@ -36,11 +36,12 @@ test("info_unit_search filters Vectorize with the writer's Workspace metadata ke
     const output = await infoUnitSearchHandler({ query: "durable answer" }, {
       spaceId: "space_a",
       db,
-      env: {
-        AI: {
+      env: {},
+      openOperatorAi: async () => ({
+        ai: {
           run: async () => ({ data: [[0.1, 0.2]] }),
         },
-        VECTORIZE: {
+        vectorize: {
           query: async (
             _vector: number[],
             options: Record<string, unknown>,
@@ -61,7 +62,7 @@ test("info_unit_search filters Vectorize with the writer's Workspace metadata ke
             };
           },
         },
-      },
+      }),
     } as unknown as ToolContext);
 
     expect(observedFilter).toEqual({

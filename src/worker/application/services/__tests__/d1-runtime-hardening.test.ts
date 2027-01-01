@@ -419,6 +419,7 @@ test("D1 100-param cap holds across >120 items in thread search, session cleanup
     // 1. Thread keyword search across 125 threads (JOIN, O(1) params)
     const searchRes = await searchSpaceThreads({
       env: { DB: binding } as unknown as Env,
+      accountId: "user_big",
       spaceId: "space_big",
       query: "needle-match-120",
       type: "keyword",

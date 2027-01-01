@@ -2,6 +2,7 @@ import type { ToolContext } from "./tool-definitions.ts";
 import type { SqlDatabaseBinding } from "../../shared/types/bindings.ts";
 import { createToolResolver, type ToolResolverOptions } from "./resolver.ts";
 import { resolveAllowedCapabilities } from "../services/platform/capabilities.ts";
+import { operatorAiOnce } from "../services/platform/operator-ai-authorization.ts";
 import { ToolExecutor } from "./executor.ts";
 import { buildPerRunCapabilityRegistry } from "./executor-utils.ts";
 import { parseToolAllowlist } from "./tool-permission.ts";
@@ -71,6 +72,7 @@ export async function createToolExecutor({
     env,
     db,
     storage,
+    openOperatorAi: operatorAiOnce(env, userId),
     abortSignal: runAbortSignal,
   };
 

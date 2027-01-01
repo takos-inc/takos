@@ -2,6 +2,8 @@ import {
   AuthorizationError,
   ServiceUnavailableError,
 } from "@takos/worker-platform-utils/errors";
+import { isVectorSearchAvailable } from "../../../platform/runtime-capabilities.ts";
+import type { Ai, VectorizeIndex } from "../../../shared/types/bindings.ts";
 import type { Env } from "../../../shared/types/env.ts";
 import { accountsDelegatedAuthorization } from "../identity/accounts-delegation.ts";
 import { takosumiAppClaims, takosumiWorkspaceId } from "../identity/takosumi-app-claims.ts";
@@ -13,6 +15,15 @@ export type OperatorAiAuthorizationEnv = Pick<Env,
   | "OIDC_CLIENT_SECRET" | "ENCRYPTION_KEY" | "OIDC_DISCOVERY_URL"
   | "TAKOSUMI_ACCOUNTS_INTERNAL_URL"
 >;
+
+export type OperatorAiEnv = OperatorAiAuthorizationEnv &
+  Pick<Env, "AI" | "VECTORIZE" | "OPENAI_API_KEY">;
+
+/** The embedding model and vector index the operator pays for, opened for one account. */
+export type OperatorAi = {
+  readonly ai: Ai;
+  readonly vectorize: VectorizeIndex;
+};
 
 type AuthorizationDeps = {
   accountsDelegatedAuthorization: typeof accountsDelegatedAuthorization;
@@ -87,4 +98,41 @@ export async function requireOperatorAiMembership(
   if (!allowed) {
     throw new AuthorizationError("App membership is required for operator-funded AI");
   }
+}
+
+/** Whether the model and the index are bound at all, for status answers. */
+export function hasOperatorAi(env: Pick<Env, "AI" | "VECTORIZE">): boolean {
+  return Boolean(env.AI && env.VECTORIZE);
+}
+
+/**
+ * The only way to `env.AI` and `env.VECTORIZE`.
+ *
+ * Checks the account that the work is for and returns null on a deployment
+ * without them. Open once for each request, Run or job and pass the result on:
+ * every call asks Accounts again. `operator-ai-boundary.test.ts` refuses code
+ * that reads the bindings elsewhere.
+ */
+export async function openOperatorAi(
+  env: OperatorAiEnv,
+  accountId: string | null | undefined,
+): Promise<OperatorAi | null> {
+  if (!isVectorSearchAvailable(env)) return null;
+  await requireOperatorAiMembership(env, accountId ?? undefined);
+  return env.AI && env.VECTORIZE
+    ? { ai: env.AI, vectorize: env.VECTORIZE }
+    : null;
+}
+
+/** Open on first use and keep the answer. An outage is no answer and is not kept. */
+export function operatorAiOnce(
+  env: OperatorAiEnv,
+  accountId: string,
+): () => Promise<OperatorAi | null> {
+  let opened: Promise<OperatorAi | null> | undefined;
+  return () =>
+    opened ??= openOperatorAi(env, accountId).catch((error) => {
+      if (!(error instanceof AuthorizationError)) opened = undefined;
+      throw error;
+    });
 }

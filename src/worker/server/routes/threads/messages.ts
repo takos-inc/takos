@@ -149,6 +149,7 @@ export function registerThreadMessageRoutes(app: ThreadsRouter) {
       return c.json(
         await searchThreadMessages({
           env: c.env,
+          accountId: user.id,
           spaceId: access.thread.space_id,
           threadId,
           query: q,

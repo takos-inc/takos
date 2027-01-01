@@ -257,8 +257,6 @@ export function buildPlatformFromEnv<TBindings extends object>(
       executorHost: options.executorHost,
     },
     ai: {
-      binding: bindings.AI as Env["AI"] | undefined,
-      vectorize: bindings.VECTORIZE as Env["VECTORIZE"] | undefined,
       openAiApiKey: getString(bindings, "OPENAI_API_KEY"),
       anthropicApiKey: getString(bindings, "ANTHROPIC_API_KEY"),
       googleApiKey: getString(bindings, "GOOGLE_API_KEY"),
