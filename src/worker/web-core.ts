@@ -55,6 +55,10 @@ import {
   convergeSchemaInBackground,
   guardRequestSchema,
 } from "./platform/migrations/schema-gate.ts";
+import {
+  pinWorkerEndpointOrigin,
+  withWorkerEndpointOriginEnv,
+} from "./worker-endpoint-origin.ts";
 
 type Variables = {
   user?: User;
@@ -487,67 +491,6 @@ app.onError((err, c) => {
 // Export
 // ============================================================================
 
-function resolveWorkerEndpointOrigin(
-  url: URL,
-): { origin: string; hostname: string } | null {
-  if (
-    url.protocol !== "https:" ||
-    url.username !== "" ||
-    url.password !== "" ||
-    url.port !== "" ||
-    !url.hostname
-  ) {
-    return null;
-  }
-  const hostname = url.hostname.toLowerCase();
-  if (hostname === "workers.dev" || hostname.endsWith(".workers.dev")) {
-    return null;
-  }
-  return { origin: url.origin, hostname };
-}
-
-function withWorkerEndpointOriginEnv(env: Env, url: URL): Env {
-  if (env.APP_ORIGIN_SOURCE !== "worker_endpoint") return env;
-  const endpoint = resolveWorkerEndpointOrigin(url);
-  if (!endpoint) return env;
-
-  const hasAdminDomain =
-    typeof env.ADMIN_DOMAIN === "string" && env.ADMIN_DOMAIN.trim().length > 0;
-  const hasTenantBaseDomain =
-    typeof env.TENANT_BASE_DOMAIN === "string" &&
-    env.TENANT_BASE_DOMAIN.trim().length > 0;
-  const hasAuthPublicBaseUrl =
-    typeof env.AUTH_PUBLIC_BASE_URL === "string" &&
-    env.AUTH_PUBLIC_BASE_URL.trim().length > 0;
-  const hasProxyBaseUrl =
-    typeof env.PROXY_BASE_URL === "string" &&
-    env.PROXY_BASE_URL.trim().length > 0;
-  const hasRpcBaseUrl =
-    typeof env.TAKOS_AGENT_CONTROL_RPC_BASE_URL === "string" &&
-    env.TAKOS_AGENT_CONTROL_RPC_BASE_URL.trim().length > 0;
-
-  if (
-    hasAdminDomain &&
-    hasTenantBaseDomain &&
-    hasAuthPublicBaseUrl &&
-    hasProxyBaseUrl &&
-    hasRpcBaseUrl
-  ) {
-    return env;
-  }
-
-  return {
-    ...env,
-    ...(hasAdminDomain ? {} : { ADMIN_DOMAIN: endpoint.hostname }),
-    ...(hasTenantBaseDomain ? {} : { TENANT_BASE_DOMAIN: endpoint.hostname }),
-    ...(hasAuthPublicBaseUrl ? {} : { AUTH_PUBLIC_BASE_URL: endpoint.origin }),
-    ...(hasProxyBaseUrl ? {} : { PROXY_BASE_URL: endpoint.origin }),
-    ...(hasRpcBaseUrl
-      ? {}
-      : { TAKOS_AGENT_CONTROL_RPC_BASE_URL: endpoint.origin }),
-  };
-}
-
 function isExternallyManagedSchema(env: Env): boolean {
   return env.TAKOS_SCHEMA_MANAGED_EXTERNALLY === "1";
 }
@@ -641,6 +584,9 @@ export function createWebWorker(
         return new Response("Not Found", { status: 404 });
       }
 
+      if (env.APP_ORIGIN_SOURCE === "worker_endpoint") {
+        ctx.waitUntil(pinWorkerEndpointOrigin(env, url));
+      }
       return app.fetch(request, requestBindings, ctx);
     },
 

@@ -51,6 +51,7 @@ export type WorkerEnv = DbEnv & {
   // --- optional external runtime / egress ---
   RUNTIME_HOST?: { fetch(request: Request): Promise<Response> };
   ENCRYPTION_KEY?: string;
+  APP_ORIGIN_SOURCE?: string;
   ADMIN_DOMAIN: string;
   AUTH_PUBLIC_BASE_URL?: string;
   TAKOS_MCP_OAUTH_PREREGISTRATIONS_JSON?: string;

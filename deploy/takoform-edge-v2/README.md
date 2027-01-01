@@ -17,6 +17,7 @@ Because the Takos agent loop executes in pure JavaScript/TypeScript inside the W
 ## Names and Addresses the Host Chooses
 
 - **Queue names**: each Host names the queues itself, and a batch carries that name. The module reads the names from `edge_queue.*.output_json` and passes them to the Worker as `TAKOS_QUEUE_NAMES`.
+- **Public address**: without `public_url`, the Worker uses the HTTPS address on which the Host sends it a request. Queue and cron work has no request, so the Worker keeps the first such address in `HOSTNAME_ROUTING`. Set `public_url` when the address changes later or when the Worker has more than one.
 
 ## Pinned Artifacts & Takosumi v2.6 1-Tap Install
 

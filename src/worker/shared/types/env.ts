@@ -195,6 +195,8 @@ export interface Env
    * When set to `"worker_endpoint"`, the Worker derives missing `ADMIN_DOMAIN`,
    * `TENANT_BASE_DOMAIN`, and public base URLs from the canonical HTTPS request
    * origin assigned to the Edge Worker endpoint (never trusting X-Forwarded-*).
+   * Queue and cron work, which has no request, uses the first such origin,
+   * kept in `HOSTNAME_ROUTING` (see `worker-endpoint-origin.ts`).
    */
   APP_ORIGIN_SOURCE?: string;
   /**

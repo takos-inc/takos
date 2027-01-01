@@ -6,6 +6,7 @@ import type {
 } from "./shared/types/bindings.ts";
 import { createWebWorker } from "./web.ts";
 import { createWorkerRuntime } from "./runtime/worker/index.ts";
+import { withPinnedWorkerEndpointOriginEnv } from "./worker-endpoint-origin.ts";
 
 export function createTakosWorker() {
   const web = createWebWorker();
@@ -25,7 +26,10 @@ export function createTakosWorker() {
       env: Parameters<typeof background.queue>[1],
       _ctx: PlatformExecutionContext,
     ): Promise<void> {
-      await background.queue(batch, env);
+      await background.queue(
+        batch,
+        await withPinnedWorkerEndpointOriginEnv(env),
+      );
     },
 
     // Both delegates take (event, env): the Workers `ctx` is deliberately not
@@ -36,8 +40,9 @@ export function createTakosWorker() {
       env: Parameters<typeof web.scheduled>[1] & Parameters<typeof background.scheduled>[1],
       _ctx: PlatformExecutionContext,
     ): Promise<void> {
-      await web.scheduled(controller, env);
-      await background.scheduled(controller, env);
+      const effectiveEnv = await withPinnedWorkerEndpointOriginEnv(env);
+      await web.scheduled(controller, effectiveEnv);
+      await background.scheduled(controller, effectiveEnv);
     },
   };
 }
