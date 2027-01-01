@@ -197,6 +197,32 @@ run "one_tap_install_generates_runtime_secrets_when_omitted" {
   }
 }
 
+run "delivers_mcp_oauth_clients_as_a_private_input" {
+  command = apply
+
+  variables {
+    mcp_oauth_preregistrations_json = "{\"https://mcp.example.com/mcp\":{\"client_id\":\"takos\",\"client_secret\":\"mock\"}}"
+  }
+
+  assert {
+    condition = (
+      contains(edge_worker.worker.spec.required_secrets, "TAKOS_MCP_OAUTH_PREREGISTRATIONS_JSON") &&
+      !contains(keys(edge_worker.worker.spec.vars), "TAKOS_MCP_OAUTH_PREREGISTRATIONS_JSON")
+    )
+    error_message = "Hand-registered MCP OAuth clients can hold a secret, so they must be a private input and not a plain variable."
+  }
+}
+
+run "rejects_mcp_oauth_clients_without_a_client_id" {
+  command = plan
+
+  variables {
+    mcp_oauth_preregistrations_json = "{\"https://mcp.example.com/mcp\":{}}"
+  }
+
+  expect_failures = [var.mcp_oauth_preregistrations_json]
+}
+
 run "rejects_partial_platform_key_pair" {
   command = plan
 

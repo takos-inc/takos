@@ -5,7 +5,7 @@ Takos acts as a Model Context Protocol (MCP) client per workspace, allowing agen
 ## Connecting an MCP Server
 
 1. Open **Connections** in your workspace or call `POST /api/mcp/servers` with the server URL and display name.
-2. If the server requires OAuth, Takos discovers OAuth metadata and starts a PKCE authorization flow (`/api/mcp/oauth/start` -> `/api/mcp/oauth/callback`). Tokens are encrypted at rest with `ENCRYPTION_KEY`.
+2. If the server requires OAuth, Takos discovers OAuth metadata and starts a PKCE authorization flow (`/api/mcp/oauth/start` -> `/api/mcp/oauth/callback`). Tokens are encrypted at rest with `ENCRYPTION_KEY`. A server that accepts no automatic client registration needs an OAuth client that the operator registers by hand in `TAKOS_MCP_OAUTH_PREREGISTRATIONS_JSON`.
 3. Inspect discovered tools via `GET /api/mcp/servers/:id/tools` and toggle per-tool policies via `PATCH /api/mcp/servers/:id/tools/:toolName`.
 
 ## Tool Confirmation & Safety Guards

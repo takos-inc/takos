@@ -52,6 +52,7 @@ locals {
   has_anthropic_api_key     = nonsensitive(var.anthropic_api_key != "")
   has_google_api_key        = nonsensitive(var.google_api_key != "")
   has_push_gateway_token    = nonsensitive(var.notification_push_gateway_token != "")
+  has_mcp_oauth_clients     = nonsensitive(var.mcp_oauth_preregistrations_json != "")
   has_oidc                  = var.oidc_issuer_url != "" && var.oidc_client_id != ""
   app_capsule_id            = trimspace(var.app_capsule_id)
   oidc_owner_sub            = trimspace(var.oidc_owner_sub)
@@ -129,6 +130,7 @@ locals {
     local.has_anthropic_api_key ? ["ANTHROPIC_API_KEY"] : [],
     local.has_google_api_key ? ["GOOGLE_API_KEY"] : [],
     local.has_push_gateway_token ? ["TAKOS_NOTIFICATION_PUSH_GATEWAY_TOKEN"] : [],
+    local.has_mcp_oauth_clients ? ["TAKOS_MCP_OAUTH_PREREGISTRATIONS_JSON"] : [],
   ))
 
   worker_private_inputs = merge(
@@ -146,6 +148,9 @@ locals {
     local.has_google_api_key ? { GOOGLE_API_KEY = var.google_api_key } : {},
     local.has_push_gateway_token ? {
       TAKOS_NOTIFICATION_PUSH_GATEWAY_TOKEN = var.notification_push_gateway_token
+    } : {},
+    local.has_mcp_oauth_clients ? {
+      TAKOS_MCP_OAUTH_PREREGISTRATIONS_JSON = var.mcp_oauth_preregistrations_json
     } : {},
   )
 }

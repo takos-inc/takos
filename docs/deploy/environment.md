@@ -59,6 +59,7 @@ When `TAKOS_ALLOWED_MODELS` is unset, users can enter any valid model ID for a c
 | `OIDC_CLIENT_SECRET` | Optional confidential OIDC client secret (omit for PKCE public clients) |
 | `OIDC_REDIRECT_URI` | Explicit callback URL (`<AUTH_PUBLIC_BASE_URL>/auth/oidc/callback`) |
 | `TAKOSUMI_ACCOUNTS_URL` | Takosumi Accounts API origin |
+| `TAKOS_MCP_OAUTH_PREREGISTRATIONS_JSON` | Optional secret: JSON object of OAuth clients registered by hand, for MCP servers that accept no automatic registration. Each key is an MCP server URL or its OAuth issuer; each value has `client_id`, and may have `client_secret` and `token_endpoint_auth_method`. The Edge v2 module sets it from `mcp_oauth_preregistrations_json` |
 | `TAKOS_AGENT_TOOL_ALLOWLIST` | Optional comma-separated allowlist of tool names (`*` or unset allows all policy-permitted tools) |
 | `TAKOS_AGENT_MAX_TOOL_ROUNDS` | Optional cap on multi-turn tool rounds per run |
 | `AGENT_TEMPERATURE` | Optional default sampling temperature |

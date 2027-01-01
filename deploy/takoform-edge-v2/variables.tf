@@ -364,6 +364,21 @@ variable "agent_tool_allowlist" {
   nullable    = false
 }
 
+variable "mcp_oauth_preregistrations_json" {
+  description = "Optional JSON object of OAuth clients registered by hand, for MCP servers that accept no automatic registration. Each key is an MCP server URL or its OAuth issuer; each value has client_id, and may have client_secret and token_endpoint_auth_method. Delivered write-only."
+  type        = string
+  default     = ""
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition = var.mcp_oauth_preregistrations_json == "" || can([
+      for client in values(jsondecode(var.mcp_oauth_preregistrations_json)) : client.client_id
+    ])
+    error_message = "mcp_oauth_preregistrations_json must be empty or a JSON object whose values each have a client_id."
+  }
+}
+
 # ---------------------------------------------------------------------------
 # Optional native push gateway
 # ---------------------------------------------------------------------------
