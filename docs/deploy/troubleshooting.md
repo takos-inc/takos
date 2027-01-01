@@ -23,6 +23,12 @@ Verify `dist/index.html` exists (or set `TAKOS_STATIC_ASSETS_DIR`).
 - If `TAKOS_ALLOWED_MODELS` is set, only listed model IDs are accepted and custom model entry is disabled. Unset `TAKOS_ALLOWED_MODELS` to allow custom model IDs.
 - For custom gateways (OpenRouter, Ollama, LiteLLM), verify `OPENAI_BASE_URL` includes the `/v1` prefix (e.g. `http://localhost:11434/v1`) and contains no embedded username/password.
 
+## Chat Stays on "Thinking"
+
+- Look for `Unknown queue: <name>` in the Worker log. It means the Worker cannot tell which queue a message came from. On a host that chooses queue names, set `TAKOS_QUEUE_NAMES` (see [Environment](/deploy/environment)); the Edge v2 module does this.
+- A run that never starts is sent to the queue again by the 15-minute cron. If it still has not started 30 minutes after it was created, it ends as `failed` and the chat shows why.
+- A run without a usable model credential ends as `failed` at once. `GET /api/spaces/:spaceId/model` returns `model_credential_missing: true` in that case, and the chat says so before a message is sent.
+
 ## OIDC Sign-In Fails
 
 - Confirm `AUTH_PUBLIC_BASE_URL` and `OIDC_REDIRECT_URI` match the exact callback URL registered at your OIDC issuer (`<origin>/auth/oidc/callback`).

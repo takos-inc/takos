@@ -41,8 +41,20 @@ export function createTakosWorker() {
       _ctx: PlatformExecutionContext,
     ): Promise<void> {
       const effectiveEnv = await withPinnedWorkerEndpointOriginEnv(env);
-      await web.scheduled(controller, effectiveEnv);
-      await background.scheduled(controller, effectiveEnv);
+      // Maintenance goes first because it may converge the schema. Its failure
+      // must not skip run recovery, or a lost run would wait for ever.
+      const errors: unknown[] = [];
+      for (const handler of [web, background]) {
+        try {
+          await handler.scheduled(controller, effectiveEnv);
+        } catch (error) {
+          errors.push(error);
+        }
+      }
+      if (errors.length === 1) throw errors[0];
+      if (errors.length > 1) {
+        throw new AggregateError(errors, errors.map(String).join("; "));
+      }
     },
   };
 }

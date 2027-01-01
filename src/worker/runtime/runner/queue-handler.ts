@@ -15,15 +15,8 @@ import {
 import { isValidRunQueueMessage } from "../../shared/types/index.ts";
 import { dlqEntries, getDb, runs } from "../../infra/db/index.ts";
 import { and, eq, isNull, lt, sql } from "drizzle-orm";
-import {
-  buildRunFailedPayload,
-  notifyRunFailedEvent,
-  type RunTerminalPayload,
-} from "../../application/services/run-notifier/index.ts";
-import {
-  type ControlTerminalTransitionResult,
-  transitionRunTerminalAtomically,
-} from "../../application/services/runs/terminal-transition.ts";
+import { buildRunFailedPayload } from "../../application/services/run-notifier/index.ts";
+import { transitionRunTerminalAtomically } from "../../application/services/runs/terminal-transition.ts";
 
 import { logError, logInfo, logWarn } from "../../shared/utils/logger.ts";
 import { affectedRowCount } from "../../shared/utils/affected-row-count.ts";
@@ -39,7 +32,10 @@ import { resolveRunModel } from "../../application/services/runs/create-thread-r
 import { assertRunExecutionAccess } from "../../application/services/runs/run-execution-read.ts";
 import { AuthorizationError } from "@takos/worker-platform-utils/errors";
 import { fencePendingOperationsForClaimedRun } from "../../application/tools/idempotency.ts";
-import { dispatchRunNotificationOutbox } from "../../application/services/notifications/run-outbox.ts";
+import {
+  deliverCommittedRunFailure,
+  RUN_ATTEMPTS_EXHAUSTED_MESSAGE,
+} from "./run-failure.ts";
 import {
   EXECUTOR_CONTAINER_RECEIPT_HEADER,
   isExecutorCapacityResponse,
@@ -51,51 +47,6 @@ const EXECUTOR_CONTAINER_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
 export const queueHandlerDeps = {
   executeAgentRun,
 };
-
-async function deliverCommittedRunFailure(
-  env: Env,
-  runId: string,
-  payload: RunTerminalPayload,
-  transition: ControlTerminalTransitionResult,
-  cause: "dlq" | "membership-revoked" | "dispatch-rejected",
-): Promise<void> {
-  const dlq = cause === "dlq";
-  const membershipRevoked = cause === "membership-revoked";
-  const module = dlq ? "run_dlq" : "run_queue";
-  const notify = () =>
-    notifyRunFailedEvent(env, runId, { payload, eventId: transition.eventId });
-  const logNotifyError = (error: unknown) => {
-    const message = membershipRevoked
-      ? `Failed to notify membership-revoked Run ${runId}`
-      : dlq
-      ? "Failed to notify WebSocket about DLQ entry"
-      : "Failed to notify WebSocket about dispatch rejection";
-    logError(message, error, { module });
-  };
-
-  // Membership revocation catches notifier rejections at the call site.
-  // DLQ and dispatch rejection also catch synchronous setup errors here.
-  if (membershipRevoked) {
-    await notify().catch(logNotifyError);
-  } else {
-    try {
-      await notify();
-    } catch (error) {
-      logNotifyError(error);
-    }
-  }
-
-  await dispatchRunNotificationOutbox(env, {
-    completionKey: transition.completionKey,
-  }).catch((error) => {
-    const message = membershipRevoked
-      ? `Failed to create membership-revoked Run ${runId} notification`
-      : dlq
-      ? "Failed to create DLQ run notification"
-      : "Failed to create dispatch-rejection notification";
-    logError(message, error, membershipRevoked ? { module } : { module, runId });
-  });
-}
 
 async function persistExecutorDispatchReceipt(
   env: Env,
@@ -282,7 +233,7 @@ export async function handleQueue(
       }`;
       const failedPayload = buildRunFailedPayload(
         runId,
-        "Run failed permanently after multiple retries",
+        RUN_ATTEMPTS_EXHAUSTED_MESSAGE,
         { permanent: true, sessionId: run?.sessionId ?? null },
       );
       const failedTransition = await transitionRunTerminalAtomically(

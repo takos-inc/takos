@@ -15,6 +15,7 @@ Agent runs execute natively inside the Worker runtime (`src/worker/application/s
 4. **Multi-Provider LLM Execution**: Resolves credentials in-process (`agent-runtime-credentials.ts`) and calls the selected backend (`OpenAIBackend`, `AnthropicBackend`, or `GoogleBackend` in `llm-backends.ts`) over standard `fetch` with retry, timeout, and secret redaction.
 5. **Tool Execution**: Executes read-only tool batches and sequential side-effecting tool calls with durable idempotency fencing (`idempotency.ts`), preserving completed results if a later side effect fails uncertainly.
 6. **Atomic Completion**: Commits terminal status, usage totals, and transcript messages atomically via `handleCompleteRun` and schedules background thread indexing/summarization on `INDEX_QUEUE`.
+7. **Recovery**: The 15-minute cron sends a lost run to `RUN_QUEUE` again. It ends a run as `failed` when a second message is lost too, or when the Worker stopped during three claims of the run.
 
 ## Portable Platform Adapters
 
