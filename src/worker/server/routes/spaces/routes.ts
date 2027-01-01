@@ -30,6 +30,7 @@ import {
   resolveExecutionModel,
   resolveModelCatalog,
 } from "../../../application/services/agent/model-catalog.ts";
+import { isModelCredentialMissing } from "../../../application/services/agent/agent-runtime-credentials.ts";
 import { resolveHistoryTokenBudget } from "../../../application/services/agent/prompt-budget.ts";
 import { getUISidebarItems } from "../../../application/services/platform/ui-extensions.ts";
 import { resolveRuntimeInterfaceAuthorization } from "../../../application/services/platform/runtime-interface-authorization.ts";
@@ -67,13 +68,17 @@ function resolveModelBackendAlias(
 
 async function buildModelSettingsResponse(
   env: AuthenticatedRouteEnv["Bindings"],
+  userId: string,
   model: string,
   savedBackend?: ModelBackend,
 ) {
-  const catalog = await resolveModelCatalog(env, {
-    currentModel: model,
-    currentBackend: savedBackend,
-  });
+  const [catalog, modelCredentialMissing] = await Promise.all([
+    resolveModelCatalog(env, {
+      currentModel: model,
+      currentBackend: savedBackend,
+    }),
+    isModelCredentialMissing(env, userId),
+  ]);
   const selectable = isModelSelectable(catalog, model, savedBackend);
   const fallbackDefault = resolveDefaultModel(env);
   const effectiveModel = selectable
@@ -90,6 +95,7 @@ async function buildModelSettingsResponse(
     allows_custom_model: catalog.allowsCustomModel,
     available_models: catalog.availableModelsByBackend,
     catalog_status: catalog.status,
+    model_credential_missing: modelCredentialMissing,
     token_limit: resolveHistoryTokenBudget(
       effectiveModel,
       env.MODEL_CONTEXT_WINDOWS,
@@ -352,7 +358,14 @@ export default new Hono<AuthenticatedRouteEnv>()
     const savedBackend = isModelBackend(workspace?.model_backend)
       ? workspace.model_backend
       : undefined;
-    return c.json(await buildModelSettingsResponse(c.env, model, savedBackend));
+    return c.json(
+      await buildModelSettingsResponse(
+        c.env,
+        c.get("user").id,
+        model,
+        savedBackend,
+      ),
+    );
   })
   .patch(
     "/:spaceId/model",

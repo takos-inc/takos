@@ -21,6 +21,7 @@ export interface UseChatModelSelectionResult {
   selectedBackend: Accessor<ModelBackend>;
   configuredBackends: Accessor<ModelBackend[]>;
   allowsCustomModel: Accessor<boolean>;
+  modelCredentialMissing: Accessor<boolean>;
   setSelectedModel: (model: string) => void;
   getBackendForModel: (modelId: string) => ModelBackend;
   fetchSpaceModels: () => Promise<void>;
@@ -40,6 +41,8 @@ export function useChatModelSelection({
     ModelBackend[]
   >([]);
   const [allowsCustomModel, setAllowsCustomModel] = createSignal<boolean>(true);
+  const [modelCredentialMissing, setModelCredentialMissing] =
+    createSignal<boolean>(false);
   const [availableModels, setAvailableModels] = createSignal<
     ModelSelectOption[]
   >([...FALLBACK_MODELS]);
@@ -92,6 +95,7 @@ export function useChatModelSelection({
       if (isCancelled?.()) return;
       setConfiguredBackends(configured);
       setAllowsCustomModel(allowsCustom);
+      setModelCredentialMissing(data.model_credential_missing === true);
       setAvailableModels(resolvedModels);
 
       const resolvedIds = resolvedModels.map((model) => model.id);
@@ -123,6 +127,7 @@ export function useChatModelSelection({
     } catch (err) {
       if (isCancelled?.()) return;
       console.error("Failed to fetch space models:", err);
+      setModelCredentialMissing(false);
       setAvailableModels([...FALLBACK_MODELS]);
     }
   };
@@ -150,6 +155,7 @@ export function useChatModelSelection({
     selectedBackend,
     configuredBackends,
     allowsCustomModel,
+    modelCredentialMissing,
     setSelectedModel,
     getBackendForModel,
     fetchSpaceModels,

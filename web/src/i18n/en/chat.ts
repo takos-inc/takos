@@ -125,4 +125,6 @@ export const chat = {
   // Chat image
   imagePreview: "Image preview",
   selectModel: "Select AI model",
+  modelCredentialMissing:
+    "No AI model is available, so messages will not get a reply. Ask the person who manages this Takos to set an AI provider API key or Takosumi AI Gateway.",
 } as const;

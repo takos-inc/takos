@@ -46,7 +46,7 @@ Common error envelope:
 - `GET` `/api/spaces/me` — Fetch or auto-create the caller's personal workspace
 - `GET` / `PATCH` / `DELETE` `/api/spaces/:spaceId`
 - `GET` `/api/spaces/:spaceId/export` — List exportable threads and metadata
-- `GET` `/api/spaces/:spaceId/model` — Return current `model`, `model_backend`, `configured_backends`, `allows_custom_model`, `available_models` (per `openai`, `anthropic`, `google`), `catalog_status`, and `token_limit`
+- `GET` `/api/spaces/:spaceId/model` — Return current `model`, `model_backend`, `configured_backends`, `allows_custom_model`, `available_models` (per `openai`, `anthropic`, `google`), `catalog_status`, `model_credential_missing` (`true` when a run of the caller would find no model credential), and `token_limit`
 - `PATCH` `/api/spaces/:spaceId/model` — Persist `{ model, model_backend? }` (supports preset models and custom model IDs on configured providers unless restricted by `TAKOS_ALLOWED_MODELS`)
 
 ## Threads, Messages & Runs

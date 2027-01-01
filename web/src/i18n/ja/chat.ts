@@ -124,4 +124,6 @@ export const chat = {
   // Chat image
   imagePreview: "画像プレビュー",
   selectModel: "AIモデルを選択",
+  modelCredentialMissing:
+    "使えるAIモデルがないため、メッセージを送っても返事は届きません。このTakosの管理者に、AIプロバイダーのAPIキーかTakosumi AI Gatewayの設定を依頼してください。",
 } as const;

@@ -15,10 +15,18 @@ import { getDb } from "../../../infra/db/index.ts";
 import { runs } from "../../../infra/db/schema.ts";
 import type { Env } from "../../../shared/types/index.ts";
 import { logError } from "../../../shared/utils/logger.ts";
-import { resolveRunOpenAiRuntimeCredential } from "../../../runtime/executor-proxy-api.ts";
+import {
+  resolveRunOpenAiRuntimeCredential,
+  userHasAiGateway,
+} from "../../../runtime/executor-proxy-api.ts";
 import { userHasCurrentAppMembership } from "../platform/operator-ai-authorization.ts";
 import { getRunBootstrap } from "../runs/run-execution-read.ts";
-import { getModelBackend, type ModelBackend } from "./model-catalog.ts";
+import {
+  getConfiguredBackends,
+  getModelBackend,
+  type ModelBackend,
+  usesTakosumiManagedAiGateway,
+} from "./model-catalog.ts";
 
 const TERMINAL_RUN_STATUSES = new Set(["completed", "failed", "cancelled"]);
 
@@ -203,4 +211,38 @@ export async function resolveInProcessModelCredential(
     throw new Error("Google API key is not configured");
   }
   throw new Error("OpenAI-compatible API key is not configured");
+}
+
+/** The chat waits for this answer, so a slow Accounts service must not hold it. */
+const CREDENTIAL_CHECK_TIMEOUT_MS = 3_000;
+
+/**
+ * Whether a message of this user would fail because no model credential exists.
+ * The chat shows it before the user sends anything. A check that fails or takes
+ * too long proves nothing, so it does not count as missing.
+ */
+export async function isModelCredentialMissing(
+  env: Env,
+  userId: string,
+  deps: { readonly userHasAiGateway: typeof userHasAiGateway } = {
+    userHasAiGateway,
+  },
+): Promise<boolean> {
+  if (!usesTakosumiManagedAiGateway(env)) {
+    return getConfiguredBackends(env).length === 0;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(true), CREDENTIAL_CHECK_TIMEOUT_MS);
+  });
+  try {
+    return !(await Promise.race([
+      deps.userHasAiGateway({ env, userId }),
+      timeout,
+    ]));
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }

@@ -37,6 +37,17 @@ test("ChatPage desktop header receives live availableModels from modelSelection"
   );
 });
 
+test("ChatPage says before sending that no AI model can answer", () => {
+  const source = readWeb("src/views/chat/ChatPage.tsx");
+  assert(
+    /<Show when=\{modelSelection\.modelCredentialMissing\(\)\}>\s*<ModelCredentialNotice \/>/
+      .test(source),
+    "ChatPage must show the notice while the model credential is missing",
+  );
+  assert(en.modelCredentialMissing.includes("API key"));
+  assert(ja.modelCredentialMissing.includes("APIキー"));
+});
+
 test("ThreadList avoids nested interactive button inside role=button", () => {
   const source = readWeb("src/components/navigation/ThreadList.tsx");
   assert(

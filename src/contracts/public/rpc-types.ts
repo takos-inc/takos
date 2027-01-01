@@ -233,6 +233,8 @@ export interface SpaceModelSettingsResponse {
     google: SpaceModelOption[];
   };
   catalog_status: "fresh" | "cached" | "fallback" | "unconfigured";
+  /** GET only: a run of this user would find no model credential. */
+  model_credential_missing?: boolean;
   token_limit: number;
 }
 

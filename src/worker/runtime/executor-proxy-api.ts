@@ -288,50 +288,48 @@ async function runHasCurrentAppMembership(
   return await userHasCurrentAppMembership(env, bootstrap.userId, deps);
 }
 
-/**
- * Mint a short-lived AI Gateway token for one active run.
- *
- * The triggering user's delegated Accounts token reads one exact authorized
- * `takosumi.ai.gateway` Interface and Ready Principal InterfaceBinding. Core
- * revalidates that evidence before issuing the invocation-only token. Reserved
- * lifecycle side channels, operator credentials, and provider keys never enter
- * the Takos worker or pooled agent container.
- */
-export async function resolveRunOpenAiRuntimeCredential(
-  input: { readonly runId: string; readonly env: Env },
-  deps: RuntimeCredentialDeps = runtimeCredentialDeps,
-): Promise<OpenAiRuntimeCredential | undefined> {
-  const issuer = nonEmptyString(input.env.OIDC_ISSUER_URL);
-  const clientId = nonEmptyString(input.env.OIDC_CLIENT_ID);
-  const clientSecret = nonEmptyString(input.env.OIDC_CLIENT_SECRET);
-  const encryptionKey = nonEmptyString(input.env.ENCRYPTION_KEY);
+function accountsGatewayConfig(env: Env) {
+  const issuer = nonEmptyString(env.OIDC_ISSUER_URL);
+  const clientId = nonEmptyString(env.OIDC_CLIENT_ID);
+  const encryptionKey = nonEmptyString(env.ENCRYPTION_KEY);
   const internalAccountsUrl =
-    nonEmptyString(input.env.TAKOSUMI_ACCOUNTS_INTERNAL_URL) ??
-    nonEmptyString(input.env.TAKOSUMI_ACCOUNTS_URL) ??
+    nonEmptyString(env.TAKOSUMI_ACCOUNTS_INTERNAL_URL) ??
+    nonEmptyString(env.TAKOSUMI_ACCOUNTS_URL) ??
     issuer;
   if (!issuer || !clientId || !encryptionKey || !internalAccountsUrl) {
     return undefined;
   }
+  return {
+    issuer,
+    clientId,
+    clientSecret: nonEmptyString(env.OIDC_CLIENT_SECRET),
+    encryptionKey,
+    internalAccountsUrl,
+  };
+}
 
-  const bootstrap = await deps.getRunBootstrap(input.env, input.runId);
-  if (
-    bootstrap.status === null ||
-    TERMINAL_RUN_STATUSES.has(bootstrap.status)
-  ) {
-    throw new Error("run is not active");
-  }
+/** List the AI Gateway Interfaces that one user may call. */
+async function findAuthorizedAiGateways(
+  input: {
+    readonly env: Env;
+    readonly userId: string;
+    readonly accounts: NonNullable<ReturnType<typeof accountsGatewayConfig>>;
+  },
+  deps: Omit<RuntimeCredentialDeps, "getRunBootstrap">,
+) {
+  const { accounts } = input;
   const authorization = await deps.accountsDelegatedAuthorization({
     db: input.env.DB,
-    encryptionKey,
-    userId: bootstrap.userId,
-    issuer: issuer.replace(/\/+$/u, ""),
-    clientId,
-    clientSecret,
+    encryptionKey: accounts.encryptionKey,
+    userId: input.userId,
+    issuer: accounts.issuer.replace(/\/+$/u, ""),
+    clientId: accounts.clientId,
+    clientSecret: accounts.clientSecret,
     access: "read",
   });
   if (!authorization.workspaceId) return undefined;
   const request = {
-    baseUrl: internalAccountsUrl,
+    baseUrl: accounts.internalAccountsUrl,
     token: authorization.accessToken,
     subjectId: authorization.subjectId,
     fetch: deps.fetch,
@@ -345,6 +343,52 @@ export async function resolveRunOpenAiRuntimeCredential(
     },
     request,
   );
+  return { authorized, request, workspaceId: authorization.workspaceId };
+}
+
+/**
+ * Whether a run of this user would find an AI Gateway. It asks what
+ * `resolveRunOpenAiRuntimeCredential` asks and issues no token.
+ */
+export async function userHasAiGateway(
+  input: { readonly env: Env; readonly userId: string },
+  deps: Omit<RuntimeCredentialDeps, "getRunBootstrap"> = runtimeCredentialDeps,
+): Promise<boolean> {
+  const accounts = accountsGatewayConfig(input.env);
+  if (!accounts) return false;
+  const lookup = await findAuthorizedAiGateways({ ...input, accounts }, deps);
+  return (lookup?.authorized.length ?? 0) > 0;
+}
+
+/**
+ * Mint a short-lived AI Gateway token for one active run.
+ *
+ * The triggering user's delegated Accounts token reads one exact authorized
+ * `takosumi.ai.gateway` Interface and Ready Principal InterfaceBinding. Core
+ * revalidates that evidence before issuing the invocation-only token. Reserved
+ * lifecycle side channels, operator credentials, and provider keys never enter
+ * the Takos worker or pooled agent container.
+ */
+export async function resolveRunOpenAiRuntimeCredential(
+  input: { readonly runId: string; readonly env: Env },
+  deps: RuntimeCredentialDeps = runtimeCredentialDeps,
+): Promise<OpenAiRuntimeCredential | undefined> {
+  const accounts = accountsGatewayConfig(input.env);
+  if (!accounts) return undefined;
+
+  const bootstrap = await deps.getRunBootstrap(input.env, input.runId);
+  if (
+    bootstrap.status === null ||
+    TERMINAL_RUN_STATUSES.has(bootstrap.status)
+  ) {
+    throw new Error("run is not active");
+  }
+  const lookup = await findAuthorizedAiGateways(
+    { env: input.env, userId: bootstrap.userId, accounts },
+    deps,
+  );
+  if (!lookup) return undefined;
+  const { authorized, request, workspaceId } = lookup;
   if (authorized.length === 0) return undefined;
   if (authorized.length !== 1) {
     throw new Error("AI Gateway Interface selection is ambiguous");
@@ -360,7 +404,7 @@ export async function resolveRunOpenAiRuntimeCredential(
     throw new Error("AI Gateway Interface audience is invalid");
   }
   const token = await issueRuntimeInterfaceAccessToken(request, {
-    workspaceId: authorization.workspaceId,
+    workspaceId,
     interfaceId: selected.interface.metadata.id,
     permission: AI_GATEWAY_CHAT_PERMISSION,
     resource: endpoint,

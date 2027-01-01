@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { Show } from "solid-js";
 import { ChatView } from "../ChatView.tsx";
 import { ChatHeader } from "./ChatHeader.tsx";
+import { ModelCredentialNotice } from "./ModelCredentialNotice.tsx";
 import { ModelSwitcher } from "./ModelSwitcher.tsx";
 import { ChatSearchModal } from "./ChatSearchModal.tsx";
 import { useI18n } from "../../store/i18n.ts";
@@ -248,6 +249,9 @@ export function ChatPage(props: ChatPageProps) {
   return (
     <div class="flex flex-1 h-full bg-white dark:bg-zinc-900">
       <div class="flex-1 flex flex-col min-w-0 h-full">
+        <Show when={modelSelection.modelCredentialMissing()}>
+          <ModelCredentialNotice />
+        </Show>
         <Show
           when={activeChatBundle()}
           fallback={
