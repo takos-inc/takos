@@ -6,6 +6,18 @@ Takosumi accounts plane, deploy-control seam, dashboard, and OpenTofu runner at
 the self-hoster's own origin. Versions follow per-product semver; pre-1.0
 breaking changes bump the minor.
 
+## 0.12.14 — Membership for AI search, and stricter outbound addresses
+
+- Use the AI model and the vector index that the operator pays for only for a
+  current member of the app, in every place: chat history, run indexing, the
+  `info_unit_search` tool, and thread and message search. Without membership,
+  search in all modes still answers from keywords; semantic search alone is
+  refused. An index job that waited during the update may have to be started
+  again.
+- Refuse every IPv6 address outside global unicast, and the remaining reserved
+  ranges, as a target of outbound requests.
+- Pin the Edge v2 module to a Worker that contains these changes.
+
 ## 0.12.13 — Outbound features on Edge v2 installs
 
 - Make `web_fetch`, MCP discovery and OAuth, external MCP tools and push
