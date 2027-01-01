@@ -19,6 +19,10 @@ Because the Takos agent loop executes in pure JavaScript/TypeScript inside the W
 - **Queue names**: each Host names the queues itself, and a batch carries that name. The module reads the names from `edge_queue.*.output_json` and passes them to the Worker as `TAKOS_QUEUE_NAMES`.
 - **Public address**: without `public_url`, the Worker uses the HTTPS address on which the Host sends it a request. Queue and cron work has no request, so the Worker keeps the first such address in `HOSTNAME_ROUTING`. Set `public_url` when the address changes later or when the Worker has more than one.
 
+## Outbound Requests
+
+`web_fetch`, MCP discovery and OAuth, external MCP tools, and mobile push delivery leave the Worker through its egress guard. The module needs no service binding for it: the Edge v2 Worker runs the guard in its own process. Keep `global_fetch_strictly_public` in `compatibility_flags`; without it the Worker sends none of these requests.
+
 ## Pinned Artifacts & Takosumi v2.6 1-Tap Install
 
 `variables.tf` pins the `Worker/2.0.0` code, `Worker/2.0.0` static assets, and `SQLiteMigration/2.0.0` manifests by SHA-256 digest (direct HTTP 200, zero redirects, `identity` encoding). The top-level manifest URLs and every nested artifact URL use immutable Git commit SHAs; a mutable branch such as `main` is not a valid artifact source. Install directly via Takosumi:
@@ -43,7 +47,7 @@ Override `worker_manifest_url`/`worker_manifest_sha256`, `schema_manifest_url`/`
 
 ## Secrets & Write-Only Rotation
 
-All five required runtime secrets (`ENCRYPTION_KEY`, `TAKOS_INTERNAL_API_SECRET`, `TAKOS_AGENT_START_TOKEN`, `PLATFORM_PRIVATE_KEY`, `PLATFORM_PUBLIC_KEY`) plus optional secrets (`OIDC_CLIENT_SECRET`, `TAKOSUMI_ACCOUNTS_TOKEN`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, and `TAKOS_NOTIFICATION_PUSH_GATEWAY_TOKEN`) are delivered exclusively through OpenTofu write-only `private_inputs_wo` + `private_inputs_wo_version` and never stored on `edge_worker` state.
+All five required runtime secrets (`ENCRYPTION_KEY`, `TAKOS_INTERNAL_API_SECRET`, `TAKOS_AGENT_START_TOKEN`, `PLATFORM_PRIVATE_KEY`, `PLATFORM_PUBLIC_KEY`) plus optional secrets (`OIDC_CLIENT_SECRET`, `TAKOSUMI_ACCOUNTS_TOKEN`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `TAKOS_MCP_OAUTH_PREREGISTRATIONS_JSON`, and `TAKOS_NOTIFICATION_PUSH_GATEWAY_TOKEN`) are delivered exclusively through OpenTofu write-only `private_inputs_wo` + `private_inputs_wo_version` and never stored on `edge_worker` state.
 
 - **1-tap install default**: Leaving the five core secret variables empty generates keys once via `random_bytes` and `tls_private_key`.
 - **Zero-secret OpenTofu state**: Supply `encryption_key`, `internal_api_secret`, `agent_start_token`, `platform_private_key`, and `platform_public_key` explicitly via `TF_VAR_*` so `random_bytes` and `tls_private_key` counts stay `0`.

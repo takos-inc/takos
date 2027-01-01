@@ -109,8 +109,9 @@ export interface ContainerHostEnv {
   /**
    * Egress proxy used by the web tool (`application/tools/custom/web.ts`) and
    * the executor host (`runtime/container-hosts/executor-host.ts` /
-   * `executor-utils.ts`). Production platforms provide this as a service
-   * binding; local-platform tests substitute a passthrough fetch.
+   * `executor-utils.ts`). Cloudflare provides this as a service binding, and
+   * the Edge v2 entry adds it in the process (`in-process-egress.ts`);
+   * local-platform tests substitute a passthrough fetch.
    */
   TAKOS_EGRESS?: FetchBinding;
 }

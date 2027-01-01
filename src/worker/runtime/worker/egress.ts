@@ -289,7 +289,15 @@ function safeLogUrl(url: URL): {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  /**
+   * `callerSignal` is for a call inside the process (`in-process-egress.ts`).
+   * On a service binding the platform ends the upstream request by itself.
+   */
+  async fetch(
+    request: Request,
+    env: Env,
+    callerSignal?: AbortSignal,
+  ): Promise<Response> {
     // Resolve what this Worker cannot serve without, before anything else.
     // The EGRESS_* tunables all have documented defaults; RATE_LIMITER_DO does
     // not, because there is no safe default for "meter this". An absent
@@ -307,13 +315,12 @@ export default {
     }
     const startedAt = Date.now();
 
-    // Trust boundary = the service binding. This egress worker is deployed
-    // binding-only (DEPLOY INVARIANT: its service MUST have workers_dev = false
-    // and no public route; see docs/architecture/internal-trust-boundaries.md
-    // tier 1). Only the worker's own code holds the TAKOS_EGRESS binding, so no
-    // header marker/secret is required. Outbound safety still rests on the SSRF
-    // guards below (private-IP / port / protocol / redirect / credential
-    // blocking).
+    // Only the worker's own code holds TAKOS_EGRESS, so no header marker/secret
+    // is required. It is a service binding to an entrypoint that no public
+    // route reaches, or an object inside the process (`in-process-egress.ts`);
+    // see docs/architecture/internal-trust-boundaries.md section 3. Outbound
+    // safety still rests on the SSRF guards below (private-IP / port / protocol
+    // / redirect / credential blocking).
 
     let url: URL;
     try {
@@ -453,7 +460,9 @@ export default {
         headers: outboundHeaders,
         body: request.body,
         redirect: "manual",
-        signal: controller.signal,
+        signal: callerSignal
+          ? AbortSignal.any([controller.signal, callerSignal])
+          : controller.signal,
       });
     } catch (e) {
       const elapsedMs = Date.now() - startedAt;
