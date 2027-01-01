@@ -6,6 +6,21 @@ Takosumi accounts plane, deploy-control seam, dashboard, and OpenTofu runner at
 the self-hoster's own origin. Versions follow per-product semver; pre-1.0
 breaking changes bump the minor.
 
+## 0.12.12 — Background work on Hosts that choose queue names
+
+- Run background work on a Host that chooses the queue names, such as
+  Takoserver. In 0.12.11 no chat message got a reply there, and index jobs and
+  push notifications did not run. Update the install; no setting is needed.
+- End a run as failed, with advice, when it was lost or when its Worker stops
+  every time. Before, the chat could show "Thinking" for ever. Runs that are
+  already stuck end at the first 15-minute cron after the update.
+- Say in the chat, before a message is sent, that no AI model is available when
+  neither a provider API key nor a Takosumi AI Gateway is set.
+- Keep the public address of an Edge v2 install without `public_url`, so queue
+  and cron work can use it. Set `public_url` if the address changes later.
+- Return repository links that work from the `store_search` tool.
+- Pin the Edge v2 module to a Worker that contains these fixes.
+
 ## 0.12.11 — Bearer scope and restricted egress fixes
 
 - Require a browser session for account deletion, data export, account settings
