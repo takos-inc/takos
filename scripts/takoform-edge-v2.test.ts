@@ -102,6 +102,22 @@ describe("Takos Takoform Edge v2 module", () => {
     expect(mainTf).toContain('TAKOS_SCHEMA_MANAGED_EXTERNALLY = "1"');
     expect(mainTf).toContain('APP_ORIGIN_SOURCE = "worker_endpoint"');
 
+    expect(mainTf).toContain("jsonencode(local.queue_names)");
+    for (const queue of [
+      "runs",
+      "runs_dlq",
+      "index_jobs",
+      "index_jobs_dlq",
+      "notification_push",
+      "notification_push_dlq",
+    ]) {
+      expect(mainTf).toMatch(
+        new RegExp(
+          `\\b${queue} += jsondecode\\(edge_queue\\.${queue}\\.output_json\\)\\.queueName`,
+        ),
+      );
+    }
+
     for (const retiredV1 of [
       "edge_module_worker",
       "edge_worker_bundle",

@@ -7,7 +7,7 @@ import type {
 import type { WorkerEnv as Env } from "./env.ts";
 import { logError } from "../../shared/utils/logger.ts";
 import type { ControlPlatform } from "../../platform/platform-config.ts";
-import { classifyWorkerQueueName } from "../queues/queue-names.ts";
+import { resolveWorkerQueueKind } from "../queues/queue-names.ts";
 
 // Lazy imports to keep cold-start fast — only load what's needed per invocation.
 
@@ -75,7 +75,7 @@ export function createWorkerRuntime(
     async queue(batch: MessageQueueBatch<unknown>, env: Env): Promise<void> {
       const platform = await buildPlatform(env);
       const bindings = { ...platform.bindings, PLATFORM: platform };
-      const queueKind = classifyWorkerQueueName(batch.queue);
+      const queueKind = resolveWorkerQueueKind(batch.queue, bindings);
 
       // --- runner queues ---
       if (queueKind === "runs" || queueKind === "runs_dlq") {
@@ -128,6 +128,9 @@ export function createWorkerRuntime(
 
       logError(`Unknown queue: ${batch.queue}`, undefined, {
         module: "worker_queue",
+        detail: bindings.TAKOS_QUEUE_NAMES
+          ? "TAKOS_QUEUE_NAMES does not contain this name"
+          : "The name has no known suffix and TAKOS_QUEUE_NAMES is not set",
       });
       for (const message of batch.messages) {
         message.retry();

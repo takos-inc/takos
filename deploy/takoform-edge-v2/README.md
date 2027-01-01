@@ -14,6 +14,10 @@ Because the Takos agent loop executes in pure JavaScript/TypeScript inside the W
 - `edge_worker` — single in-place blue/green Worker with `code.manifest`, `assets.manifest` (`ASSETS`, `run_worker_first = true`, `not_found_handling = "single-page-application"`), `compatibility_date`, `compatibility_flags`, write-only secrets (`private_inputs_wo` + `private_inputs_wo_version`), and Host-assigned HTTPS endpoint (`url`)
 - `edge_cron_trigger` — `3,18,33,48 * * * *` and `5 * * * *`
 
+## Names and Addresses the Host Chooses
+
+- **Queue names**: each Host names the queues itself, and a batch carries that name. The module reads the names from `edge_queue.*.output_json` and passes them to the Worker as `TAKOS_QUEUE_NAMES`.
+
 ## Pinned Artifacts & Takosumi v2.6 1-Tap Install
 
 `variables.tf` pins the `Worker/2.0.0` code, `Worker/2.0.0` static assets, and `SQLiteMigration/2.0.0` manifests by SHA-256 digest (direct HTTP 200, zero redirects, `identity` encoding). The top-level manifest URLs and every nested artifact URL use immutable Git commit SHAs; a mutable branch such as `main` is not a valid artifact source. Install directly via Takosumi:

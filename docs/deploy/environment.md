@@ -47,6 +47,7 @@ When `TAKOS_ALLOWED_MODELS` is unset, users can enter any valid model ID for a c
 | `DATABASE_URL` | *(unset)* | PostgreSQL connection URL (overrides local SQLite) |
 | `TAKOS_BIND_HOST` | `127.0.0.1` | Host interface bound by `compose.yml` (loopback by default) |
 | `TAKOS_PORT` | `8787` | Published host port used by `compose.yml` |
+| `TAKOS_QUEUE_NAMES` | *(unset)* | JSON object with the exact name of each queue, for a host that chooses the names: `runs`, `runs_dlq`, `index_jobs`, `index_jobs_dlq`, `notification_push`, `notification_push_dlq`. The Edge v2 module sets it. When set, a batch from any other queue is not processed. When unset, the Worker tells the queues apart by the end of the name (`-runs`, `-runs-dlq`, …) |
 | `REDIS_URL` | *(unset)* | Not supported for Node `SessionDO` (leave unset for `takos`; used only by sibling `takosumi` in `compose.local.yml`) |
 
 ## OIDC & Agent Tuning

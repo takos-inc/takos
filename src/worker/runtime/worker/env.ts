@@ -25,6 +25,8 @@ export type WorkerEnv = DbEnv & {
   EXECUTOR_CONTAINER_TIER3?: DurableObjectNamespace;
   EXECUTOR_TIER1_PREWARM_ENABLED?: string;
   RUN_QUEUE: MessageQueueBinding<RunQueueMessage>;
+  /** JSON object from queue kind to exact queue name; see `queue-names.ts`. */
+  TAKOS_QUEUE_NAMES?: string;
   RUN_NOTIFIER: DurableObjectNamespace;
   TAKOS_OFFLOAD?: ObjectStoreBinding;
 

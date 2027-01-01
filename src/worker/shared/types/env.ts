@@ -123,6 +123,7 @@ export interface ContainerHostEnv {
 export type RunnerEnv = DbEnv & AiEnv & {
   EXECUTOR_HOST?: FetchBinding;
   RUN_QUEUE: MessageQueueBinding<RunQueueMessage>;
+  TAKOS_QUEUE_NAMES?: string;
   RUN_NOTIFIER: DurableNamespaceBinding;
   TAKOS_OFFLOAD?: ObjectStoreBinding;
   APP_CAPSULE_ID?: string;
@@ -183,6 +184,11 @@ export interface Env
   RUN_QUEUE: MessageQueueBinding<RunQueueMessage>;
   INDEX_QUEUE?: MessageQueueBinding<IndexJobQueueMessage>;
   TAKOS_NOTIFICATION_PUSH_QUEUE?: MessageQueueBinding<NotificationPushQueueMessage>;
+  /**
+   * JSON object from queue kind to the exact queue name, for a Host that
+   * chooses the names. Without it the Worker reads the kind from the suffix.
+   */
+  TAKOS_QUEUE_NAMES?: string;
   // Platform config
   APP_CAPSULE_ID?: string;
   /**

@@ -20,6 +20,6 @@ Production edge deployments run a single portable Worker script handling `fetch`
 - **SQL Database (`DB`)**: Control database (Cloudflare D1 or Edge SQLite) storing accounts, spaces, threads, messages, runs, memories, skills, and MCP servers.
 - **KV (`HOSTNAME_ROUTING`)**: Hostname routing metadata.
 - **Object Buckets**: `TAKOS_OFFLOAD` (bulk run events and attachments), `GIT_OBJECTS`, `TENANT_SOURCE`, `WORKER_BUNDLES`, `TENANT_BUILDS`.
-- **Queues + DLQs**: `RUN_QUEUE`, `INDEX_QUEUE`, and `TAKOS_NOTIFICATION_PUSH_QUEUE`, each paired with a dead-letter queue.
+- **Queues + DLQs**: `RUN_QUEUE`, `INDEX_QUEUE`, and `TAKOS_NOTIFICATION_PUSH_QUEUE`, each paired with a dead-letter queue. The Worker recognizes a queue by the exact name in `TAKOS_QUEUE_NAMES`, or by the end of its name when that variable is unset.
 - **Durable Objects (Cloudflare)**: `SessionDO`, `RunNotifierDO`, `NotificationNotifierDO`, `RateLimiterDO`, `RoutingDO`.
 - **Cron Triggers**: Periodic maintenance (`3,18,33,48 * * * *`) and hourly retention/GC (`5 * * * *`).

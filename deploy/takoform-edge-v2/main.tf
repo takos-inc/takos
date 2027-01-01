@@ -69,10 +69,22 @@ locals {
   effective_platform_private_key = local.allocate_platform_keys ? tls_private_key.platform[0].private_key_pem_pkcs8 : var.platform_private_key
   effective_platform_public_key  = local.allocate_platform_keys ? tls_private_key.platform[0].public_key_pem : var.platform_public_key
 
+  # The Host chooses each queue name, and every batch carries that name. The
+  # Worker compares the two exactly to know which queue a batch came from.
+  queue_names = {
+    runs                  = jsondecode(edge_queue.runs.output_json).queueName
+    runs_dlq              = jsondecode(edge_queue.runs_dlq.output_json).queueName
+    index_jobs            = jsondecode(edge_queue.index_jobs.output_json).queueName
+    index_jobs_dlq        = jsondecode(edge_queue.index_jobs_dlq.output_json).queueName
+    notification_push     = jsondecode(edge_queue.notification_push.output_json).queueName
+    notification_push_dlq = jsondecode(edge_queue.notification_push_dlq.output_json).queueName
+  }
+
   worker_vars = merge(
     {
       ENVIRONMENT                     = var.environment
       TAKOS_DEFAULT_MODEL             = var.default_model
+      TAKOS_QUEUE_NAMES               = jsonencode(local.queue_names)
       TAKOS_SCHEMA_MANAGED_EXTERNALLY = "1"
     },
     local.use_worker_endpoint ? { APP_ORIGIN_SOURCE = "worker_endpoint" } : {},

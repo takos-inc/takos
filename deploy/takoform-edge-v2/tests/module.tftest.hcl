@@ -1,9 +1,36 @@
+# Queue names come from the Host. These names share nothing with the resource
+# names, so a module that guesses them fails below.
 mock_provider "edge" {
   mock_resource "edge_worker" {
     defaults = {
       hostname = "v2-takosmock.apps.takoserver.com"
       url      = "https://v2-takosmock.apps.takoserver.com/"
     }
+  }
+
+  override_resource {
+    target = edge_queue.runs
+    values = { output_json = "{\"queueId\":\"id-1\",\"queueName\":\"host-q-a1\"}" }
+  }
+  override_resource {
+    target = edge_queue.runs_dlq
+    values = { output_json = "{\"queueId\":\"id-2\",\"queueName\":\"host-q-b2\"}" }
+  }
+  override_resource {
+    target = edge_queue.index_jobs
+    values = { output_json = "{\"queueId\":\"id-3\",\"queueName\":\"host-q-c3\"}" }
+  }
+  override_resource {
+    target = edge_queue.index_jobs_dlq
+    values = { output_json = "{\"queueId\":\"id-4\",\"queueName\":\"host-q-d4\"}" }
+  }
+  override_resource {
+    target = edge_queue.notification_push
+    values = { output_json = "{\"queueId\":\"id-5\",\"queueName\":\"host-q-e5\"}" }
+  }
+  override_resource {
+    target = edge_queue.notification_push_dlq
+    values = { output_json = "{\"queueId\":\"id-6\",\"queueName\":\"host-q-f6\"}" }
   }
 }
 
@@ -37,6 +64,16 @@ variables {
   agent_start_token      = "example-agent-start-token-value"
   platform_private_key   = "-----BEGIN PRIVATE KEY-----\nMOCK\n-----END PRIVATE KEY-----"
   platform_public_key    = "-----BEGIN PUBLIC KEY-----\nMOCK\n-----END PUBLIC KEY-----"
+}
+
+# Before the first apply the Host has named no queue yet.
+run "first_install_plans_before_the_host_names_the_queues" {
+  command = plan
+
+  assert {
+    condition     = contains(keys(edge_worker.worker.spec.vars), "TAKOS_QUEUE_NAMES")
+    error_message = "A first install must plan the Worker while the queue names are still unknown."
+  }
 }
 
 run "deploys_all_edge_v2_resources_with_actors_and_multi_provider_ai_config" {
@@ -89,6 +126,18 @@ run "deploys_all_edge_v2_resources_with_actors_and_multi_provider_ai_config" {
       edge_worker.worker.spec.vars["APP_ORIGIN_SOURCE"] == "worker_endpoint"
     )
     error_message = "Compatibility flags, AI model defaults, schema flag, and worker_endpoint origin flag must be forwarded into spec.vars."
+  }
+
+  assert {
+    condition = jsondecode(edge_worker.worker.spec.vars["TAKOS_QUEUE_NAMES"]) == {
+      runs                  = "host-q-a1"
+      runs_dlq              = "host-q-b2"
+      index_jobs            = "host-q-c3"
+      index_jobs_dlq        = "host-q-d4"
+      notification_push     = "host-q-e5"
+      notification_push_dlq = "host-q-f6"
+    }
+    error_message = "TAKOS_QUEUE_NAMES must carry the exact queueName from each queue's output_json."
   }
 
   assert {

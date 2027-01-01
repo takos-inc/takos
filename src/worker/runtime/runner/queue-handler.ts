@@ -28,7 +28,7 @@ import {
 import { logError, logInfo, logWarn } from "../../shared/utils/logger.ts";
 import { affectedRowCount } from "../../shared/utils/affected-row-count.ts";
 import { envGuard, STALE_WORKER_THRESHOLD_MS } from "./runner-constants.ts";
-import { classifyWorkerQueueName } from "../queues/queue-names.ts";
+import { resolveWorkerQueueKind } from "../queues/queue-names.ts";
 import {
   DLQ_TERMINALIZABLE_RUN_STATUSES,
   nextRunQueueBackpressureCount,
@@ -213,7 +213,7 @@ export async function handleQueue(
   }
 
   const rawQueueName = batch.queue;
-  const queueKind = classifyWorkerQueueName(rawQueueName);
+  const queueKind = resolveWorkerQueueKind(rawQueueName, env);
 
   if (queueKind !== "runs" && queueKind !== "runs_dlq") {
     logWarn(`Unknown queue: ${rawQueueName}`, { module: "runner_queue" });
