@@ -6,6 +6,17 @@ Takosumi accounts plane, deploy-control seam, dashboard, and OpenTofu runner at
 the self-hoster's own origin. Versions follow per-product semver; pre-1.0
 breaking changes bump the minor.
 
+## 0.12.13 — Outbound features on Edge v2 installs
+
+- Make `web_fetch`, MCP discovery and OAuth, external MCP tools and push
+  delivery work on an Edge v2 install, such as Takoserver. Before, they failed
+  there because the outbound guard was not connected. The same guard still
+  refuses private addresses. Update the install; no setting is needed.
+- Accept OAuth clients that were registered by hand, for MCP servers without
+  automatic registration: `mcp_oauth_preregistrations_json` in the Edge v2
+  module.
+- Pin the Edge v2 module to a Worker that contains these changes.
+
 ## 0.12.12 — Background work on Hosts that choose queue names
 
 - Run background work on a Host that chooses the queue names, such as
