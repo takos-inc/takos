@@ -13,7 +13,8 @@ import {
 import { CacheTags, CacheTTL } from "../../middleware/cache.ts";
 import { computeSHA256 } from "../../../shared/utils/hash.ts";
 import { logError } from "../../../shared/utils/logger.ts";
-import { createEmbeddingsService } from "../../../application/services/execution/embeddings.ts";
+import { EmbeddingsService } from "../../../application/services/execution/embeddings.ts";
+import { openSearchAi } from "../../../application/services/platform/operator-ai-authorization.ts";
 
 type SearchContext = Context<SpaceAccessRouteEnv>;
 const search = new Hono<SpaceAccessRouteEnv>();
@@ -121,6 +122,7 @@ async function resolveCachedSearchResponse(
     userId: string;
     query: string;
     type?: string | null;
+    semantic?: boolean;
     fileTypes?: string[];
     limit?: number | null;
   },
@@ -143,13 +145,13 @@ search.post("/spaces/:spaceId/search", spaceAccess(), async (c) => {
   if (!body.query || body.query.trim().length === 0) {
     throw new BadRequestError("Query is required");
   }
-  // Check current membership before cache lookup as well as live inference.
-  // Filename/content searches remain usable without operator-funded AI.
-  const effectiveSearchType = body.type || "all";
-  const embeddings =
-    effectiveSearchType === "all" || effectiveSearchType === "semantic"
-      ? await createEmbeddingsService(c.env, user.id)
-      : null;
+  // Checked before the cache lookup, and part of its key, so that an account
+  // that lost its membership gets no answer that was found with the index.
+  const { operatorAi, semanticAvailable } = await openSearchAi(
+    c.env,
+    user.id,
+    body.type || "all",
+  );
 
   return resolveCachedSearchResponse(c, {
     scope: "workspace",
@@ -157,12 +159,13 @@ search.post("/spaces/:spaceId/search", spaceAccess(), async (c) => {
     userId: user.id,
     query: body.query,
     type: body.type || null,
+    semantic: operatorAi !== null,
     fileTypes: normalizeFileTypesForCache(body.file_types),
     limit: body.limit || null,
   }, async () => {
     const result = await searchWorkspace({
       env: c.env,
-      embeddings,
+      embeddings: operatorAi && new EmbeddingsService(operatorAi, c.env.DB),
       spaceId: space.id,
       query: body.query,
       searchType: body.type,
@@ -173,7 +176,7 @@ search.post("/spaces/:spaceId/search", spaceAccess(), async (c) => {
       query: body.query,
       results: result.results,
       total: result.total,
-      semantic_available: result.semanticAvailable,
+      semantic_available: semanticAvailable,
     };
   });
 });

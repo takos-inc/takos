@@ -23,6 +23,7 @@ import {
   isAppError,
 } from "../../../../server/routes/route-auth.ts";
 import indexRoutes from "../../../../server/routes/index/routes.ts";
+import searchRoutes from "../../../../server/routes/search/routes.ts";
 import threadRoutes from "../../../../server/routes/threads/routes.ts";
 import type {
   MessageQueueMessage,
@@ -180,6 +181,7 @@ function app(): Hono<{ Bindings: Env; Variables: BaseVariables }> {
   });
   hono.route("/", threadRoutes);
   hono.route("/", indexRoutes);
+  hono.route("/", searchRoutes);
   return hono;
 }
 
@@ -405,6 +407,70 @@ test("thread search refuses a search by meaning and still finds words without me
     expect(asked).toEqual([]);
     embedded = [];
     queried = 0;
+  }
+});
+
+test("file search finds names without membership and keeps answers from the index apart", async () => {
+  for (const [id, path] of [["named", "docs/launch.md"], ["meant", "docs/start.md"]]) {
+    await database.prepare(
+      "INSERT INTO files (id, account_id, path, size, created_at, updated_at) VALUES (?, ?, ?, 4, ?, ?)",
+    ).bind(id, REQUESTER, path, NOW, NOW).run();
+  }
+  const env = environment({
+    VECTORIZE: {
+      query: async () => {
+        queried++;
+        return {
+          matches: [{
+            id: "chunk",
+            score: 0.9,
+            metadata: { fileId: "meant", filePath: "docs/start.md", chunkIndex: 0, content: "Start day" },
+          }],
+        };
+      },
+    },
+  });
+  const search = async (type?: string | null) => {
+    const response = await app().request(`/spaces/${REQUESTER}/search`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: "launch", type }),
+    }, env, { waitUntil: () => {}, passThroughOnException: () => {} } as never);
+    const body = await response.json() as {
+      results?: Array<{ type: string }>;
+      semantic_available?: boolean;
+    };
+    return [response.status, body.results?.map((result) => result.type), body.semantic_available];
+  };
+  const stored = new Map<string, Response>();
+  const cache = {
+    match: async ({ url }: Request) => stored.get(url)?.clone(),
+    put: async ({ url }: Request, response: Response) => void stored.set(url, response),
+  };
+  const before = Object.getOwnPropertyDescriptor(globalThis, "caches");
+  Object.defineProperty(globalThis, "caches", { configurable: true, value: { default: cache } });
+  try {
+    accounts = "member";
+    expect(await search()).toEqual([200, ["file", "semantic"], true]);
+    expect(await search("semantic")).toEqual([200, ["semantic"], true]);
+    expect(queried).toBe(2);
+    expect(await search()).toEqual([200, ["file", "semantic"], true]);
+    expect(queried).toBe(2);
+
+    for (const [state, status] of [["no-role", 403], ["down", 503]] as const) {
+      accounts = state;
+      for (const type of ["all", "", null, undefined])
+        expect(await search(type)).toEqual([200, ["file"], false]);
+      expect((await search("semantic"))[0]).toBe(status);
+    }
+    expect(queried).toBe(2);
+    asked = [];
+    expect(await search("filename")).toEqual([200, ["file"], true]);
+    expect(asked).toEqual([]);
+  } finally {
+    if (before) Object.defineProperty(globalThis, "caches", before);
+    else Reflect.deleteProperty(globalThis, "caches");
+    await database.prepare("DELETE FROM files WHERE id IN ('named', 'meant')").run();
   }
 });
 

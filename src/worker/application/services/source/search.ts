@@ -15,7 +15,6 @@ import { selectInChunks } from "../../../shared/utils/in-clause.ts";
 import { textDate } from "../../../shared/utils/db-guards.ts";
 import { logError, logWarn } from "../../../shared/utils/logger.ts";
 import type { EmbeddingsService } from "../execution/embeddings.ts";
-import { hasOperatorAi } from "../platform/operator-ai-authorization.ts";
 
 export type SearchType = "filename" | "content" | "semantic" | "all";
 
@@ -107,15 +106,12 @@ export async function searchWorkspace(params: {
   searchType?: SearchType;
   fileTypes?: string[];
   limit?: number;
-}): Promise<
-  { results: CodeSearchResult[]; total: number; semanticAvailable: boolean }
-> {
+}): Promise<{ results: CodeSearchResult[]; total: number }> {
   const { env, embeddings, spaceId, query } = params;
   const fileTypes = sanitizeFileTypes(params.fileTypes);
   const searchType = params.searchType || "all";
   const limit = Math.min(params.limit || 20, 100);
   const results: CodeSearchResult[] = [];
-  const semanticAvailable = hasOperatorAi(env);
   const db = resolveDb(env.DB);
 
   if ((searchType === "semantic" || searchType === "all") && embeddings) {
@@ -202,7 +198,6 @@ export async function searchWorkspace(params: {
   return {
     results: deduped.slice(0, limit),
     total: deduped.length,
-    semanticAvailable,
   };
 }
 

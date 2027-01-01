@@ -1,15 +1,10 @@
-import { AuthorizationError } from "@takos/worker-platform-utils/errors";
 import { getDb, messages, threads } from "../../../infra/db/index.ts";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import {
   queryRelevantThreadMessages,
   THREAD_MESSAGE_VECTOR_KIND,
 } from "../agent/thread-context-read.ts";
-import {
-  hasOperatorAi,
-  type OperatorAi,
-  openOperatorAi,
-} from "../platform/operator-ai-authorization.ts";
+import { openSearchAi } from "../platform/operator-ai-authorization.ts";
 import type { Env, ThreadStatus } from "../../../shared/types/index.ts";
 import { logWarn } from "../../../shared/utils/logger.ts";
 import { EMBEDDING_MODEL } from "../../../shared/config/limits.ts";
@@ -49,34 +44,6 @@ function buildSnippet(
   };
 }
 
-/**
- * Open the vector index for a search that wants it. `all` answers from the text
- * index when the account may not use it; only `semantic` has nothing else to
- * offer and is refused.
- */
-async function openSemanticSearch(
-  env: Env,
-  accountId: string,
-  type: string,
-): Promise<{ operatorAi: OperatorAi | null; semanticAvailable: boolean }> {
-  if (type !== "semantic" && type !== "all") {
-    return { operatorAi: null, semanticAvailable: hasOperatorAi(env) };
-  }
-  let operatorAi: OperatorAi | null = null;
-  try {
-    operatorAi = await openOperatorAi(env, accountId);
-  } catch (error) {
-    if (type === "semantic") throw error;
-    if (!(error instanceof AuthorizationError)) {
-      threadSearchDeps.logWarn("semantic search is unavailable", {
-        module: "threads.search",
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-  return { operatorAi, semanticAvailable: operatorAi !== null };
-}
-
 export async function searchSpaceThreads(options: {
   env: Env;
   accountId: string;
@@ -102,7 +69,7 @@ export async function searchSpaceThreads(options: {
     snippet: string;
     match?: { start: number; end: number } | null;
   }> = [];
-  const { operatorAi, semanticAvailable } = await openSemanticSearch(
+  const { operatorAi, semanticAvailable } = await openSearchAi(
     env,
     accountId,
     type,
@@ -296,7 +263,7 @@ export async function searchThreadMessages(options: {
     snippet: string;
     match?: { start: number; end: number } | null;
   }> = [];
-  const { operatorAi, semanticAvailable } = await openSemanticSearch(
+  const { operatorAi, semanticAvailable } = await openSearchAi(
     env,
     accountId,
     type,

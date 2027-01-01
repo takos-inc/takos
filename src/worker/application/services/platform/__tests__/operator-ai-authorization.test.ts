@@ -175,19 +175,12 @@ test("semantic search checks current membership while text-only search remains a
     app.route("/", searchRoutes);
     const seen: string[] = [];
     claimsResponse({ takosumi: { capsule_id: "cap-takos" } }, seen);
-    for (const body of [
-      { query: "test", type: "semantic" },
-      { query: "test" },
-      { query: "test", type: null },
-      { query: "test", type: "" },
-    ]) {
-      const response = await app.request("/spaces/space-1/search", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      }, bindings);
-      expect(response.status).toBe(403);
-    }
+    const response = await app.request("/spaces/space-1/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: "test", type: "semantic" }),
+    }, bindings);
+    expect(response.status).toBe(403);
     const nodeResponse = await app.request("/spaces/space-1/search", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

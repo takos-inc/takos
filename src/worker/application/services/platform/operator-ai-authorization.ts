@@ -5,6 +5,7 @@ import {
 import { isVectorSearchAvailable } from "../../../platform/runtime-capabilities.ts";
 import type { Ai, VectorizeIndex } from "../../../shared/types/bindings.ts";
 import type { Env } from "../../../shared/types/env.ts";
+import { logWarn } from "../../../shared/utils/logger.ts";
 import { accountsDelegatedAuthorization } from "../identity/accounts-delegation.ts";
 import { takosumiAppClaims, takosumiWorkspaceId } from "../identity/takosumi-app-claims.ts";
 import { TAKOSUMI_ACCOUNTS_USERINFO_PATH } from "@takosjp/takosumi-contract/identity-oidc";
@@ -122,6 +123,34 @@ export async function openOperatorAi(
   return env.AI && env.VECTORIZE
     ? { ai: env.AI, vectorize: env.VECTORIZE }
     : null;
+}
+
+/**
+ * Open for a search of files, threads or messages. `all` answers from the text
+ * when the account may not use the index; only `semantic` has nothing else to
+ * offer and is refused.
+ */
+export async function openSearchAi(
+  env: OperatorAiEnv,
+  accountId: string,
+  type: string,
+): Promise<{ operatorAi: OperatorAi | null; semanticAvailable: boolean }> {
+  if (type !== "semantic" && type !== "all") {
+    return { operatorAi: null, semanticAvailable: hasOperatorAi(env) };
+  }
+  let operatorAi: OperatorAi | null = null;
+  try {
+    operatorAi = await openOperatorAi(env, accountId);
+  } catch (error) {
+    if (type === "semantic") throw error;
+    if (!(error instanceof AuthorizationError)) {
+      logWarn("semantic search is unavailable", {
+        module: "services/platform/operator-ai",
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  return { operatorAi, semanticAvailable: operatorAi !== null };
 }
 
 /** Open on first use and keep the answer. An outage is no answer and is not kept. */
