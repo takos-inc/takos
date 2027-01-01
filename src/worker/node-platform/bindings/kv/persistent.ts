@@ -1,5 +1,5 @@
 import type { KvStoreBinding } from "../../../shared/types/bindings.ts";
-import { readJsonFile, writeJsonFile } from "../json-state.ts";
+import { createJsonState } from "../json-state.ts";
 import {
   createLocalKvRecord,
   isLocalKvRecordExpired,
@@ -14,18 +14,7 @@ type KvState = Record<string, LocalKvRecord>;
 export function createPersistentKvStoreBinding(
   filePath: string,
 ): KvStoreBinding {
-  let cache: KvState | null = null;
-
-  async function loadState(): Promise<KvState> {
-    if (cache) return cache;
-    cache = await readJsonFile<KvState>(filePath, {});
-    return cache;
-  }
-
-  async function flushState(): Promise<void> {
-    if (!cache) return;
-    await writeJsonFile(filePath, cache);
-  }
+  const { load: loadState, save: flushState } = createJsonState<KvState>(filePath, {});
 
   async function getRecord(key: string): Promise<LocalKvRecord | null> {
     const state = await loadState();

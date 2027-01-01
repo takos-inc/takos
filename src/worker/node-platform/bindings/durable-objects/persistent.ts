@@ -3,7 +3,7 @@ import {
   createInMemoryDurableObjectNamespace,
   type InMemoryDurableObjectNamespace,
 } from "./in-memory.ts";
-import { readJsonFile, writeJsonFile } from "../json-state.ts";
+import { createJsonState } from "../json-state.ts";
 import { logWarn } from "../../../shared/utils/logger.ts";
 
 export function createPersistentDurableObjectNamespace(
@@ -11,19 +11,11 @@ export function createPersistentDurableObjectNamespace(
   factory?: (id: string) => DurableObjectStub,
 ): InMemoryDurableObjectNamespace {
   type RegistryState = { ids: string[] };
-  let registry: RegistryState | null = null;
+  const { load: loadRegistry, save: flushRegistry } = createJsonState<RegistryState>(
+    stateFile,
+    { ids: [] },
+  );
   const namespaces = new Map<string, DurableObjectStub>();
-
-  async function loadRegistry(): Promise<RegistryState> {
-    if (registry) return registry;
-    registry = await readJsonFile<RegistryState>(stateFile, { ids: [] });
-    return registry;
-  }
-
-  async function flushRegistry(): Promise<void> {
-    if (!registry) return;
-    await writeJsonFile(stateFile, registry);
-  }
 
   const namespace = createInMemoryDurableObjectNamespace((id) => {
     const existing = namespaces.get(id);
@@ -62,6 +54,7 @@ export function createPersistentDurableObjectNamespace(
 
   void loadRegistry().then((state) => {
     for (const id of state.ids) {
+      if (namespaces.has(id)) continue; // It was opened while the file was read.
       const stub = factory?.(id) ??
         createInMemoryDurableObjectNamespace().getByName(id);
       namespaces.set(id, stub);

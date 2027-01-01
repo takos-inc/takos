@@ -19,7 +19,7 @@ import {
   type LocalObjectStoreListOptions,
   type LocalObjectStoreMultipartUpload,
 } from "./shared.ts";
-import { readJsonFile, writeJsonFile } from "../json-state.ts";
+import { createJsonState } from "../json-state.ts";
 
 type BucketRecord = {
   key: string;
@@ -156,22 +156,11 @@ function requireMultipartUpload(
 export function createPersistentObjectStore(
   filePath: string,
 ): LocalObjectStoreBinding {
-  let cache: BucketState | null = null;
-
-  async function loadState(): Promise<BucketState> {
-    if (cache) return cache;
-    const raw = await readJsonFile<BucketState | LegacyBucketState>(filePath, {
-      objects: {},
-      uploads: {},
-    });
-    cache = normalizeBucketState(raw);
-    return cache;
-  }
-
-  async function flushState(): Promise<void> {
-    if (!cache) return;
-    await writeJsonFile(filePath, cache);
-  }
+  const { load: loadState, save: flushState } = createJsonState<BucketState>(
+    filePath,
+    { objects: {}, uploads: {} },
+    (stored) => normalizeBucketState(stored as BucketState | LegacyBucketState),
+  );
 
   async function putObject(
     key: string,
@@ -374,10 +363,7 @@ export function createPersistentObjectStore(
       return createMultipartUploadHandle(key, uploadId);
     },
     resumeMultipartUpload(key: string, uploadId: string) {
-      const state = cache ?? { objects: {}, uploads: {} };
-      if (cache) {
-        requireMultipartUpload(state, uploadId, key);
-      }
+      // Each use of the handle checks the upload, as it does at R2.
       return createMultipartUploadHandle(key, uploadId);
     },
   };

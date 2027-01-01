@@ -3,7 +3,7 @@ import type {
   RoutingStore,
   RoutingTarget,
 } from "../../../application/services/routing/routing-models.ts";
-import { readJsonFile, writeJsonFile } from "../json-state.ts";
+import { createJsonState } from "../json-state.ts";
 import { cloneRecord, normalizeHostname } from "./shared.ts";
 
 type RoutingState = Record<string, RoutingRecord>;
@@ -52,18 +52,7 @@ export function createInMemoryRoutingStore(): RoutingStore {
 }
 
 export function createPersistentRoutingStore(filePath: string): RoutingStore {
-  let cache: RoutingState | null = null;
-
-  async function loadState(): Promise<RoutingState> {
-    if (cache) return cache;
-    cache = await readJsonFile<RoutingState>(filePath, {});
-    return cache;
-  }
-
-  async function flushState(): Promise<void> {
-    if (!cache) return;
-    await writeJsonFile(filePath, cache);
-  }
+  const { load: loadState, save: flushState } = createJsonState<RoutingState>(filePath, {});
 
   return {
     async getRecord(hostname: string): Promise<RoutingRecord | null> {

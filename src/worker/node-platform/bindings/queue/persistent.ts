@@ -1,6 +1,6 @@
 import type { MessageQueueBinding } from "../../../shared/types/bindings.ts";
 import type { LocalQueue, LocalQueueRecord } from "./runtime.ts";
-import { readJsonFile, writeJsonFile } from "../json-state.ts";
+import { createJsonState } from "../json-state.ts";
 import { logWarn } from "../../../shared/utils/logger.ts";
 
 type QueueState<T = unknown> = {
@@ -12,20 +12,9 @@ export function createPersistentQueue<T = unknown>(
   queueName = "takos-runs",
 ): MessageQueueBinding<T> {
   type QueueRecord = LocalQueueRecord<T>;
-  let cache: QueueState<QueueRecord> | null = null;
-
-  async function loadMessages(): Promise<QueueState<QueueRecord>> {
-    if (cache) return cache;
-    cache = await readJsonFile<QueueState<QueueRecord>>(queueFile, {
-      messages: [],
-    });
-    return cache;
-  }
-
-  async function flushMessages(): Promise<void> {
-    if (!cache) return;
-    await writeJsonFile(queueFile, cache);
-  }
+  const { load: loadMessages, save: flushMessages } = createJsonState<
+    QueueState<QueueRecord>
+  >(queueFile, { messages: [] });
 
   const queue: LocalQueue<T> = {
     queueName: queueName as LocalQueue<T>["queueName"],
