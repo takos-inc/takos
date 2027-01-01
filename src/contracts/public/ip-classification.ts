@@ -21,8 +21,10 @@ export function isIpv4Literal(value: string): boolean {
  *
  * Covers RFC1918, loopback, link-local (including cloud metadata), carrier-
  * grade NAT, IETF protocol assignments, documentation ranges, benchmarking,
- * multicast / reserved high ranges, and limited broadcast. A malformed literal
- * is treated as blocked to fail closed.
+ * the deprecated 6to4 relays, multicast / reserved high ranges, and limited
+ * broadcast. The AS112 and AMT blocks stay open because the IANA registry lists
+ * them as globally reachable. A malformed literal is treated as blocked to fail
+ * closed.
  */
 export function isPrivateIpv4(value: string): boolean {
   const parts = value.split(".").map((segment) => Number.parseInt(segment, 10));
@@ -52,6 +54,8 @@ export function isPrivateIpv4(value: string): boolean {
   if (a === 192 && b === 0 && c === 0) return true;
   // 192.0.2.0/24 — documentation (TEST-NET-1).
   if (a === 192 && b === 0 && c === 2) return true;
+  // 192.88.99.0/24 — deprecated 6to4 relay anycast.
+  if (a === 192 && b === 88 && c === 99) return true;
   // 198.18.0.0/15 — benchmarking.
   if (a === 198 && (b === 18 || b === 19)) return true;
   // 198.51.100.0/24 — documentation (TEST-NET-2).
@@ -142,9 +146,10 @@ function groupsToDotted(high: number, low: number): string {
 /**
  * Classify parsed IPv6 groups as private / internal / unsafe.
  *
- * Covers unspecified, loopback, unique-local, link-local, multicast, and
- * IPv4-embedding forms (mapped, compatible, NAT64, and 6to4) by re-checking
- * the embedded IPv4 address.
+ * An IPv4-embedding form (mapped, compatible, NAT64, and 6to4) is judged by its
+ * IPv4 address. Every other address must be global unicast, `2000::/3`, and
+ * outside the blocks that the IANA special-purpose registry reserves there. So
+ * an unallocated or newly reserved block elsewhere is refused without a rule.
  */
 export function isPrivateIpv6Groups(groups: readonly number[]): boolean {
   const [g0, g1, , , , g5, g6, g7] = groups;
@@ -168,27 +173,34 @@ export function isPrivateIpv6Groups(groups: readonly number[]): boolean {
     g0 === 0 && g1 === 0 && groups[2] === 0 && groups[3] === 0 &&
     groups[4] === 0 && g5 === 0xffff
   ) {
-    if (isPrivateIpv4(groupsToDotted(g6, g7))) return true;
+    return isPrivateIpv4(groupsToDotted(g6, g7));
   }
   // Deprecated IPv4-compatible ::a.b.c.d; ::/96 itself is reserved.
   if (
     g0 === 0 && g1 === 0 && groups[2] === 0 && groups[3] === 0 &&
     groups[4] === 0 && g5 === 0 && !(g6 === 0 && g7 <= 1)
   ) {
-    if (isPrivateIpv4(groupsToDotted(g6, g7))) return true;
+    return isPrivateIpv4(groupsToDotted(g6, g7));
   }
   // NAT64 well-known prefix 64:ff9b::/96.
   if (
     g0 === 0x64 && g1 === 0xff9b && groups[2] === 0 && groups[3] === 0 &&
     groups[4] === 0 && g5 === 0
   ) {
-    if (isPrivateIpv4(groupsToDotted(g6, g7))) return true;
+    return isPrivateIpv4(groupsToDotted(g6, g7));
   }
   // 6to4 2002:V4ADDR::/48.
-  if (g0 === 0x2002) {
-    if (isPrivateIpv4(groupsToDotted(g1, groups[2]))) return true;
-  }
-  return false;
+  if (g0 === 0x2002) return isPrivateIpv4(groupsToDotted(g1, groups[2]));
+  // Outside 2000::/3: among others 64:ff9b:1::/48 local-use NAT64, 100::/64
+  // discard-only, 100:0:0:1::/64 dummy, 5f00::/16 segment routing, and
+  // fec0::/10 site-local.
+  if ((g0 & 0xe000) !== 0x2000) return true;
+  // 2001::/23 IETF protocol assignments: Teredo, benchmarking, ORCHID, and
+  // anycast services that are not web hosts.
+  if (g0 === 0x2001 && (g1 & 0xfe00) === 0) return true;
+  // 2001:db8::/32 and 3fff::/20 documentation.
+  if (g0 === 0x2001 && g1 === 0xdb8) return true;
+  return g0 === 0x3fff && (g1 & 0xf000) === 0;
 }
 
 /**

@@ -57,6 +57,7 @@ GLOBAL_IPV6.addSubnet("2000::", 3, "ipv6");
 const NON_GLOBAL_IPV6 = new BlockList();
 for (const [network, prefix] of [
   ["2001::", 23],
+  ["2001:db8::", 32],
   ["2002::", 16],
   ["3fff::", 20],
 ] as const) {

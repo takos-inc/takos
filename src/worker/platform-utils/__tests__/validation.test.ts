@@ -85,8 +85,61 @@ test("isPrivateIP - blocks IPv4-embedding IPv6 forms wrapping metadata", () => {
   }
 });
 
+// IANA special-purpose registries: what they do not call globally reachable is
+// refused, with the first and last address of each block.
+test("isPrivateIP - blocks the deprecated 6to4 relay range", () => {
+  for (const ip of ["192.88.99.0", "192.88.99.255", "::ffff:192.88.99.1"]) {
+    expect([ip, isPrivateIP(ip)]).toEqual([ip, true]);
+  }
+  for (const ip of ["192.88.98.255", "192.88.100.0"]) {
+    expect([ip, isPrivateIP(ip)]).toEqual([ip, false]);
+  }
+});
+
+test("isPrivateIP - blocks special-use IPv6 ranges", () => {
+  for (
+    const ip of [
+      "64:ff9b:1::", // local-use NAT64
+      "64:ff9b:1:ffff:ffff:ffff:808:808",
+      "100::", // discard-only
+      "100::ffff:ffff:ffff:ffff",
+      "100:0:0:1::1", // dummy prefix
+      "fec0::1", // deprecated site-local
+      "feff:ffff::1",
+      "2001:db8::1", // documentation
+      "2001:db8:ffff::1",
+      "3fff::1", // documentation
+      "3fff:fff:ffff::1",
+      "2001::1", // IETF protocol assignments: Teredo
+      "2001:2::1", // benchmarking
+      "2001:1ff:ffff::1",
+      "5f00::1", // segment routing
+      "::ffff:0:8.8.8.8", // IPv4-translated
+      "4000::1", // not allocated
+      "1fff::1",
+    ]
+  ) {
+    expect([ip, isPrivateIP(ip)]).toEqual([ip, true]);
+  }
+});
+
 test("isPrivateIP - does not over-block public IPv6", () => {
-  for (const ip of ["2001:4860:4860::8888", "::1234:5678"]) {
-    expect(isPrivateIP(ip)).toEqual(false);
+  for (
+    const ip of [
+      "2001:4860:4860::8888",
+      "::1234:5678",
+      "2001:200::1", // first block after the IETF assignments
+      "2001:db7::1",
+      "2001:db9::1",
+      "2606:4700:4700::1111",
+      "2a00:1450:4001::1",
+      "3ffe::1",
+      "3fff:1000::1",
+      "::ffff:8.8.8.8", // public IPv4 inside IPv6
+      "64:ff9b::8.8.8.8",
+      "2002:808:808::1",
+    ]
+  ) {
+    expect([ip, isPrivateIP(ip)]).toEqual([ip, false]);
   }
 });

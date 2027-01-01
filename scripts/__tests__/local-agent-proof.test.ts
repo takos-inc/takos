@@ -713,6 +713,7 @@ describe("authenticated owner session file adapter", () => {
           { address: "127.0.0.1", family: 4 as const },
         ],
         [{ address: "fd00::7", family: 6 as const }],
+        [{ address: "2001:db8::7", family: 6 as const }],
       ]) {
         await expect(
           createAuthenticatedOwnerSessionFileTransport({
