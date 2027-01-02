@@ -18,7 +18,12 @@ export function createTakosWorker() {
       env: Parameters<typeof web.fetch>[1] & Parameters<typeof background.fetch>[1],
       ctx: PlatformExecutionContext,
     ): Promise<Response> {
-      return await web.fetch(request, env, ctx);
+      // Requests share work, such as one refresh of a user's credential. The
+      // runtime drops the work of a client that disconnects; for the others it
+      // would never settle. So a request goes on until it has its answer.
+      const answer = web.fetch(request, env, ctx);
+      ctx.waitUntil(answer.then(() => {}, () => {}));
+      return await answer;
     },
 
     async queue(
