@@ -6,6 +6,14 @@ Takosumi accounts plane, deploy-control seam, dashboard, and OpenTofu runner at
 the self-hoster's own origin. Versions follow per-product semver; pre-1.0
 breaking changes bump the minor.
 
+## 0.12.15 — A client that leaves no longer affects others
+
+- Finish a request after its client has disconnected. Requests share work, such
+  as one refresh of a user's credential. Workers dropped that work together with
+  the client, so the requests that waited for it failed, and a refreshed
+  credential could be lost before it was stored.
+- Pin the Edge v2 module to a Worker that contains this change.
+
 ## 0.12.14 — Membership for AI search, and stricter outbound addresses
 
 - Use the AI model and the vector index that the operator pays for only for a
